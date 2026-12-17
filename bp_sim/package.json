@@ -1,7 +1,7 @@
 {
   "name": "wuwa-bp-sim",
   "version": "1.0.0",
-  "description": "猫娘杯 BP 模拟器（人机对练 + 记录 + 权重录入）",
+  "description": "猫娘bp（人机对练 + 记录 + 权重录入）",
   "main": "index.js",
   "directories": {
     "test": "tests"

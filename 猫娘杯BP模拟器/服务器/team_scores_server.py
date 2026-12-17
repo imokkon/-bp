@@ -1,0 +1,169 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""猫娘杯 BP 模拟器 — 云端队伍分数 CSV 同步服务（仅标准库）
+GET  /health            -> ok
+GET  /team_scores.csv   -> 当前 CSV（CORS: *）
+POST /api/team_scores   -> 请求体为 CSV（key,members,dps,score,source,updatedAt）；与现有数据按 key 合并（新 updatedAt 优先），返回合并后 CSV
+"""
+import os, csv, io, time, json
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+DATA_DIR = os.environ.get('BP_DATA_DIR', '/opt/your_app/data')
+CSV_PATH = os.path.join(DATA_DIR, 'team_scores.csv')
+RECORDS_PATH = os.path.join(DATA_DIR, 'bp_records.json')
+PORT = int(os.environ.get('BP_PORT', '18080'))
+HEADER = ['key', 'members', 'dps', 'score', 'source', 'updatedAt']
+
+def load_rows():
+    rows = {}
+    if os.path.exists(CSV_PATH):
+        try:
+            with open(CSV_PATH, encoding='utf-8-sig', newline='') as f:
+                for r in csv.DictReader(f):
+                    k = (r.get('key') or '').strip()
+                    try: dps = float(r.get('dps') or '')
+                    except Exception: continue
+                    if k and dps > 0:
+                        rows[k] = {'key': k, 'members': r.get('members') or k.replace('|','/'), 'dps': dps,
+                                   'score': r.get('score') or '', 'source': r.get('source') or '', 'updatedAt': r.get('updatedAt') or ''}
+        except Exception:
+            pass
+    return rows
+
+def save_rows(rows):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = CSV_PATH + '.tmp'
+    with open(tmp, 'w', encoding='utf-8-sig', newline='') as f:
+        w = csv.DictWriter(f, fieldnames=HEADER)
+        w.writeheader()
+        for k in sorted(rows): w.writerow(rows[k])
+    os.replace(tmp, CSV_PATH)
+
+def load_records():
+    if os.path.exists(RECORDS_PATH):
+        try:
+            with open(RECORDS_PATH, encoding='utf-8') as f:
+                o = json.load(f)
+            if isinstance(o, dict):
+                recs = o.get('records') if isinstance(o.get('records'), list) else []
+                deleted = o.get('deleted') if isinstance(o.get('deleted'), dict) else {}
+                return {'records': recs, 'deleted': deleted}
+        except Exception:
+            pass
+    return {'records': [], 'deleted': {}}
+
+def save_records(obj):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = RECORDS_PATH + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(obj, f, ensure_ascii=False)
+    os.replace(tmp, RECORDS_PATH)
+
+def rec_ts(rec):
+    return str((rec or {}).get('updatedAt') or (rec or {}).get('createdAt') or '')
+
+def merge_records(payload):
+    cur = load_records()
+    deleted = dict(cur.get('deleted') or {})
+    if isinstance(payload.get('deleted'), dict):
+        for k, v in payload['deleted'].items():
+            v = str(v or '')
+            if v and (k not in deleted or deleted[k] < v):
+                deleted[k] = v
+    by_id = {}
+    for r in cur.get('records') or []:
+        if isinstance(r, dict) and r.get('id'):
+            by_id[r['id']] = r
+    incoming = payload.get('records') if isinstance(payload.get('records'), list) else []
+    for r in incoming:
+        if not isinstance(r, dict) or not r.get('id'):
+            continue
+        rid = r['id']
+        ts_rec = rec_ts(r)
+        if rid in deleted and ts_rec and ts_rec <= deleted[rid]:
+            continue
+        if rid in deleted and (not ts_rec or ts_rec > deleted[rid]):
+            deleted.pop(rid, None)
+        old = by_id.get(rid)
+        if not old or rec_ts(r) >= rec_ts(old):
+            by_id[rid] = r
+    # remove records covered by tombstones
+    out_records = []
+    for rid, r in by_id.items():
+        if rid in deleted:
+            ts_rec = rec_ts(r)
+            if ts_rec and ts_rec > deleted[rid]:
+                deleted.pop(rid, None)
+            else:
+                continue
+        out_records.append(r)
+    out_records.sort(key=lambda r: rec_ts(r), reverse=True)
+    result = {'records': out_records, 'deleted': deleted}
+    save_records(result)
+    return result
+
+def rows_to_bytes(rows):
+    s = io.StringIO()
+    w = csv.DictWriter(s, fieldnames=HEADER)
+    w.writeheader()
+    for k in sorted(rows): w.writerow(rows[k])
+    return s.getvalue().encode('utf-8-sig')
+
+class H(BaseHTTPRequestHandler):
+    def _cors(self):
+        self.send_header('Access-Control-Allow-Origin', '*')
+        self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
+        self.send_header('Access-Control-Allow-Headers', 'Content-Type')
+    def _send(self, code, body, ctype='text/plain; charset=utf-8'):
+        self.send_response(code); self._cors(); self.send_header('Content-Type', ctype)
+        self.send_header('Cache-Control', 'no-store'); self.end_headers(); self.wfile.write(body)
+    def do_OPTIONS(self):
+        self.send_response(204); self._cors(); self.end_headers()
+    def do_GET(self):
+        path = self.path.split('?')[0]
+        if path == '/health': self._send(200, b'ok')
+        elif path == '/team_scores.csv': self._send(200, rows_to_bytes(load_rows()), 'text/csv; charset=utf-8')
+        elif path == '/bp_records.json':
+            obj = load_records()
+            self._send(200, json.dumps(obj, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+        else: self._send(404, b'not found')
+    def do_POST(self):
+        path = self.path.split('?')[0]
+        if path == '/api/bp_records':
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): raise ValueError('payload must be object')
+                merged = merge_records(payload)
+                self._send(200, json.dumps(merged, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
+        if path != '/api/team_scores': return self._send(404, b'not found')
+        try:
+            n = int(self.headers.get('Content-Length') or '0')
+            text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+            rows = load_rows()
+            changed = 0
+            for r in csv.DictReader(io.StringIO(text)):
+                k = (r.get('key') or '').strip()
+                try: dps = float(r.get('dps') or '')
+                except Exception: continue
+                if not k or dps <= 0: continue
+                old = rows.get(k)
+                upd = r.get('updatedAt') or ''
+                if old and old.get('updatedAt') and upd and old['updatedAt'] > upd: continue
+                rows[k] = {'key': k, 'members': r.get('members') or k.replace('|','/'), 'dps': dps,
+                           'score': r.get('score') or '', 'source': r.get('source') or '', 'updatedAt': upd}
+                changed += 1
+            save_rows(rows)
+            self._send(200, rows_to_bytes(rows), 'text/csv; charset=utf-8')
+        except Exception as e:
+            self._send(500, ('error: ' + str(e)).encode('utf-8'))
+    def log_message(self, *a): pass
+
+if __name__ == '__main__':
+    os.makedirs(DATA_DIR, exist_ok=True)
+    print('serving on 0.0.0.0:%d, data=%s' % (PORT, CSV_PATH))
+    ThreadingHTTPServer(('0.0.0.0', PORT), H).serve_forever()

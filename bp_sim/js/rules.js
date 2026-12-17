@@ -1,4 +1,4 @@
-/* 猫娘杯单局禁选规则引擎（纯逻辑，无 DOM 依赖） */
+/* 猫娘bp单局禁选规则引擎（纯逻辑，无 DOM 依赖） */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = factory(require('./data.js'));
