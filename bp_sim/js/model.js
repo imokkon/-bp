@@ -59,6 +59,7 @@
   // 合法配队数据库：只有数据中查到的/配队偏好里的组合才允许作为有效队伍
   ScoreModel.prototype._buildValidTeams = function (teamOverrides) {
     if (teamOverrides === undefined) teamOverrides = this.currentTeamOverrides || {};
+    this._sortedTeamsCache = null;
     this.validTeams = new Map();
     this.validTeamsByChar = new Map();
     const minScore = (typeof this.raw.min_team_score === 'number') ? this.raw.min_team_score : 3500;
@@ -112,6 +113,17 @@
     this.teamBlacklist = set;
     this._buildValidTeams();
     this.clearCache();
+  };
+
+  ScoreModel.prototype.getSortedTeams = function () {
+    if (this._sortedTeamsCache) return this._sortedTeamsCache;
+    const arr = [];
+    this.validTeams.forEach(function (t) {
+      arr.push({ members: t.members.slice(), dps: t.weak ? t.dps * 0.6 : t.dps });
+    });
+    arr.sort(function (a, b) { return b.dps - a.dps; });
+    this._sortedTeamsCache = arr;
+    return arr;
   };
 
   ScoreModel.prototype._buildIgnoreMap = function () {
@@ -559,6 +571,30 @@
         const sim = self.simulateRelay(ordered);
         if (sim.totalScore > best) best = sim.totalScore;
       }
+    }
+    // 兜底：9 选凑不齐 3 支白名单队伍时不要直接判 0（否则胜率会全部饱和到 99%），
+    // 用能凑出的合法队基准分 + 缺失队伍按低分档 3500 分/队估算，保持分数平滑。
+    if (!combos.length) {
+      const teams = [];
+      for (let i = 0; i < 9; i++) for (let j = i + 1; j < 9; j++) for (let k = j + 1; k < 9; k++) {
+        const info = this.teamPower([p[i], p[j], p[k]]);
+        if (info && info.valid) {
+          const dps = info.weak ? info.dps * 0.6 : info.dps;
+          teams.push({ mask: (1 << i) | (1 << j) | (1 << k), score: dps * 10000 * this.k * 0.000834 * 120 });
+        }
+      }
+      let bestSum = 0, bestCount = 0;
+      function dfs(start, used, count, sum) {
+        if (sum > bestSum || (Math.abs(sum - bestSum) < 1e-9 && count > bestCount)) { bestSum = sum; bestCount = count; }
+        if (count === 3) return;
+        for (let x = start; x < teams.length; x++) {
+          if (teams[x].mask & used) continue;
+          dfs(x + 1, used | teams[x].mask, count + 1, sum + teams[x].score);
+        }
+      }
+      if (teams.length) dfs(0, 0, 0, 0);
+      const missing = Math.max(0, 3 - bestCount);
+      best = bestSum + missing * 3500;
     }
     if (this.quickCache.size > 5000) this.quickCache.clear();
     this.quickCache.set(key, best);
