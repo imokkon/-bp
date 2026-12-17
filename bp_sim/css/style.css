@@ -389,7 +389,7 @@ p { margin: .4rem 0; }
 .side-board.active-turn.phase-pick .slot-row-label { color: #8ee89a; font-weight: 800; }
 
 /* 禁用栏：大号头像 + 红色框 */
-#bans-A, #bans-B { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .5rem; padding: .15rem; border: 2px solid transparent; border-radius: 12px; transition: border-color .15s, box-shadow .15s, background .15s; }
+#bans-A, #bans-B { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .5rem; padding: .15rem; border: 2px solid transparent; border-radius: 12px; transition: border-color .15s, box-shadow .15s, background .15s; }
 #bans-A.ban-row-active, #bans-B.ban-row-active { border-color: var(--danger); background: rgba(229, 83, 75, .08); box-shadow: 0 0 0 1px rgba(229, 83, 75, .3), 0 0 20px rgba(229, 83, 75, .28); padding: .4rem; }
 .slot.ban-slot { position: relative; min-height: 104px; min-width: 0; flex-direction: column; gap: .25rem; padding: .35rem .2rem; border-radius: 10px; border: 2px dashed rgba(229, 83, 75, .45); background: rgba(229, 83, 75, .05); overflow: visible; }
 .slot.ban-slot.filled { border-style: solid; border-color: var(--danger); background: rgba(229, 83, 75, .13); box-shadow: 0 0 0 1px rgba(229, 83, 75, .28) inset, 0 4px 14px rgba(0, 0, 0, .25); }

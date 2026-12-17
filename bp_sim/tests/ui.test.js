@@ -109,13 +109,13 @@ test('人机对局 12 局完整流程：选先后手、点击选人、AI 自动�
     }
     assert.ok(App.draft.finished, 'draft should finish');
     autoFillBuilders(ctx);
-    assert.strictEqual(App.draft.picks.A.length, 10);
-    assert.strictEqual(App.draft.picks.B.length, 10);
-    assert.strictEqual(App.draft.bans.A.length, 3);
-    assert.strictEqual(App.draft.bans.B.length, 3);
+    assert.strictEqual(App.draft.picks.A.length, 9);
+    assert.strictEqual(App.draft.picks.B.length, 9);
+    assert.strictEqual(App.draft.bans.A.length, 4);
+    assert.strictEqual(App.draft.bans.B.length, 4);
     const all = App.draft.bans.A.concat(App.draft.bans.B, App.draft.picks.A, App.draft.picks.B);
     assert.strictEqual(new Set(all).size, 26, '26 unique used chars');
-    // 人类实际点击次数 = 人类侧 ban3 + pick10 = 13（每次点击经过 AI 响应后到下一次）
+    // 人类实际点击次数 = 人类侧 ban4 + pick9 = 13（每次点击经过 AI 响应后到下一次）
     assert.strictEqual(humanClicks, 13, 'human should make 13 ban/pick clicks');
     // 结果面板
     assert.strictEqual(ctx.document.getElementById('result-panel').hidden, false);
@@ -123,7 +123,7 @@ test('人机对局 12 局完整流程：选先后手、点击选人、AI 自动�
     assert.ok(/分/.test(summary));
     const bansText = ctx.document.getElementById('result-bans').textContent;
     App.draft.bans.A.concat(App.draft.bans.B).forEach(function (n) { assert.ok(bansText.indexOf(n) !== -1, 'bans shown in result: ' + n); });
-    assert.ok(ctx.document.querySelectorAll('#result-teams .build-char').length >= 20);
+    assert.ok(ctx.document.querySelectorAll('#result-teams .build-char').length >= 18);
     assert.ok(isFinite(App.result.A.totalScore) && isFinite(App.result.B.totalScore));
     assert.ok(App.result.winProbA > 0 && App.result.winProbA < 1);
     // 保存记录
@@ -136,8 +136,8 @@ test('人机对局 12 局完整流程：选先后手、点击选人、AI 自动�
     const saved = App.storage.loadRecords()[0];
     assert.strictEqual(saved.note, '自动测试第 ' + (g + 1) + ' 局');
     assert.strictEqual(saved.humanSide, humanSide);
-    assert.strictEqual(saved.picks.A.length, 10);
-    assert.strictEqual(saved.picks.B.length, 10);
+    assert.strictEqual(saved.picks.A.length, 9);
+    assert.strictEqual(saved.picks.B.length, 9);
     assert.strictEqual(saved.history.length, 26);
     // 再次点击已禁用按钮不会重复保存
     ctx.document.getElementById('btn-save-record').click();
@@ -319,7 +319,7 @@ test('头像资源：58 名角色池与禁选板/结果面板均渲染本地头�
   assert.ok(App.draft.finished);
   autoFillBuilders(ctx);
   const resultImgs = ctx.document.querySelectorAll('#result-teams .build-char img');
-  assert.ok(resultImgs.length >= 20, 'result panel should show member avatars, got ' + resultImgs.length);
+  assert.ok(resultImgs.length >= 18, 'result panel should show member avatars, got ' + resultImgs.length);
   assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
   ctx.dom.window.close();
 });
@@ -349,7 +349,7 @@ test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框/大头像、角
       assert.ok(!doc.getElementById('bans-B').classList.contains('ban-row-active'));
       assert.ok(/禁用/.test(doc.getElementById('pool-hint').textContent));
       const banSlots = doc.querySelectorAll('#bans-A .slot.ban-slot');
-      assert.strictEqual(banSlots.length, 3);
+      assert.strictEqual(banSlots.length, 4);
       assert.ok(doc.getElementById('bans-A').querySelectorAll('.slot.ban-slot.filled img.slot-avatar.ban-avatar').length >= 1 || App.draft.bans.A.length === 0);
       if (doc.getElementById('bans-A').querySelectorAll('.slot.ban-slot.filled img.slot-avatar.ban-avatar').length > 0) { filledBanSeen = true; assert.ok(doc.querySelector('#bans-A .ban-x')); }
     } else {
@@ -375,10 +375,10 @@ test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框/大头像、角
   }
   assert.ok(App.draft.finished, 'draft should finish');
   assert.ok(sawBanPhase && sawPickPhase, 'should see both ban and pick phases');
-  // 结算页禁用区：6 个大头像红框 + 角色名
+  // 结算页禁用区：8 个大头像红框 + 角色名
   const chips = doc.querySelectorAll('#result-bans .result-ban-chip');
-  assert.strictEqual(chips.length, 6, 'result should show 6 big ban avatars');
-  assert.strictEqual(doc.querySelectorAll('#result-bans .result-ban-avatar').length, 6);
+  assert.strictEqual(chips.length, 8, 'result should show 8 big ban avatars');
+  assert.strictEqual(doc.querySelectorAll('#result-bans .result-ban-avatar').length, 8);
   const bansText = doc.getElementById('result-bans').textContent;
   App.draft.bans.A.concat(App.draft.bans.B).forEach(function (n) { assert.ok(bansText.indexOf(n) !== -1); });
   // 样式表确认：禁用栏红框 + 大头像规则存在
@@ -479,8 +479,9 @@ test('AI vs AI 模式：双方自动禁选、自动出结果并可保存记录',
   assert.strictEqual(App.humanSide, null);
   assert.strictEqual(App.draft.finished, true);
   assert.strictEqual(App.draft.history.length, 26);
-  assert.strictEqual(App.draft.picks.A.length, 10);
-  assert.strictEqual(App.draft.picks.B.length, 10);
+  assert.strictEqual(App.draft.picks.A.length, 9);
+  assert.strictEqual(App.draft.picks.B.length, 9);
+  assert.strictEqual(App.draft.bans.A.length, 4);
   assert.strictEqual(ctx.document.getElementById('result-panel').hidden, false);
   assert.ok(ctx.document.getElementById('result-sub').textContent.indexOf('AI vs AI') !== -1);
   const bansText = ctx.document.getElementById('result-bans').textContent;
@@ -491,7 +492,7 @@ test('AI vs AI 模式：双方自动禁选、自动出结果并可保存记录',
   ctx.document.getElementById('record-note').value = 'AI 对局记录';
   ctx.document.getElementById('btn-save-record').click();
   const rec = App.storage.loadRecords()[0];
-  assert.ok(rec && rec.humanSide === null && rec.picks.A.length === 10 && rec.picks.B.length === 10);
+  assert.ok(rec && rec.humanSide === null && rec.picks.A.length === 9 && rec.picks.B.length === 9);
   // 记录页正常显示
   ctx.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
   assert.ok(/AI vs AI/.test(ctx.document.getElementById('records-list').textContent));
@@ -591,6 +592,84 @@ test('导入导出 UI：下载触发、文件导入(FileReader)、非法内容�
   assert.strictEqual(ctx2.errors.length, 0, ctx2.errors.join('\n'));
   ctx.dom.window.close();
   ctx2.dom.window.close();
+});
+
+test('下一期矩阵数据、四增幅回路选择与固定通奶复制组队（9 选 3 队 + 可选替补）', () => {
+  const ctx = createApp();
+  const App = ctx.App, doc = ctx.document, win = ctx.window;
+  // 下一期 BOSS/特性/四增幅回路已更新
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(App.model.waves.map(w => w.name))), ['无常凶鹭', '海维夏', '飞廉之猩', '天演溯心', '矩阵奇藏']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(App.model.waves.map(w => w.resist_element))), ['湮灭', '衍射', '气动', '导电', null]);
+  const sel = doc.getElementById('matrix-buff-select');
+  assert.ok(sel, 'buff selector should exist');
+  assert.strictEqual(sel.options.length, 4);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(Array.from(sel.options).map(o => o.value))), ['43', '46', '45', '44']);
+  assert.strictEqual(App.model.getBuff(), '43');
+  sel.value = '45'; sel.dispatchEvent(new win.Event('change', { bubbles: true }));
+  assert.strictEqual(App.model.getBuff(), '45');
+  assert.ok(/声骸技能伤害最终提升65%/.test(doc.getElementById('matrix-buff-desc').textContent), doc.getElementById('matrix-buff-desc').textContent);
+  const echoTeam = App.model.teamPower(['西格莉卡', '仇远', '守岸人']);
+  assert.ok(Math.abs(App.model.buffMultiplier(echoTeam) - 1.15) < 1e-6);
+  sel.value = '43'; sel.dispatchEvent(new win.Event('change', { bubbles: true }));
+  assert.ok(/无常凶鹭/.test(doc.getElementById('tab-help').textContent) && /天演溯心/.test(doc.getElementById('tab-help').textContent));
+  assert.ok(/4 禁 9 选/.test(doc.getElementById('setup-panel').textContent));
+  // 双人 BP 按 26 步新顺序选人：A=锁暝/散华/守岸人/西格莉卡/仇远/爱弥斯/达妮娅/千咲/莉莉，B 另一组 9 人
+  const pvpRadio = doc.querySelector('input[name="play-mode"][value="pvp"]');
+  pvpRadio.checked = true; pvpRadio.dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.getElementById('btn-start').click();
+  const picksPlan = {
+    A: ['锁暝', '散华', '守岸人', '西格莉卡', '仇远', '爱弥斯', '达妮娅', '千咲', '莉莉'],
+    B: ['心', '穗穗', '莫宁', '清宵', '琳奈', '卜灵', '景燃', '尤诺', '维里奈']
+  };
+  const banPlan = { A: ['丹瑾', '桃祈', '椿', '釉瑚'], B: ['灯灯', '珂莱塔', '露西', '莫特斐'] };
+  const pi = { A: 0, B: 0 }, bi = { A: 0, B: 0 };
+  let guard = 0;
+  while (!App.draft.finished && guard < 60) {
+    guard++;
+    const act = App.draft.getNextAction();
+    const nm = act.action === 'ban' ? banPlan[act.side][bi[act.side]++] : picksPlan[act.side][pi[act.side]++];
+    assert.ok(App.humanMove(nm), 'planned move failed: ' + nm);
+  }
+  assert.strictEqual(App.draft.finished, true);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(App.draft.picks.A)), picksPlan.A);
+  assert.strictEqual(App.draft.bans.A.length, 4);
+  // 手动把 A 方分成三队，其中固定通奶「守岸人」复制进第二支队伍
+  const B = App.builders.A;
+  assert.strictEqual(B.pool.length, 9);
+  [['锁暝', 0, 0], ['散华', 0, 1], ['守岸人', 0, 2], ['爱弥斯', 1, 0], ['达妮娅', 1, 1], ['千咲', 1, 2], ['西格莉卡', 2, 0], ['仇远', 2, 1]].forEach(function (m) {
+    App.moveChar('A', m[0], 'team', m[1], m[2]);
+  });
+  // 守岸人再放进 T3：固定通奶允许复制（T1 保留）
+  App.moveChar('A', '守岸人', 'team', 2, 2);
+  assert.ok(B.teams[0].indexOf('守岸人') !== -1 && B.teams[2].indexOf('守岸人') !== -1, 'fixed healer should be copied into second team');
+  assert.strictEqual(B.pool.length, 1, 'one leftover pick should remain in pool before bench');
+  // 未放替补时还不能完成（9 选里还剩 1 人）
+  assert.strictEqual(App.manualResults.A, null);
+  // 莉莉放进替补槽后完成
+  App.moveChar('A', '莉莉', 'bench');
+  assert.strictEqual(B.pool.length, 0);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(B.bench)), ['莉莉']);
+  assert.ok(App.manualResults.A, 'duplicate fixed healer + bench should be a valid assignment');
+  assert.strictEqual(App.manualResults.A.orderedTeams.length, 3);
+  assert.strictEqual(App.manualResults.A.bench, '莉莉');
+  const flatTeams = [].concat(B.teams[0], B.teams[1], B.teams[2]);
+  assert.strictEqual(flatTeams.filter(x => x === '守岸人').length, 2);
+  // 非固定通奶（千咲）不允许复制：尝试从 T2 复制到空位应变为移动/不产生 3 份
+  // 先清掉 T2 的千咲并回收到 pool，再尝试复制到另一支有空位的队（把 T1 散华拖回 pool 腾空位）
+  App.moveChar('A', '千咲', 'pool');
+  assert.ok(B.pool.indexOf('千咲') !== -1);
+  // 此时千咲不在任何队；放回 T2 后检查 evaluateManual 仍合法（千咲只出现一次）
+  App.moveChar('A', '千咲', 'team', 1, 2);
+  assert.ok(App.manualResults.A);
+  assert.strictEqual([].concat(B.teams[0], B.teams[1], B.teams[2]).filter(x => x === '千咲').length, 1);
+  // AI 一键填入在 9 选规则下也能完整完成（普通 3 队或通奶复用+替补）
+  const autoBtn = doc.querySelector('#result-teams .btn-autofill[data-side="A"]');
+  autoBtn.click();
+  assert.strictEqual(App.builders.A.pool.length, 0);
+  assert.ok(App.builders.A.bench.length <= 1);
+  assert.ok(App.manualResults.A);
+  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
+  ctx.dom.window.close();
 });
 
 test('AI 胜率前五选：人机每步与 AI vs AI 全程都展示前五名及胜率，结果页可查看每步记录', () => {
@@ -1004,16 +1083,16 @@ test('角色池按主C/副C/奶妈分类与搜索筛选 + 结算后可拖动/点
     else throw new Error('unexpected AI stop');
   }
   assert.strictEqual(App.draft.finished, true);
-  // 新页面：组队面板初始为空，10 个可拖动头像在待分配区
-  assert.strictEqual(ctx.document.querySelectorAll('#builder-A .build-pool .build-char').length, 10);
-  assert.strictEqual(ctx.document.querySelectorAll('#builder-B .build-pool .build-char').length, 10);
-  assert.strictEqual(ctx.document.querySelectorAll('#builder-A .team-slot').length, 10); // 9 + 替补
+  // 新页面：组队面板初始为空，9 个可拖动头像在待分配区
+  assert.strictEqual(ctx.document.querySelectorAll('#builder-A .build-pool .build-char').length, 9);
+  assert.strictEqual(ctx.document.querySelectorAll('#builder-B .build-pool .build-char').length, 9);
+  assert.strictEqual(ctx.document.querySelectorAll('#builder-A .team-slot').length, 10); // 9 队位 + 1 替补位
   assert.ok(ctx.document.getElementById('result-summary').textContent.indexOf('未完成组队') !== -1);
   // 未组队时保存会被拦截
   ctx.document.getElementById('btn-save-record').click();
   assert.strictEqual(App.storage.loadRecords().length, 0);
   assert.ok(/请先完成双方组队/.test(ctx.document.getElementById('save-status').textContent));
-  // 点击分配 A 方：9 人进 3 队 + 1 人替补
+  // 点击分配 A 方：9 人正好进 3 队（无重复分队无替补）
   const namesA = App.builders.A.pool.slice();
   const targets = [];
   for (let t = 0; t < 3; t++) for (let j = 0; j < 3; j++) targets.push([t, j]);
@@ -1024,20 +1103,8 @@ test('角色池按主C/副C/奶妈分类与搜索筛选 + 结算后可拖动/点
     const slot = ctx.document.querySelector('#builder-A .team-slot[data-side="A"][data-bucket="team"][data-tidx="' + targets[k][0] + '"][data-sidx="' + targets[k][1] + '"]');
     slot.click();
   }
-  // 最后一人拖到替补槽（模拟 dragstart/drop）
-  const lastChip = ctx.document.querySelector('#builder-A .build-pool .build-char[data-name="' + namesA[9] + '"]');
-  assert.ok(lastChip);
-  let dtData = '';
-  const dt = { setData: function (k, v) { dtData = v; }, getData: function () { return dtData; } };
-  const dragEv = new ctx.window.Event('dragstart', { bubbles: true });
-  Object.defineProperty(dragEv, 'dataTransfer', { value: dt });
-  lastChip.dispatchEvent(dragEv);
-  const benchSlot = ctx.document.querySelector('#builder-A .team-slot[data-side="A"][data-bucket="bench"]');
-  const dropEv = new ctx.window.Event('drop', { bubbles: true, cancelable: true });
-  Object.defineProperty(dropEv, 'dataTransfer', { value: dt });
-  benchSlot.dispatchEvent(dropEv);
   assert.strictEqual(App.builders.A.pool.length, 0);
-  assert.strictEqual(App.builders.A.bench.length, 1);
+  assert.strictEqual(App.builders.A.bench.length, 0);
   assert.ok(App.builders.A.teams.every(function (t) { return t.length === 3; }));
   assert.ok(App.manualResults.A, 'manual result should be computed for complete A');
   assert.ok(/\d+(\.\d+)? 分/.test(ctx.document.getElementById('result-summary').textContent));
@@ -1051,7 +1118,7 @@ test('角色池按主C/副C/奶妈分类与搜索筛选 + 结算后可拖动/点
   const autoB = ctx.document.querySelector('#result-teams .btn-autofill[data-side="B"]');
   autoB.click();
   assert.strictEqual(App.builders.B.pool.length, 0);
-  assert.strictEqual(App.builders.B.bench.length, 1);
+  assert.ok(App.builders.B.bench.length <= 1);
   assert.ok(App.manualResults.B);
   assert.ok(App.currentWinProbA != null && App.currentWinProbA > 0 && App.currentWinProbA < 1);
   // 榜单式竖排行：每方 3 个队伍行 + 1 个替补行；每队一行三个头像槽，右侧一个大号分数输入框
@@ -1099,7 +1166,7 @@ test('角色池按主C/副C/奶妈分类与搜索筛选 + 结算后可拖动/点
   assert.deepStrictEqual(Array.from(rec.teamManualScores.A), [6789, null, null]);
   assert.ok(Math.abs(rec.scores.A - Math.round(expectTotal * 10) / 10) < 0.11);
   assert.strictEqual(rec.assignmentA.orderedTeams.length, 3);
-  assert.strictEqual(rec.assignmentA.bench, namesA[9]);
+  assert.strictEqual(rec.assignmentA.bench, null);
   assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
   ctx.dom.window.close();
 });
@@ -1135,12 +1202,12 @@ test('BP 记录上传实测分数、×3 高学习率、记录自动同步服务�
   const pvpRadio = doc.querySelector('input[name="play-mode"][value="pvp"]');
   pvpRadio.checked = true; pvpRadio.dispatchEvent(new win.Event('change', { bubbles: true }));
   doc.getElementById('btn-start').click();
-  // 选取两组可组成 3 支合法队的 10 人，并配 6 个 BAN 位
+  // 选取两组可组成 3 支合法队的 9 人，并配 8 个 BAN 位（各 4 个）
   const picksPlan = {
-    A: ['千咲', '秧秧·玄翎', '穗穗', '心', '莉莉', '锁暝', '清宵', '莫宁', '达妮娅', '维里奈'],
-    B: ['卜灵', '尤诺', '景燃', '仇远', '守岸人', '西格莉卡', '漂泊者', '菲比', '赞妮', '白芷']
+    A: ['千咲', '秧秧·玄翎', '穗穗', '心', '莉莉', '锁暝', '清宵', '莫宁', '达妮娅'],
+    B: ['卜灵', '尤诺', '景燃', '仇远', '守岸人', '西格莉卡', '漂泊者', '菲比', '赞妮']
   };
-  const banPlan = { A: ['丹瑾', '桃祈', '椿'], B: ['灯灯', '釉瑚', '珂莱塔'] };
+  const banPlan = { A: ['丹瑾', '桃祈', '椿', '釉瑚'], B: ['灯灯', '珂莱塔', '露西', '莫特斐'] };
   const pi = { A: 0, B: 0 }, bi = { A: 0, B: 0 };
   let guard = 0;
   while (!App.draft.finished && guard < 60) {

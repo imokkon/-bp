@@ -29,6 +29,10 @@
     this.winProbClamp = 0.01;
     this.resNormal = 0.20;
     this.resHigh = 0.60;
+    this.currentBuff = this.raw.default_buff_id || '43';
+    this.doubleHealers = new Set(this.raw.double_healer_names || ['白芷', '维里奈', '守岸人', '卜灵', '莫宁', '穗穗']);
+    this.roleTagsByName = {};
+    this.raw.roster.forEach(function (c) { if (c && c.name) this.roleTagsByName[c.name] = c.role_tags || ''; }, this);
     this.teamCache = new Map();
     this.quickCache = new Map();
     this.currentTeamOverrides = {};
@@ -36,6 +40,21 @@
     this._buildIgnoreMap();
     this._buildValidTeams();
   }
+
+  ScoreModel.prototype.setBuff = function (buffId) {
+    if (this.raw.buffs && this.raw.buffs[buffId]) this.currentBuff = buffId;
+    this.clearCache();
+    return this.currentBuff;
+  };
+
+  ScoreModel.prototype.getBuff = function () { return this.currentBuff; };
+
+  ScoreModel.prototype.teamRoleTags = function (teamInfo) {
+    let out = '';
+    const members = (teamInfo && teamInfo.members) || [];
+    for (let i = 0; i < members.length; i++) out += (this.roleTagsByName[members[i]] || '') + '|';
+    return out;
+  };
 
   // 合法配队数据库：只有数据中查到的/配队偏好里的组合才允许作为有效队伍
   ScoreModel.prototype._buildValidTeams = function (teamOverrides) {
@@ -199,6 +218,12 @@
   ScoreModel.prototype.resMultiplier = function (teamInfo, wave) {
     const resEl = wave.resist_element;
     if (!resEl) return 1.0;
+    // 天演溯心：同奏叠满2层悖谬后全属性抗性为0（相对拉表20%抗性近似 1/0.8=1.25）
+    if ((wave.name || '').indexOf('天演溯心') !== -1) {
+      let un = 0;
+      for (let i = 0; i < teamInfo.members.length; i++) if (this.getWeight(teamInfo.members[i]).unison) un++;
+      if (un >= 2 || this.getWeight(teamInfo.main).unison) return 1.25;
+    }
     const el = teamInfo.mainElement;
     if (!el || el === '多属性' || el !== resEl) return 1.0;
     if (this.hasResIgnore(teamInfo.members, resEl, teamInfo.main)) return 0.85;
@@ -213,7 +238,29 @@
       for (let i = 0; i < members.length; i++) if (self.getWeight(members[i])[flag]) return true;
       return false;
     };
-    // ----- 本期：矩阵第9期 / S2第四阶段 奇点扩张 -----
+    // ----- 下一期：S3第一阶段 / cycle 10 奇点扩张 -----
+    if (name.indexOf('无常凶鹭') !== -1) {
+      // 共鸣者生命值>50%时受伤+10%（合法队伍均带治疗，近似默认生效）
+      let healer = false;
+      for (let i = 0; i < members.length; i++) if (this.getWeight(members[i]).is_healer) healer = true;
+      return healer ? 1.10 : 1.0;
+    }
+    if (name.indexOf('海维夏') !== -1) {
+      // 受到震谐伤害最终+100%，震谐·偏移被谐度破坏命中受伤+15%
+      const tags = this.teamRoleTags(teamInfo);
+      if (tags.indexOf('震谐') !== -1) return 1.30;
+      if (tags.indexOf('谐度') !== -1 || hasFlag(this, 'pojun')) return 1.15;
+      return 1.0;
+    }
+    if (name.indexOf('天演溯心') !== -1) {
+      // 响应同奏叠【悖谬】：每层受伤+15%，2层+30%
+      let un = 0;
+      for (let i = 0; i < members.length; i++) if (this.getWeight(members[i]).unison) un++;
+      if (un >= 2 || this.getWeight(teamInfo.main).unison) return 1.30;
+      if (un >= 1) return 1.15;
+      return 1.0;
+    }
+    // ----- 上一期：矩阵第9期 / S2第四阶段 奇点扩张（兼容保留） -----
     if (name.indexOf('飞廉之猩') !== -1) {
       // 受到伤害降低20%；被谐度破坏时受伤 +12.5% × 4 层（最高 +50%），同区相加：0.8 -> 1.3
       return hasFlag(this, 'pojun') ? 1.30 : 0.80;
@@ -256,13 +303,33 @@
     return 1.0;
   };
 
-  // 本期通用强化：敌人受伤 +20%，受到共鸣解放伤害额外 +20%（对带共鸣解放标签的队伍给小幅加成近似）
-  ScoreModel.prototype.genericBuffMultiplier = function (teamInfo) {
+  // 增幅回路（四选一）近似加成：按角色标签/定位估算，待实测倍率校准
+  // 43 通用强化（共鸣技能+20%）、44 谐度破坏强化、45 基础伤害强化（护盾/声骸/同奏）、46 异常效应强化（聚爆+80%）
+  ScoreModel.prototype.buffMultiplier = function (teamInfo) {
     const members = teamInfo.members;
-    for (let i = 0; i < members.length; i++) {
-      if (this.getWeight(members[i]).lib) return 1.05;
+    const id = this.currentBuff || '43';
+    const tags = this.teamRoleTags(teamInfo);
+    const anyFlag = function (self, flag) {
+      for (let i = 0; i < members.length; i++) if (self.getWeight(members[i])[flag]) return true;
+      return false;
+    };
+    if (id === '43') return tags.indexOf('共鸣技能') !== -1 ? 1.05 : 1.0;
+    if (id === '44') return (tags.indexOf('谐度') !== -1 || tags.indexOf('震谐') !== -1 || anyFlag(this, 'pojun')) ? 1.20 : 1.0;
+    if (id === '45') {
+      if (tags.indexOf('声骸') !== -1 || anyFlag(this, 'echo')) return 1.15;
+      if (anyFlag(this, 'shield') || anyFlag(this, 'unison')) return 1.08;
+      return 1.0;
+    }
+    if (id === '46') {
+      if (tags.indexOf('聚爆') !== -1) return 1.25;
+      if (anyFlag(this, 'negative') || anyFlag(this, 'frost') || anyFlag(this, 'electro')) return 1.10;
+      return 1.0;
     }
     return 1.0;
+  };
+
+  ScoreModel.prototype.genericBuffMultiplier = function (teamInfo) {
+    return this.buffMultiplier(teamInfo);
   };
 
   ScoreModel.prototype.teamWaveDps = function (teamInfo, wave) {
@@ -320,77 +387,141 @@
     return out;
   }
 
-  // 完整枚举：10 选 9 分三队（3/3/3，弃 1）+ 三队顺序，取接力总分最高
-  ScoreModel.prototype.evaluateAssignment = function (picks) {
-    if (!Array.isArray(picks) || picks.length !== 10) throw new Error('evaluateAssignment expects 10 picks');
-    const n = 10;
-    const tripleCache = new Map();
-    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
-      const names = [picks[i], picks[j], picks[k]];
-      tripleCache.set(i + '-' + j + '-' + k, this.teamPower(names));
-    }
-    function getTriple(i, j, k) {
-      const idx = [i, j, k].sort(function (a, b) { return a - b; });
-      return tripleCache.get(idx[0] + '-' + idx[1] + '-' + idx[2]);
-    }
+  ScoreModel.prototype.isDoubleHealer = function (name) {
+    return this.doubleHealers.has(name);
+  };
 
-    let best = null;
-    for (let bench = 0; bench < n; bench++) {
-      const rem = [];
-      for (let x = 0; x < n; x++) if (x !== bench) rem.push(x);
-      // 固定 rem[0] 在队 1，枚举队 1 另两员
-      const first = rem[0];
-      const rest1 = rem.slice(1);
-      for (let a = 0; a < rest1.length; a++) for (let b = a + 1; b < rest1.length; b++) {
-        const t1 = [first, rest1[a], rest1[b]];
-        const left = rest1.filter(function (_, idx) { return idx !== a && idx !== b; });
-        const f2 = left[0];
-        const rest2 = left.slice(1);
-        for (let c = 0; c < rest2.length; c++) for (let d = c + 1; d < rest2.length; d++) {
-          const t2 = [f2, rest2[c], rest2[d]];
-          const t3 = rest2.filter(function (_, idx) { return idx !== c && idx !== d; }).map(function (x) { return x; });
-          const teams = [t1, t2, t3].map(function (arr) {
-            return getTriple(arr[0], arr[1], arr[2]);
-          });
-          for (let p = 0; p < 6; p++) {
-            const order = PERMS_ORDER3[p];
-            const ordered = [teams[order[0]], teams[order[1]], teams[order[2]]];
-            const sim = this.simulateRelay(ordered);
-            if (!best || sim.totalScore > best.totalScore + EPS) {
-              best = {
-                bench: picks[bench],
-                teams: [t1.map(function (x) { return picks[x]; }), t2.map(function (x) { return picks[x]; }), t3.map(function (x) { return picks[x]; })],
-                order: order.slice(),
-                orderedTeams: [ordered[0].members, ordered[1].members, ordered[2].members],
-                teamInfo: ordered,
-                teamScores: sim.teamScores,
-                totalScore: sim.totalScore,
-                wavesCleared: sim.wavesCleared,
-                finalWavePct: sim.finalWavePct
-              };
+  // 枚举 9 选的分队组合：
+  // 1) 普通：9 个不同角色分成 3 队（3/3/3，无替补）
+  // 2) 固定通奶（白芷/维里奈/守岸人/卜灵/莫宁/穗穗）可重复上阵：同一通奶进 2 队，1 人替补
+  ScoreModel.prototype._enumerateAssignmentCombos = function (picks) {
+    const n = picks.length;
+    const valid = [];
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
+      const info = this.teamPower([picks[i], picks[j], picks[k]]);
+      if (info && info.valid) valid.push({ info: info, mask: (1 << i) | (1 << j) | (1 << k) });
+    }
+    const combos = [];
+    const seen = new Set();
+    const self = this;
+    function addCombo(t1, t2, t3, bench) {
+      const teamInfos = [t1.info, t2.info, t3.info];
+      const key = teamInfos.map(function (t) { return t.members.slice().sort().join('|'); }).sort().join('||') + '#' + (bench || '');
+      if (seen.has(key)) return;
+      seen.add(key);
+      combos.push({ teamInfos: teamInfos, bench: bench || null });
+    }
+    // 普通 3 队互不冲突
+    const m = valid.length;
+    for (let a = 0; a < m; a++) {
+      for (let b = a + 1; b < m; b++) {
+        if (valid[a].mask & valid[b].mask) continue;
+        const ab = valid[a].mask | valid[b].mask;
+        for (let c = b + 1; c < m; c++) {
+          if (valid[c].mask & ab) continue;
+          if (n === 9) {
+            // 9 个下标全部覆盖
+            let cnt = 0;
+            for (let x = 0; x < n; x++) if (ab & (1 << x)) cnt++;
+            // ab has 6 distinct; +3 = 9 if disjoint
+            addCombo(valid[a], valid[b], valid[c], null);
+          } else {
+            addCombo(valid[a], valid[b], valid[c], null);
+          }
+        }
+      }
+    }
+    // 通奶复用：同一固定通奶进 2 队，另 1 人为替补，其余 7 个不同角色组成第 3 队
+    if (n === 9) {
+      for (let hi = 0; hi < n; hi++) {
+        if (!self.isDoubleHealer(picks[hi])) continue;
+        const hbit = 1 << hi;
+        const withH = valid.filter(function (t) { return t.mask & hbit; });
+        for (let a = 0; a < withH.length; a++) {
+          for (let b = a + 1; b < withH.length; b++) {
+            if ((withH[a].mask & withH[b].mask) !== hbit) continue; // 两队只共享这名通奶
+            const union2 = withH[a].mask | withH[b].mask;
+            for (let c = 0; c < m; c++) {
+              const t3 = valid[c];
+              if (t3.mask & union2) continue;
+              const union = union2 | t3.mask;
+              let cnt = 0, leftover = -1;
+              for (let x = 0; x < n; x++) {
+                if (union & (1 << x)) cnt++; else leftover = x;
+              }
+              if (cnt !== n - 1 || leftover === -1) continue;
+              addCombo(withH[a], withH[b], t3, picks[leftover]);
             }
           }
         }
       }
     }
+    return combos;
+  };
+
+  // 完整枚举：9 选分三队（3/3/3，固定通奶可进两队，可能 1 替补）+ 三队顺序，取接力总分最高
+  ScoreModel.prototype.evaluateAssignment = function (picks) {
+    if (!Array.isArray(picks) || picks.length !== 9) throw new Error('evaluateAssignment expects 9 picks');
+    const combos = this._enumerateAssignmentCombos(picks);
+    const self = this;
+    let best = null;
+    function consider(teamInfos, bench) {
+      for (let p = 0; p < 6; p++) {
+        const order = PERMS_ORDER3[p];
+        const ordered = [teamInfos[order[0]], teamInfos[order[1]], teamInfos[order[2]]];
+        const sim = self.simulateRelay(ordered);
+        if (!best || sim.totalScore > best.totalScore + EPS) {
+          best = {
+            bench: bench || null,
+            teams: teamInfos.map(function (t) { return t.members.slice(); }),
+            order: order.slice(),
+            orderedTeams: [ordered[0].members.slice(), ordered[1].members.slice(), ordered[2].members.slice()],
+            teamInfo: ordered,
+            teamScores: sim.teamScores,
+            totalScore: sim.totalScore,
+            wavesCleared: sim.wavesCleared,
+            finalWavePct: sim.finalWavePct
+          };
+        }
+      }
+    }
+    for (let i = 0; i < combos.length; i++) consider(combos[i].teamInfos, combos[i].bench);
+    if (!best) {
+      // 兜底：没有任何合法三队组合时，按顺序 3/3/3 给出 0 分结果
+      const fallback = [this.teamPower(picks.slice(0, 3)), this.teamPower(picks.slice(3, 6)), this.teamPower(picks.slice(6, 9))];
+      consider(fallback, null);
+    }
     return best;
   };
 
-  // 手动组队评估：teamsOrdered = [[3人],[3人],[3人]]，bench = 1 人
+  // 手动组队评估：teamsOrdered = [[3人],[3人],[3人]]，bench 可选（固定通奶复用时有 1 人替补）
   ScoreModel.prototype.evaluateManual = function (teamsOrdered, bench) {
     if (!Array.isArray(teamsOrdered) || teamsOrdered.length !== 3) return null;
-    if (!bench) return null;
+    const benchName = (typeof bench === 'string' && bench) ? bench : null;
+    const counts = {};
     const infos = [];
     for (let i = 0; i < 3; i++) {
       const t = teamsOrdered[i];
       if (!Array.isArray(t) || t.length !== 3) return null;
+      for (let j = 0; j < 3; j++) {
+        if (typeof t[j] !== 'string' || !t[j]) return null;
+        counts[t[j]] = (counts[t[j]] || 0) + 1;
+      }
       const info = this.teamPower(t);
       if (!info) return null;
       infos.push(info);
     }
+    for (const name in counts) {
+      if (counts[name] > 2) return null;
+      if (counts[name] === 2 && !this.isDoubleHealer(name)) return null;
+    }
+    if (benchName && counts[benchName]) return null; // 替补必须是未上场的角色
+    const distinct = new Set(Object.keys(counts));
+    if (benchName) distinct.add(benchName);
+    if (distinct.size !== 9) return null;
     const sim = this.simulateRelay(infos);
     return {
-      bench: bench,
+      bench: benchName,
       orderedTeams: teamsOrdered.map(function (t) { return t.slice(); }),
       teamInfo: infos,
       teamScores: sim.teamScores,
@@ -400,46 +531,24 @@
     };
   };
 
-  // 快速池评分（给 AI 搜索用）：在 10 人中枚举最多 3 支互不冲突的合法配队，取 6 种顺序下接力最高分
+  // 快速池评分（给 AI 搜索用）：在 9 人中枚举合法三队组合（含固定通奶复用），取 6 种顺序下接力最高分
   ScoreModel.prototype.quickPoolScore = function (picks) {
-    if (!Array.isArray(picks) || picks.length < 10) return 0;
-    const p = picks.slice(0, 10);
+    if (!Array.isArray(picks) || picks.length < 9) return 0;
+    const p = picks.slice(0, 9);
     const key = p.slice().sort().join('|');
     if (this.quickCache.has(key)) return this.quickCache.get(key);
-    const valid = [];
-    for (let i = 0; i < 10; i++) for (let j = i + 1; j < 10; j++) for (let k = j + 1; k < 10; k++) {
-      const info = this.teamPower([p[i], p[j], p[k]]);
-      // 低分/猎奇队伍仍保留在候选中（极端情况可能必须使用），其低 DPS 会在接力总分里自然体现
-      if (info && info.valid) valid.push({ info: info, mask: (1 << i) | (1 << j) | (1 << k) });
-    }
-    let best = 0;
+    const combos = this._enumerateAssignmentCombos(p);
     const self = this;
-    function bestOrder(arr) {
-      const n = arr.length;
-      if (n === 0) return 0;
-      const perms = n === 1 ? [[0]] : (n === 2 ? [[0, 1], [1, 0]] : [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]);
-      let bestPerm = 0;
-      for (let pi = 0; pi < perms.length; pi++) {
-        const ordered = perms[pi].map(function (x) { return arr[x]; });
+    let best = 0;
+    for (let ci = 0; ci < combos.length; ci++) {
+      const arr = combos[ci].teamInfos;
+      for (let pi = 0; pi < 6; pi++) {
+        const order = PERMS_ORDER3[pi];
+        const ordered = [arr[order[0]], arr[order[1]], arr[order[2]]];
         const sim = self.simulateRelay(ordered);
-        if (sim.totalScore > bestPerm) bestPerm = sim.totalScore;
-      }
-      return bestPerm;
-    }
-    function dfs(start, usedMask, chosen) {
-      if (chosen.length > 0) {
-        const sc = bestOrder(chosen);
-        if (sc > best) best = sc;
-      }
-      if (chosen.length === 3) return;
-      for (let idx = start; idx < valid.length; idx++) {
-        if (valid[idx].mask & usedMask) continue;
-        chosen.push(valid[idx].info);
-        dfs(idx + 1, usedMask | valid[idx].mask, chosen);
-        chosen.pop();
+        if (sim.totalScore > best) best = sim.totalScore;
       }
     }
-    dfs(0, 0, []);
     if (this.quickCache.size > 5000) this.quickCache.clear();
     this.quickCache.set(key, best);
     return best;
