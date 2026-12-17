@@ -137,6 +137,7 @@
       this.bot = AINS.create(this.model);
       this.cloud = (W.Cloud && typeof W.Cloud.create === 'function') ? W.Cloud.create() : null;
       this._bind();
+      this._initBuffSelect();
       this._renderWeightsStatus();
       this.renderRecords();
       this.renderWeights();
@@ -145,6 +146,39 @@
       this.showTab('draft');
       this.autoPullCloud();
       this.autoPullRecordsCloud();
+    },
+
+    _initBuffSelect: function () {
+      const sel = $('matrix-buff-select');
+      if (!sel) return;
+      const buffs = Data.RAW.buffs || {};
+      const order = ['43', '46', '45', '44'];
+      const ids = Object.keys(buffs).sort(function (a, b) {
+        const ia = order.indexOf(a), ib = order.indexOf(b);
+        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
+      });
+      sel.innerHTML = ids.map(function (id) {
+        const b = buffs[id];
+        return '<option value="' + esc(id) + '">' + esc(b.name) + '（id ' + esc(id) + '）</option>';
+      }).join('');
+      sel.value = this.model.getBuff();
+      const self = this;
+      const updateDesc = function () {
+        const b = buffs[sel.value];
+        if ($('matrix-buff-desc') && b) $('matrix-buff-desc').textContent = b.desc.replace(/\{(\d+)\}/g, function (_, i) { return (b.param && b.param[+i] != null) ? b.param[+i] : ''; }).replace(/\n/g, ' ');
+      };
+      updateDesc();
+      sel.addEventListener('change', function () {
+        self.model.setBuff(sel.value);
+        updateDesc();
+        if (self.draft && !self.draft.finished) self.renderDraft();
+        if (self.draft && self.draft.finished && self.result) {
+          self.result = self.model.evaluateMatch(self.draft.picks.A, self.draft.picks.B);
+          if (self.builders && !$('result-panel').hidden) self.renderResultSummary();
+        }
+      });
+      if (sel.dataset.bound === '1') return;
+      sel.dataset.bound = '1';
     },
 
     _bind: function () {
@@ -580,7 +614,7 @@
         phaseChip.textContent = act.side + ' 方 ' + (isBan ? 'BAN' : 'PICK');
         phaseChip.className = 'phase-chip ' + (isBan ? 'ban' : 'pick') + ' side-' + act.side;
       }
-      $('status-step').textContent = '第 ' + act.stepNo + '/18 步 · 第' + act.round + '轮';
+      $('status-step').textContent = '第 ' + act.stepNo + '/26 步 · 第' + act.round + '轮';
       $('status-action').textContent = act.side + ' · ' + act.action.toUpperCase() + ' ' + act.count +
         (act.count > 1 ? '（还需选择 ' + act.remainingInStep + ' 名）' : '');
       $('status-action').className = 'status-action ' + (isBan ? 'ban' : 'pick') + ' side-' + act.side;
@@ -638,14 +672,14 @@
       const activeBan = !!(act && act.side === side && act.action === 'ban');
       const activePick = !!(act && act.side === side && act.action === 'pick');
       let html = '';
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < 4; i++) {
         const n = bans[i];
         html += n ? ('<span class="slot ban-slot filled ban-filled" title="禁用：' + esc(n) + '">' + avatarImg(n, 'slot-avatar ban-avatar') + '<span class="slot-name">' + esc(n) + '</span><span class="ban-x">✕</span></span>')
                   : '<span class="slot ban-slot' + (activeBan ? ' active-empty' : '') + '" title="禁用位 ' + (i + 1) + '">' + (activeBan ? '<span class="slot-empty-label">禁</span>' : '—') + '</span>';
       }
       bansEl.innerHTML = html;
       html = '';
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 9; i++) {
         const n = picks[i];
         html += n ? ('<span class="slot pick-slot filled" title="选择：' + esc(n) + '">' + avatarImg(n, 'slot-avatar pick-avatar') + '<span class="slot-name">' + esc(n) + '</span></span>')
                   : '<span class="slot pick-slot' + (activePick && i === picks.length ? ' active-empty' : '') + '" title="选择位 ' + (i + 1) + '">' + (activePick && i === picks.length ? '<span class="slot-empty-label">选</span>' : '—') + '</span>';
@@ -759,8 +793,8 @@
       ['A', 'B'].forEach(function (side) {
         const st = self.builders[side];
         if (!st) { self.manualResults[side] = null; return; }
-        const ready = st.pool.length === 0 && st.bench.length === 1 && st.teams.every(function (t) { return t.length === 3; });
-        const base = ready ? self.model.evaluateManual(st.teams, st.bench[0]) : null;
+        const ready = st.pool.length === 0 && st.bench.length <= 1 && st.teams.every(function (t) { return t.length === 3; });
+        const base = ready ? self.model.evaluateManual(st.teams, st.bench[0] || null) : null;
         if (!base) { st.autoScores = null; st.autoTotal = null; self.manualResults[side] = null; return; }
         const inputs = st.scoreInputs || ['', '', ''];
         st.autoScores = base.teamScores.map(function (ts) { return ts.score; });
@@ -813,7 +847,7 @@
       const st = this.builders[side];
       st.pool = [];
       st.teams = auto.orderedTeams.map(function (t) { return t.slice(); });
-      st.bench = [auto.bench];
+      st.bench = auto.bench ? [auto.bench] : [];
       st.selected = null;
       st.scoreInputs = ['', '', ''];
       this.afterBuilderChange(side, silent);
@@ -822,44 +856,89 @@
     moveChar: function (side, name, destBucket, destTIdx, destSIdx) {
       if (!this.builders || !this.builders[side]) return;
       const st = this.builders[side];
-      // find source
-      let src = null;
-      const pi = st.pool.indexOf(name);
-      if (pi !== -1) { src = { bucket: 'pool' }; st.pool.splice(pi, 1); }
-      else {
-        for (let ti = 0; ti < 3 && !src; ti++) {
-          const si = st.teams[ti].indexOf(name);
-          if (si !== -1) { src = { bucket: 'team', t: ti, s: si }; st.teams[ti].splice(si, 1); }
+      const isDouble = this.model.isDoubleHealer(name);
+      const removeOcc = function () {
+        const pi = st.pool.indexOf(name);
+        if (pi !== -1) { st.pool.splice(pi, 1); return { bucket: 'pool' }; }
+        for (let t = 0; t < 3; t++) {
+          const si = st.teams[t].indexOf(name);
+          if (si !== -1) { st.teams[t].splice(si, 1); return { bucket: 'team', t: t, s: si }; }
         }
-        if (!src) {
-          const bi = st.bench.indexOf(name);
-          if (bi !== -1) { src = { bucket: 'bench' }; st.bench.splice(bi, 1); }
+        const bi = st.bench.indexOf(name);
+        if (bi !== -1) { st.bench.splice(bi, 1); return { bucket: 'bench' }; }
+        return null;
+      };
+      const putBack = function (occ, src) {
+        if (!occ) return;
+        if (src && src.bucket === 'pool') { st.pool.push(occ); return; }
+        if (src && src.bucket === 'team') {
+          const a = st.teams[src.t];
+          if (a.length < 3) a.splice(Math.min(src.s, a.length), 0, occ); else st.pool.push(occ);
+          return;
         }
-      }
-      if (!src) return;
-      const putBack = function (occupant) {
-        if (src.bucket === 'pool') st.pool.push(occupant);
-        else if (src.bucket === 'team') { if (st.teams[src.t].length < 3) st.teams[src.t].splice(Math.min(src.s, st.teams[src.t].length), 0, occupant); else st.pool.push(occupant); }
-        else { if (st.bench.length === 0) st.bench.push(occupant); else st.pool.push(occupant); }
+        if (src && src.bucket === 'bench') { if (st.bench.length === 0) st.bench.push(occ); else st.pool.push(occ); return; }
+        st.pool.push(occ);
+      };
+      const countPlaced = function () {
+        let n = 0;
+        st.teams.forEach(function (a) { a.forEach(function (x) { if (x === name) n++; }); });
+        st.bench.forEach(function (x) { if (x === name) n++; });
+        return n;
       };
       if (destBucket === 'pool') {
-        st.pool.push(name);
+        if (st.pool.indexOf(name) === -1) {
+          const src = removeOcc();
+          if (!src) return;
+          st.pool.push(name);
+        }
       } else if (destBucket === 'team') {
         const arr = st.teams[destTIdx];
-        if (destSIdx === undefined || destSIdx === null) {
-          if (arr.length < 3) arr.push(name); else { putBack(name); }
-        } else if (destSIdx < arr.length) {
-          const occ = arr[destSIdx];
-          arr[destSIdx] = name;
-          putBack(occ);
-        } else if (destSIdx === arr.length && arr.length < 3) {
-          arr.push(name);
-        } else {
-          putBack(name);
+        if (!arr) return;
+        if (destSIdx === undefined || destSIdx === null) destSIdx = arr.length;
+        const inDest = arr.indexOf(name);
+        if (destSIdx < arr.length) {
+          if (arr[destSIdx] === name) {
+            // no-op
+          } else if (inDest !== -1) {
+            const occ = arr[destSIdx];
+            arr[destSIdx] = name;
+            arr[inDest] = occ;
+          } else {
+            const occ = arr[destSIdx];
+            const src = removeOcc();
+            if (!src) return;
+            st.teams[destTIdx][destSIdx] = name;
+            putBack(occ, src);
+          }
+        } else if (arr.length < 3) {
+          const placed = countPlaced();
+          const inPool = st.pool.indexOf(name) !== -1;
+          if (isDouble && !inPool && inDest === -1 && placed === 1) {
+            // 固定通奶复制到第二支队伍（原队伍保留）
+            arr.push(name);
+          } else if (inDest === -1) {
+            const src = removeOcc();
+            if (!src) return;
+            st.teams[destTIdx].push(name);
+          }
+          // 已在同一队则不重复放
         }
       } else if (destBucket === 'bench') {
-        if (st.bench.length === 0) st.bench.push(name);
-        else { const occ = st.bench[0]; st.bench[0] = name; putBack(occ); }
+        if (st.bench.length === 0) {
+          if (st.pool.indexOf(name) !== -1 || st.teams.some(function (a) { return a.indexOf(name) !== -1; })) {
+            const src = removeOcc();
+            if (!src) return;
+            st.bench.push(name);
+          }
+        } else {
+          const occ = st.bench[0];
+          if (occ !== name) {
+            const src = removeOcc();
+            if (!src) return;
+            st.bench[0] = name;
+            putBack(occ, src);
+          }
+        }
       }
       st.selected = null;
       this.afterBuilderChange(side, false);
@@ -880,7 +959,7 @@
       const modeRole = this.mode === 'aivai' ? 'AI' : (this.mode === 'pvp' ? ('玩家' + side) : (this.humanSide === side ? '你' : 'AI'));
       const inputs = st.scoreInputs || ['', '', ''];
       let html = '<div class="builder-head">' +
-        '<div><strong>' + side + ' · ' + modeRole + '</strong> <span class="muted">10 名已选角色：把头像拖到下方队伍/替补，或点击头像再点击目标位置</span></div>' +
+        '<div><strong>' + side + ' · ' + modeRole + '</strong> <span class="muted">9 名已选角色：拖头像到下方队伍/替补（固定通奶白芷/维里奈/守岸人/卜灵/莫宁/穗穗可再拖到第二队复制上阵），或点击头像再点击目标位置</span></div>' +
         '<div><span class="builder-score">' + (mr ? (r1(mr.totalScore) + ' 分') : '未完成组队') + '</span> ' +
         '<button type="button" class="btn btn-autofill" data-side="' + side + '" style="padding:.2rem .5rem;font-size:.78rem;margin-left:.4rem">AI推荐一键填入</button></div></div>';
       // pool（待分配角色）
@@ -917,8 +996,8 @@
       html += '<div class="team-box tier-row builder-bench">' +
         '<div class="team-tier team-tier-bench"><strong>替补</strong><span class="team-tier-sub">' + (st.bench.length ? '1/1' : '0/1') + '</span></div>' +
         '<div class="team-core"><div class="team-slots team-slots-bench">' +
-        '<div class="team-slot' + (st.bench[0] ? ' filled' : '') + '" data-side="' + side + '" data-bucket="bench">' + (st.bench[0] ? this._chipHtml(side, st.bench[0]) : '<span class="slot-empty">空位</span>') + '</div>' +
-        '</div></div><div class="team-score-side team-score-bench"><div class="bench-note">替补不上场<br />不计分</div></div></div>';
+        '<div class="team-slot' + (st.bench[0] ? ' filled' : '') + '" data-side="' + side + '" data-bucket="bench">' + (st.bench[0] ? this._chipHtml(side, st.bench[0]) : '<span class="slot-empty">可选</span>') + '</div>' +
+        '</div></div><div class="team-score-side team-score-bench"><div class="bench-note">替补/未上场<br />可选，不计分</div></div></div>';
       html += '</div>';
       el.innerHTML = html;
     },
@@ -966,7 +1045,7 @@
         let inner = '';
         if (list.length) list.forEach(function (n) { inner += banChip(n); });
         else inner = '<span class="muted">—</span>';
-        return '<div class="result-ban-side side-' + side + '"><strong>' + label + ' 禁用（' + list.length + '/3）：</strong><div class="result-ban-chips">' + inner + '</div></div>';
+        return '<div class="result-ban-side side-' + side + '"><strong>' + label + ' 禁用（' + list.length + '/4）：</strong><div class="result-ban-chips">' + inner + '</div></div>';
       };
       $('result-bans').innerHTML = '<div class="assign-block result-bans-inner" style="margin-bottom:.7rem">' +
         renderBanSide('A', bansA, 'A') + renderBanSide('B', bansB, 'B') + '</div>';
@@ -989,7 +1068,7 @@
       if (this.savedRecordId) return this.savedRecordId;
       this.syncManualResults();
       if (!this.manualResults.A || !this.manualResults.B) {
-        $('save-status').textContent = '请先完成双方组队：每方 3 支队伍各 3 人 + 替补 1 人（可拖动头像或点「AI推荐一键填入」）。';
+        $('save-status').textContent = '请先完成双方组队：每方 3 支队伍各 3 人（固定通奶可复用进两队，此时另 1 人替补；普通分队无替补；可拖动头像或点「AI推荐一键填入」）。';
         return null;
       }
       const noteEl = $('record-note');

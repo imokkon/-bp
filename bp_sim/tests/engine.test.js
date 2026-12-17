@@ -20,19 +20,23 @@ function test(name, fn) {
   }
 }
 
-test('规则序列：18 步展开 26 个单人动作，数量与顺序正确', () => {
+test('规则序列：旧雨杯 S2 4禁9选 · 26 步单人动作，数量与顺序正确', () => {
   const acts = Rules.DRAFT_ACTIONS;
   assert.strictEqual(acts.length, 26);
   const cnt = (side, action) => acts.filter(a => a.side === side && a.action === action).length;
-  assert.strictEqual(cnt('A', 'ban'), 3);
-  assert.strictEqual(cnt('B', 'ban'), 3);
-  assert.strictEqual(cnt('A', 'pick'), 10);
-  assert.strictEqual(cnt('B', 'pick'), 10);
-  assert.strictEqual(Data.DRAFT_STEPS.length, 18);
-  // 第 11/12 步第二轮 B 先 ban，A 后 ban；第 18 步 A PICK 1
-  assert.deepStrictEqual(Data.DRAFT_STEPS[10], { side: 'B', action: 'ban', count: 1, round: 2 });
-  assert.deepStrictEqual(Data.DRAFT_STEPS[11], { side: 'A', action: 'ban', count: 1, round: 2 });
-  assert.deepStrictEqual(Data.DRAFT_STEPS[17], { side: 'A', action: 'pick', count: 1, round: 2 });
+  assert.strictEqual(cnt('A', 'ban'), 4);
+  assert.strictEqual(cnt('B', 'ban'), 4);
+  assert.strictEqual(cnt('A', 'pick'), 9);
+  assert.strictEqual(cnt('B', 'pick'), 9);
+  assert.strictEqual(Data.DRAFT_STEPS.length, 26);
+  // 流程图关键步：1-4 禁(B/A/B/A? 实际 1A 2B 3A 4B)，5 B选，12 B选，13 B禁，17 A选，26 B选
+  assert.deepStrictEqual(Data.DRAFT_STEPS[0], { side: 'A', action: 'ban', count: 1, round: 1 });
+  assert.deepStrictEqual(Data.DRAFT_STEPS[3], { side: 'B', action: 'ban', count: 1, round: 1 });
+  assert.deepStrictEqual(Data.DRAFT_STEPS[4], { side: 'B', action: 'pick', count: 1, round: 1 });
+  assert.deepStrictEqual(Data.DRAFT_STEPS[11], { side: 'B', action: 'pick', count: 1, round: 1 });
+  assert.deepStrictEqual(Data.DRAFT_STEPS[12], { side: 'B', action: 'ban', count: 1, round: 2 });
+  assert.deepStrictEqual(Data.DRAFT_STEPS[16], { side: 'A', action: 'pick', count: 1, round: 2 });
+  assert.deepStrictEqual(Data.DRAFT_STEPS[25], { side: 'B', action: 'pick', count: 1, round: 2 });
   // 每个 step 的子动作数量等于 count
   Data.DRAFT_STEPS.forEach((st, i) => {
     const sub = acts.filter(a => a.stepIndex === i);
@@ -58,10 +62,10 @@ test('DraftState：合法性校验、完整流程计数与唯一性', () => {
   }
   assert.strictEqual(st.finished, true);
   assert.strictEqual(guard, 26);
-  assert.strictEqual(st.bans.A.length, 3);
-  assert.strictEqual(st.bans.B.length, 3);
-  assert.strictEqual(st.picks.A.length, 10);
-  assert.strictEqual(st.picks.B.length, 10);
+  assert.strictEqual(st.bans.A.length, 4);
+  assert.strictEqual(st.bans.B.length, 4);
+  assert.strictEqual(st.picks.A.length, 9);
+  assert.strictEqual(st.picks.B.length, 9);
   const all = st.bans.A.concat(st.bans.B, st.picks.A, st.picks.B);
   assert.strictEqual(new Set(all).size, 26);
   assert.throws(() => st.apply(names[0]), /finished/);
@@ -72,60 +76,84 @@ test('DraftState：合法性校验、完整流程计数与唯一性', () => {
   assert.strictEqual(st2.legalMoves().length, names.length - 26);
 });
 
-test('Model：队伍强度、抗性/特性与接力计分（第9期/S2P4 奇点扩张）', () => {
+test('Model：队伍强度、抗性/下一期特性与接力计分（S3第1阶段/S3P1 奇点扩张）', () => {
   const model = ModelNS.create();
   const w = model.waves;
-  assert.deepStrictEqual(w.map(x => x.name), ['飞廉之猩', '达妮娅', '无冠者', '辛吉勒姆', '矩阵奇藏']);
-  assert.deepStrictEqual(w.map(x => x.resist_element), ['气动', '热熔', '湮灭', '衍射', null]);
-  // 景月守（热熔主C）vs 达妮娅（热熔抗性）=> 0.5 倍；vs 飞廉之猩（气动抗性）=> 1.0
+  assert.deepStrictEqual(w.map(x => x.name), ['无常凶鹭', '海维夏', '飞廉之猩', '天演溯心', '矩阵奇藏']);
+  assert.deepStrictEqual(w.map(x => x.resist_element), ['湮灭', '衍射', '气动', '导电', null]);
   const jys = model.teamPower(['景燃', '尤诺', '守岸人']);
-  assert.ok(Math.abs(model.resMultiplier(jys, w[0]) - 1.0) < 1e-6);
-  assert.ok(Math.abs(model.resMultiplier(jys, w[1]) - 0.5) < 1e-6);
-  // 露帕：热熔无视抗性 => 0.85
-  const lp = model.teamPower(['景燃', '露帕', '守岸人']);
-  assert.ok(Math.abs(model.resMultiplier(lp, w[1]) - 0.85) < 1e-6);
-  // 飞廉之猩特性：无谐度破坏 0.8；带谐度破坏(达妮娅) 1.3
-  assert.ok(Math.abs(model.traitMultiplier(jys, w[0]) - 0.80) < 1e-6);
+  // 无常凶鹭：带治疗队伍 HP>50% 近似 1.10
+  assert.ok(Math.abs(model.traitMultiplier(jys, w[0]) - 1.10) < 1e-6);
+  // 海维夏：震谐队 1.30；普通队 1.0
   const dynT = model.teamPower(['爱弥斯', '达妮娅', '千咲']);
-  assert.ok(Math.abs(model.traitMultiplier(dynT, w[0]) - 1.30) < 1e-6);
-  // 达妮娅特性：霜渐队（绯雪/洛瑟菈/穗穗）=> 1.30
-  const fxs = model.teamPower(['绯雪', '洛瑟菈', '穗穗']);
-  assert.ok(Math.abs(model.traitMultiplier(fxs, w[1]) - 1.30) < 1e-6);
-  // 无冠者同奏特性：心/锁暝 => 1.30
+  assert.ok(Math.abs(model.traitMultiplier(dynT, w[1]) - 1.30) < 1e-6);
+  assert.ok(Math.abs(model.traitMultiplier(jys, w[1]) - 1.0) < 1e-6);
+  // 飞廉之猩：无谐度 0.8；带谐度破坏(达妮娅) 1.3
+  assert.ok(Math.abs(model.traitMultiplier(jys, w[2]) - 0.80) < 1e-6);
+  assert.ok(Math.abs(model.traitMultiplier(dynT, w[2]) - 1.30) < 1e-6);
+  // 天演溯心：同奏队 心/锁暝 => 1.30，且 2 层悖谬时导电抗性归零(相对 20% 抗性近似 1.25)
   const xls = model.teamPower(['心', '锁暝', '守岸人']);
-  assert.ok(Math.abs(model.traitMultiplier(xls, w[2]) - 1.30) < 1e-6);
-  // 辛吉勒姆：声骸队 西格莉卡/仇远 => 1.55；普通队 1.05
-  const echoTeam = model.teamPower(['西格莉卡', '仇远', '守岸人']);
-  assert.ok(Math.abs(model.traitMultiplier(echoTeam, w[3]) - 1.55) < 1e-6);
-  assert.ok(Math.abs(model.traitMultiplier(jys, w[3]) - 1.05) < 1e-6);
+  assert.ok(Math.abs(model.traitMultiplier(xls, w[3]) - 1.30) < 1e-6);
+  assert.ok(Math.abs(model.resMultiplier(xls, w[3]) - 1.25) < 1e-6);
+  assert.ok(Math.abs(model.traitMultiplier(jys, w[3]) - 1.0) < 1e-6);
+  // 矩阵奇藏不变
+  assert.ok(Math.abs(model.traitMultiplier(jys, w[4]) - 1.0) < 1e-6);
+  // 抗性：导电主 C 相里要打天演溯心逆抗 0.5；露帕减抗测试用假热熔波
+  const xly = model.teamPower(['相里要', '琳奈', '守岸人']);
+  assert.ok(Math.abs(model.resMultiplier(xly, w[3]) - 0.5) < 1e-6);
+  const lp = model.teamPower(['景燃', '露帕', '守岸人']);
+  assert.ok(Math.abs(model.resMultiplier(lp, { resist_element: '热熔', name: '测试' }) - 0.85) < 1e-6);
+  // 可选四增幅回路近似系数
+  model.setBuff('43'); assert.ok(Math.abs(model.buffMultiplier(xls) - 1.05) < 1e-6);
+  model.setBuff('44'); assert.ok(Math.abs(model.buffMultiplier(dynT) - 1.20) < 1e-6);
+  model.setBuff('45'); const echoTeam = model.teamPower(['西格莉卡', '仇远', '守岸人']);
+  assert.ok(Math.abs(model.buffMultiplier(echoTeam) - 1.15) < 1e-6);
+  model.setBuff('46'); assert.ok(Math.abs(model.buffMultiplier(dynT) - 1.25) < 1e-6);
+  model.setBuff('43');
   // 接力模拟合理性与单调性
   const relay = model.simulateRelay([jys, lp, xls]);
   assert.strictEqual(relay.teamScores.length, 3);
   assert.ok(relay.totalScore > 0 && isFinite(relay.totalScore));
   assert.ok(relay.teamScores.every(s => s.score >= 0));
-  // 全部清完 5 波时总分上限 = R1 满分之和（4×4680 + 6665 ≈ 25385）
   assert.ok(relay.totalScore <= 25386);
 });
 
-test('Model：evaluateAssignment 完整枚举给出合法分队', () => {
+test('Model：evaluateAssignment 9 选分队与固定通奶复用', () => {
   const model = ModelNS.create();
-  const picks = ['景燃', '尤诺', '守岸人', '爱弥斯', '琳奈', '莫宁', '清宵', '达妮娅', '千咲', '露帕'];
+  const picks = ['景燃', '尤诺', '守岸人', '爱弥斯', '琳奈', '莫宁', '清宵', '达妮娅', '千咲'];
   const a = model.evaluateAssignment(picks);
   assert.strictEqual(a.orderedTeams.length, 3);
   const flat = [].concat(a.orderedTeams[0], a.orderedTeams[1], a.orderedTeams[2]);
   assert.strictEqual(flat.length, 9);
-  assert.strictEqual(new Set(flat).size, 9);
-  assert.ok(picks.indexOf(a.bench) !== -1);
-  assert.ok(a.bench !== flat[0] && flat.indexOf(a.bench) === -1);
-  // 覆盖 10 人中 9 人，且与 picks 一致
+  if (a.bench) {
+    assert.strictEqual(new Set(flat).size, 8);
+    assert.ok(flat.indexOf(a.bench) === -1);
+    const counts = {};
+    flat.forEach(n => { counts[n] = (counts[n] || 0) + 1; });
+    const dup = Object.keys(counts).filter(n => counts[n] === 2);
+    assert.strictEqual(dup.length, 1);
+    assert.ok(model.isDoubleHealer(dup[0]));
+  } else {
+    assert.strictEqual(new Set(flat).size, 9);
+  }
   flat.forEach(n => assert.ok(picks.indexOf(n) !== -1));
   assert.ok(a.totalScore > 0);
-  // 相同 picks 的确定性
   const a2 = model.evaluateAssignment(picks);
   assert.strictEqual(a.totalScore, a2.totalScore);
-  // 对比：队伍更强 -> 总分不低于明显更弱的组合
-  const strong = model.evaluateAssignment(['秧秧·玄翎', '千咲', '穗穗', '清宵', '达妮娅', '莫宁', '绯雪', '洛瑟菈', '琳奈', '守岸人']);
-  const weak = model.evaluateAssignment(['凌阳', '白芷', '釉瑚', '炽霞', '莫特斐', '渊武', '桃祈', '丹瑾', '秧秧', '秋棠'].filter(n => Rules.ROSTER_BY_NAME[n]).concat(['鉴心', '散华', '秋水', '灯灯']).slice(0, 10));
+  // 固定通奶复用：守岸人进两队 + 1 替补，evaluateManual 允许
+  const manual = model.evaluateManual([['锁暝', '散华', '守岸人'], ['西格莉卡', '仇远', '守岸人'], ['爱弥斯', '达妮娅', '千咲']], '莉莉');
+  assert.ok(manual && manual.teamScores.length === 3 && manual.bench === '莉莉');
+  // 非固定奶妈（千咲）重复不允许
+  assert.strictEqual(model.evaluateManual([['秧秧·玄翎', '千咲', '穗穗'], ['爱弥斯', '达妮娅', '千咲'], ['清宵', '莫宁', '琳奈']], '守岸人'), null);
+  // 非治疗角色重复不允许
+  assert.strictEqual(model.evaluateManual([['心', '莉莉', '锁暝'], ['心', '仇远', '西格莉卡'], ['爱弥斯', '达妮娅', '千咲']], '守岸人'), null);
+  // 枚举组合中包含通奶复用（带 bench）
+  const picks2 = ['锁暝', '散华', '守岸人', '西格莉卡', '仇远', '爱弥斯', '达妮娅', '千咲', '莉莉'];
+  const combos = model._enumerateAssignmentCombos(picks2);
+  assert.ok(combos.some(c => c.bench && c.teamInfos.filter(t => t.members.indexOf('守岸人') !== -1).length === 2));
+  // 普通无重复组合 + 强弱对比
+  const strong = model.evaluateAssignment(['秧秧·玄翎', '千咲', '穗穗', '清宵', '达妮娅', '莫宁', '绯雪', '洛瑟菈', '琳奈']);
+  const weak = model.evaluateAssignment(['凌阳', '白芷', '釉瑚', '炽霞', '莫特斐', '渊武', '桃祈', '丹瑾', '秧秧'].filter(n => Rules.ROSTER_BY_NAME[n]).slice(0, 9));
   assert.ok(strong.totalScore >= weak.totalScore - 1e-6);
 });
 
@@ -165,10 +193,10 @@ test('AI：确定性、候选动作合法，全 AI 对局 30 场无异常', () =
       }
     }
     assert.strictEqual(st.finished, true);
-    assert.strictEqual(st.picks.A.length, 10);
-    assert.strictEqual(st.picks.B.length, 10);
-    assert.strictEqual(st.bans.A.length, 3);
-    assert.strictEqual(st.bans.B.length, 3);
+    assert.strictEqual(st.picks.A.length, 9);
+    assert.strictEqual(st.picks.B.length, 9);
+    assert.strictEqual(st.bans.A.length, 4);
+    assert.strictEqual(st.bans.B.length, 4);
     const all = st.bans.A.concat(st.bans.B, st.picks.A, st.picks.B);
     assert.strictEqual(new Set(all).size, 26);
     const p = model.quickWinProb(st.picks.A, st.picks.B);
@@ -183,8 +211,8 @@ test('Storage：记录增删改、导入导出与权重覆盖', () => {
   const backend = new StorageNS.MemoryBackend();
   const st = StorageNS.create(backend);
   assert.strictEqual(st.loadRecords().length, 0);
-  const pA = ['景燃', '尤诺', '守岸人', '爱弥斯', '琳奈', '莫宁', '清宵', '达妮娅', '千咲', '露帕'];
-  const pB = ['心', '锁暝', '卜灵', '卡提希娅', '夏空', '绯雪', '洛瑟菈', '穗穗', '秧秧·玄翎', '莉莉'];
+  const pA = ['景燃', '尤诺', '守岸人', '爱弥斯', '琳奈', '莫宁', '清宵', '达妮娅', '千咲'];
+  const pB = ['心', '锁暝', '卜灵', '卡提希娅', '夏空', '绯雪', '洛瑟菈', '穗穗', '秧秧·玄翎'];
   const r1 = st.addRecord({ humanSide: 'A', picks: { A: pA, B: pB }, bans: { A: [], B: [] }, scores: { A: 100, B: 90 }, winnerSide: 'A', winProbA: 0.6 });
   const r2 = st.addRecord({ humanSide: 'B', picks: { A: pB, B: pA }, bans: { A: [], B: [] }, scores: { A: 80, B: 110 }, winnerSide: 'B', winProbA: 0.3 });
   assert.ok(r1.id && r2.id && r1.id !== r2.id);
@@ -251,7 +279,7 @@ test('Model：合法配队白名单（定位规则：1主C+1副C+1奶/辅、千�
   const weak = model.teamPower(['相里要', '琳奈', '守岸人']);
   assert.strictEqual(weak.valid, true);
   assert.strictEqual(weak.weak, true);
-  const weakPool = ['相里要', '琳奈', '守岸人', '爱弥斯', '达妮娅', '千咲', '卡提希娅', '夏空', '千咲', '心'].slice(0, 10);
+  const weakPool = ['相里要', '琳奈', '守岸人', '爱弥斯', '达妮娅', '千咲', '卡提希娅', '夏空', '心'];
   assert.ok(model.quickPoolScore(weakPool) >= 0);
   const weakPrio = model.pickPriority(['相里要', '琳奈'], '守岸人');
   assert.ok(weakPrio > 10, 'weak team should still contribute to pickPriority (soft penalty), got ' + weakPrio);

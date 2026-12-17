@@ -48,7 +48,7 @@
     if (!isPlainObject(r.picks)) return null;
     const picksA = stringArray(r.picks.A);
     const picksB = stringArray(r.picks.B);
-    if (!picksA || !picksB || picksA.length !== 10 || picksB.length !== 10) return null;
+    if (!picksA || !picksB || picksA.length !== 9 || picksB.length !== 9) return null;
     const bansA = (isPlainObject(r.bans) && stringArray(r.bans.A)) || [];
     const bansB = (isPlainObject(r.bans) && stringArray(r.bans.B)) || [];
     const scores = (isPlainObject(r.scores) && typeof r.scores.A === 'number' && isFinite(r.scores.A) &&
