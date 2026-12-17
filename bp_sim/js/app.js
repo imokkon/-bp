@@ -179,7 +179,6 @@
       });
       $('btn-apply-team-scores').addEventListener('click', function () { self.applyTeamScoresText(); });
       $('file-team-scores').addEventListener('change', function (ev) { self.readTeamScoreFile(ev); });
-      $('btn-reset-team-scores').addEventListener('click', function () { self.resetTeamScores(); });
       $('btn-download-team-csv').addEventListener('click', function () { self.downloadTeamCsv(); });
       $('btn-download-cloud-csv').addEventListener('click', function () { self.downloadCloudTeamCsv(); });
       $('btn-cloud-pull').addEventListener('click', function () { self.pullCloud(true); });
@@ -206,7 +205,8 @@
         const autoEl = inp.parentElement ? inp.parentElement.querySelector('.team-score-auto') : null;
         if (autoEl && st.autoScores) {
           const v = parseFloat(inp.value);
-          autoEl.textContent = '模型自动 ' + r1(st.autoScores[idx]) + ' 分' + ((isFinite(v) && v >= 0) ? ' · 已手动覆盖' : '');
+          inp.classList.toggle('auto-value', !(inp.value !== '' && isFinite(v) && v >= 0));
+          autoEl.textContent = '模型自动 ' + r1(st.autoScores[idx]) + ' 分' + ((inp.value !== '' && isFinite(v) && v >= 0) ? ' · 已手动覆盖' : '（推理显示，可直接改）');
         }
       });
       $('result-teams').addEventListener('change', function (ev) {
@@ -940,6 +940,11 @@
         const info = mr ? mr.teamInfo[i] : (team.length === 3 ? this.model.teamPower(team) : null);
         const autoSc = st.autoScores ? st.autoScores[i] : null;
         const manualVal = inputs[i] == null ? '' : inputs[i];
+        // 未手动填分时直接显示推理/自动分数（全队完成前先显示单队基准预估）
+        const previewSc = (!mr && team.length === 3 && info && info.valid !== false)
+          ? Math.round(info.dps * 10000 * this.model.k * 0.000834 * 120) : null;
+        const shownAutoSc = autoSc != null ? Math.round(autoSc) : previewSc;
+        const inputVal = manualVal !== '' ? manualVal : (shownAutoSc != null ? String(shownAutoSc) : '');
         let desc = '';
         if (team.length < 3) desc = '还需 ' + (3 - team.length) + ' 人';
         else if (info) {
@@ -956,8 +961,8 @@
         html += '</div><div class="team-meta"><span class="team-sub">' + esc(desc) + '</span>' +
           '<button type="button" class="btn btn-report-team" data-side="' + side + '" data-idx="' + i + '"' + (team.length < 3 ? ' disabled' : '') + ' style="padding:.15rem .4rem;font-size:.72rem">举报/矫正</button></div></div>' +
           '<div class="team-score-side"><label class="team-score-label" for="team-score-' + side + '-' + i + '">本队分数</label>' +
-          '<input type="number" id="team-score-' + side + '-' + i + '" class="team-score-input" data-side="' + side + '" data-tidx="' + i + '" min="0" step="1" inputmode="numeric" placeholder="' + (autoSc != null ? Math.round(autoSc) : '填分') + '" value="' + esc(manualVal) + '" />' +
-          '<div class="team-score-auto">' + (autoSc != null ? ('模型自动 ' + r1(autoSc) + ' 分' + (manualOn ? ' · 已手动覆盖' : '')) : '组满 3 人后自动计分') + '</div></div></div>';
+          '<input type="number" id="team-score-' + side + '-' + i + '" class="team-score-input' + (manualVal === '' && shownAutoSc != null ? ' auto-value' : '') + '" data-side="' + side + '" data-tidx="' + i + '" min="0" step="1" inputmode="numeric" placeholder="填分" value="' + esc(inputVal) + '" title="默认显示推理分数；手动修改会覆盖，清空后失焦恢复自动分" />' +
+          '<div class="team-score-auto">' + (autoSc != null ? ('模型自动 ' + r1(autoSc) + ' 分' + (manualOn ? ' · 已手动覆盖' : '（推理显示，可直接改）')) : (previewSc != null ? ('单队基准约 ' + previewSc + ' 分（完成全队后按接力自动计算）') : '组满 3 人后自动计分')) + '</div></div></div>';
       }
       html += '<div class="team-box tier-row builder-bench">' +
         '<div class="team-tier team-tier-bench"><strong>替补</strong><span class="team-tier-sub">' + (st.bench.length ? '1/1' : '0/1') + '</span></div>' +
@@ -1375,22 +1380,18 @@
           }
           overwritten++;
         }
-        overrides[e.key] = { dps: e.dps, score: e.score, source: e.source, updatedAt: new Date().toISOString() };
+        const srcTxt = '人工录入（可靠）' + (e.source ? (' · ' + e.source) : '');
+        overrides[e.key] = { dps: e.dps, score: e.score, source: srcTxt, updatedAt: new Date().toISOString() };
         applied++;
       }
       this.model.setTeamOverrides(overrides);
       this.storage.saveTeamScoreOverrides(overrides);
+      this._lastSharedDocText = '';
       this.renderScores();
+      this._syncSharedDocTextarea(true);
       if (applied > 0) this.pushCloud();
       status.textContent = '已应用 ' + applied + ' 支队伍的分数' + (overwritten ? ('（其中覆盖已有录入 ' + overwritten + ' 支）') : '') + (skipped.length ? ('，跳过 ' + skipped.length + ' 条：' + skipped.slice(0, 4).join('；') + (skipped.length > 4 ? ' …' : '')) : '') + '。';
       return { applied: applied, skipped: skipped, overwritten: overwritten };
-    },
-
-    resetTeamScores: function () {
-      this.storage.clearTeamScoreOverrides();
-      this.model.setTeamOverrides({});
-      this.renderScores();
-      $('team-scores-status').textContent = '已清空所有上传的队伍分数，恢复内置数据。';
     },
 
     readTeamScoreFile: function (ev) {
@@ -1551,12 +1552,35 @@
       }
     },
 
+    buildSharedDocText: function (overrides) {
+      const k = 10000 * this.model.k * 0.000834 * 120;
+      const lines = ['队员,分数,来源'];
+      Object.keys(overrides || {}).sort().forEach(function (key) {
+        const o = overrides[key];
+        const members = key.split('|').join('/');
+        const score = (o && typeof o.score === 'number' && isFinite(o.score)) ? Math.round(o.score) : Math.round((o && o.dps ? o.dps : 0) * k);
+        lines.push(members + ',' + score + ',' + String(o && o.source ? o.source : ''));
+      });
+      return lines.join('\n');
+    },
+
+    _syncSharedDocTextarea: function (force) {
+      const ta = $('team-scores-textarea');
+      if (!ta) return;
+      const ov = this.storage.loadTeamScoreOverrides();
+      const txt = this.buildSharedDocText(ov);
+      if (force || !ta.value || ta.value === this._lastSharedDocText) {
+        ta.value = txt;
+      }
+      this._lastSharedDocText = txt;
+    },
+
     renderScores: function () {
       const el = $('team-scores-list');
       if (!el) return;
       const ov = this.storage.loadTeamScoreOverrides();
       const keys = Object.keys(ov);
-      if (!keys.length) { el.innerHTML = '<div class="empty-tip">还没有上传过队伍分数，当前使用内置/默认数据。</div>'; this.renderTeamTable(); return; }
+      if (!keys.length) { el.innerHTML = '<div class="empty-tip">共享文档暂无人工/实测分数（当前使用内置/默认数据）。</div>'; this._syncSharedDocTextarea(false); this.renderTeamTable(); return; }
       let html = '<table class="weight-table"><thead><tr><th>队伍</th><th>DPS(万)</th><th>约合分数</th><th>来源</th><th>更新时间</th></tr></thead><tbody>';
       keys.forEach(function (key) {
         const o = ov[key];
@@ -1564,6 +1588,7 @@
       });
       html += '</tbody></table>';
       el.innerHTML = html;
+      this._syncSharedDocTextarea(false);
       this.renderTeamTable();
     },
 
@@ -1723,6 +1748,7 @@
         self.storage.saveTeamScoreOverrides(local);
         self.model.setTeamOverrides(local);
         self.renderScores();
+        self._syncSharedDocTextarea(false);
         self._setCloudStatus('云同步：已拉取 ' + keys.length + ' 支队伍' + (declined ? ('（' + declined + ' 支冲突已保留本地分数）') : '') + '（' + new Date().toLocaleTimeString('zh-CN') + '）');
         return keys.length;
       }).catch(function (e) {

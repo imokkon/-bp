@@ -239,10 +239,11 @@
     <section class="tab-panel" id="tab-scores" hidden>
       <div class="card">
         <div class="section-head">
-          <h2>上传队伍分数 / DPS</h2>
-          <button id="btn-reset-team-scores" class="btn danger" type="button">清空已上传的队伍分数</button>
+          <h2>共享文档 · 上传人工 / 实测队伍分数</h2>
+          <a class="btn" id="link-shared-csv" href="http://139.196.83.56:18080/team_scores.csv" target="_blank" rel="noopener">打开服务器共享 CSV</a>
         </div>
-        <p class="muted">当前内置的队伍分数有很多是脑测/默认 4000 分档；你可以上传实测分数覆盖它们。支持两种写法：</p>
+        <p class="muted">默认从服务器共享文档拉取；这里上传的是人工队/实测分数，默认视为绝对可靠并优先覆盖内置脑测或默认 4000 分档数据（来源自动标记「人工录入（可靠）」），提交后自动写回服务器共享 CSV。</p>
+        <p class="muted">支持两种写法（下方文本框默认显示当前共享文档内容，可直接在后面追加/修改后提交）：</p>
         <ul class="help-list">
           <li><strong>CSV</strong>（表头：队员,分数,来源 或 队员,DPS,来源）：队员用 <code>/</code> 分隔 3 个角色名，例如 <code>爱弥斯/琳奈/莫宁,5600,实测</code> 或 <code>爱弥斯/琳奈/莫宁,9.8,实测万DPS</code>（分数列会自动识别：大于 100 视为结算分，按 分÷570.46 换算成 0+1 DPS；小于 100 视为万 DPS）。</li>
           <li><strong>JSON</strong>：<code>[{"members":["爱弥斯","琳奈","莫宁"],"score":5600,"source":"实测"}]</code> 或把 <code>score</code> 换成 <code>dps</code>（万）。</li>
@@ -271,7 +272,7 @@
         <div id="team-table-groups" class="team-table-groups"></div>
       </div>
       <div class="card">
-        <h2>当前已上传覆盖的队伍分数</h2>
+        <h2>共享文档 · 已上传的人工 / 实测队伍分数</h2>
         <div id="team-scores-list"></div>
       </div>
     </section>
