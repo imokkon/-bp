@@ -32,7 +32,10 @@
         for (let i = 0; i < sorted.length && out.length < 3; i++) {
           const t = sorted[i];
           let ok = true;
-          for (let j = 0; j < 3; j++) if (u.has(t.members[j])) { ok = false; break; }
+          for (let j = 0; j < 3; j++) {
+            const m = t.members[j];
+            if (u.has(m) || !avail.has(m)) { ok = false; break; }
+          }
           if (!ok) continue;
           out.push(t);
           for (let j = 0; j < 3; j++) u.add(t.members[j]);
@@ -196,7 +199,7 @@
     const legal = state.legalMoves();
     const legalSet = new Set(legal);
     const pool = act.action === 'ban' ? state.picks[opp] : state.picks[aiSide];
-    const planTargets = this._planLegalTargets(pool, legal).slice(0, 6);
+    const planTargets = this._planLegalTargets(pool, legal);
     const scored = legal.map(function (name, idx) {
       return { name: name, idx: idx, prio: this.model.pickPriority(pool, name) };
     }, this);
