@@ -10,3 +10,6 @@ bp_sim/node_modules/
 __pycache__/
 *.pyc
 .claude/
+
+# 本地解压目录（不重复提交）
+猫娘杯BP模拟器/
