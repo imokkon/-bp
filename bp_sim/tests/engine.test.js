@@ -260,6 +260,11 @@ test('Model：合法配队白名单（定位规则：1主C+1副C+1奶/辅、千�
   assert.ok(Math.abs(fb.dps - model.raw.default_team_dps_wan) < 0.01, '菲光队伍应为默认 4000 分档，got ' + fb.dps);
   const zan = model.teamPower(['赞妮', '菲比', '漂泊者']);
   assert.ok(Math.abs(zan.dps - 8.81) < 0.01, '赞菲光（赞妮主C）仍保留 8.81 万拉表值');
+  // 西仇卜/西仇穗 不再套用西仇守 9.19 万，回到默认 4000 分档；西仇守/西仇莉/西仇维保留各自实测拉表值
+  assert.ok(Math.abs(model.teamPower(['西格莉卡','仇远','卜灵']).dps - model.raw.default_team_dps_wan) < 0.01);
+  assert.ok(Math.abs(model.teamPower(['西格莉卡','仇远','穗穗']).dps - model.raw.default_team_dps_wan) < 0.01);
+  assert.ok(Math.abs(model.teamPower(['西格莉卡','仇远','守岸人']).dps - 9.19) < 0.01);
+  assert.ok(Math.abs(model.teamPower(['西格莉卡','仇远','莉莉']).dps - 10.07) < 0.01);
 });
 
 test('Model：setOverrides 只改选人优先度与缓存失效，不改写拉表队伍 DPS', () => {

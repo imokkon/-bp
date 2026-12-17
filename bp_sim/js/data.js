@@ -3070,10 +3070,10 @@
         "卜灵",
         "西格莉卡"
       ],
-      "dps": 9.19,
+      "dps": 7.012,
       "main": "西格莉卡",
-      "source": "rules2_core_measured_pair",
-      "conf": "normal",
+      "source": "默认4000分（原9.19万为西仇守核心对推算，无西仇卜/西仇穗实测已修正）",
+      "conf": "default",
       "weak": false
     },
     {
@@ -3094,10 +3094,10 @@
         "穗穗",
         "西格莉卡"
       ],
-      "dps": 9.19,
+      "dps": 7.012,
       "main": "西格莉卡",
-      "source": "rules2_core_measured_pair",
-      "conf": "normal",
+      "source": "默认4000分（原9.19万为西仇守核心对推算，无西仇卜/西仇穗实测已修正）",
+      "conf": "default",
       "weak": false
     },
     {
