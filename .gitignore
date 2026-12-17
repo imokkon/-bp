@@ -4,7 +4,7 @@ videos/
 output/
 # 打包产物
 *.zip
-!猫娘杯BP模拟器.zip
+!猫娘bp.zip
 *.log
 # 依赖与缓存
 bp_sim/node_modules/
@@ -13,4 +13,4 @@ __pycache__/
 .claude/
 
 # 本地解压目录（不重复提交）
-猫娘杯BP模拟器/
+猫娘bp/

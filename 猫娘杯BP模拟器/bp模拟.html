@@ -1,0 +1,367 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>猫娘杯 BP 模拟器</title>
+  <link rel="icon" type="image/png" href="assets/catgirl1.png" />
+  <link rel="apple-touch-icon" href="assets/catgirl1.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <header class="app-header">
+    <div class="header-inner">
+      <div class="brand">
+        <img class="brand-badge brand-icon" src="assets/catgirl1.png" alt="猫娘杯图标" />
+        <div>
+          <h1>猫娘杯 BP 模拟器</h1>
+          <p class="subtitle">人机对练 · AI 最高胜率禁选 · 记录与权重录入</p>
+        </div>
+      </div>
+      <nav class="tabs" id="main-tabs">
+        <button class="tab-btn active" data-tab="draft" type="button">BP 模拟</button>
+        <button class="tab-btn" data-tab="records" type="button">BP 记录</button>
+        <button class="tab-btn" data-tab="weights" type="button">权重录入</button>
+        <button class="tab-btn" data-tab="scores" type="button">队伍分数上传</button>
+        <button class="tab-btn" data-tab="reports" type="button">举报矫正</button>
+        <button class="tab-btn" data-tab="help" type="button">规则 / 说明</button>
+      </nav>
+    </div>
+  </header>
+
+  <main class="container">
+    <!-- ===================== BP 模拟 ===================== -->
+    <section class="tab-panel" id="tab-draft">
+      <div class="card setup-panel" id="setup-panel">
+        <h2>开始新的一局</h2>
+        <p class="muted">规则：猫娘杯 S1 单局禁选（两轮，各禁 3 名、各选 10 名；第一轮 A 先手，第二轮交换顺序 B 先禁先选；本局禁选过的角色不可再选）。</p>
+        <div class="mode-choice" id="mode-choice" style="margin:.6rem 0">
+          <label class="radio-card" style="display:inline-flex;margin:.2rem .6rem .2rem 0">
+            <input type="radio" name="play-mode" value="human" checked />
+            <span><strong>人机对练</strong><small>你执掌一方，AI 执掌另一方</small></span>
+          </label>
+          <label class="radio-card" style="display:inline-flex;margin:.2rem .6rem .2rem 0">
+            <input type="radio" name="play-mode" value="aivai" />
+            <span><strong>AI vs AI（纯 AI 自动模拟）</strong><small>双方都由 AI 自动禁选并计算结果</small></span>
+          </label>
+          <label class="radio-card" style="display:inline-flex;margin:.2rem 0">
+            <input type="radio" name="play-mode" value="pvp" />
+            <span><strong>双人 BP（双方都由人选）</strong><small>A/B 双方轮流手动点击，方便实际测试</small></span>
+          </label>
+        </div>
+        <div class="side-choice" id="side-choice">
+          <label class="radio-card">
+            <input type="radio" name="human-side" value="A" checked />
+            <span><strong>我方先手（A）</strong><small>第一轮 A 先禁先选；第二轮后手</small></span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="human-side" value="B" />
+            <span><strong>我方后手（B）</strong><small>第一轮后手；第二轮 B 先禁先选</small></span>
+          </label>
+        </div>
+        <div class="setup-actions">
+          <button id="btn-start" class="btn primary" type="button">开始 BP</button>
+          <span class="muted" id="weights-status"></span>
+        </div>
+      </div>
+
+      <div id="draft-panel" hidden>
+        <div class="card status-card" id="status-card">
+          <div class="status-main">
+            <div class="phase-banner" id="phase-banner">A · BAN</div>
+            <div class="status-step" id="status-step">第 1/18 步</div>
+            <div class="status-action" id="status-action">A · BAN 1</div>
+            <div class="status-turn" id="status-turn">你的回合</div>
+          </div>
+          <div class="winprob">
+            <div class="winprob-labels">
+              <span id="wp-label-a">A 胜率 --</span>
+              <span class="muted">模拟胜率（AI 模型估算）</span>
+              <span id="wp-label-b">B 胜率 --</span>
+            </div>
+            <div class="winprob-bar">
+              <div class="winprob-fill-a" id="wp-fill-a" style="width:50%"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="boards" id="boards">
+          <div class="card side-board" id="board-A" data-side="A">
+            <div class="board-head">
+              <h3>选手 A <span class="tag tag-a">先手</span></h3>
+              <span class="muted" id="side-a-role"></span>
+            </div>
+            <div class="slot-row-label">BAN（3）</div>
+            <div class="slot-row" id="bans-A"></div>
+            <div class="slot-row-label">PICK（10）</div>
+            <div class="slot-row picks-row" id="picks-A"></div>
+          </div>
+          <div class="card side-board" id="board-B" data-side="B">
+            <div class="board-head">
+              <h3>选手 B <span class="tag tag-b">后手</span></h3>
+              <span class="muted" id="side-b-role"></span>
+            </div>
+            <div class="slot-row-label">BAN（3）</div>
+            <div class="slot-row" id="bans-B"></div>
+            <div class="slot-row-label">PICK（10）</div>
+            <div class="slot-row picks-row" id="picks-B"></div>
+          </div>
+        </div>
+
+        <div class="play-row" id="play-row">
+        <div class="card pool-card" id="pool-card">
+          <div class="pool-head">
+            <h3>角色池 <span class="phase-chip" id="pool-phase-chip">BAN 阶段</span> <span class="muted" id="pool-hint"></span></h3>
+            <div class="legend">
+              <span class="role-badge role-main">主</span>
+              <span class="role-badge role-sup">辅</span>
+              <span class="role-badge role-heal">奶</span>
+              <span class="role-badge role-shield">盾</span>
+              <span class="role-badge role-unison">奏</span>
+              <span class="role-badge role-neg">异</span>
+            </div>
+          </div>
+          <div class="pool-filters" id="pool-filters">
+            <button type="button" class="filter-btn active" data-role-filter="all">全部</button>
+            <button type="button" class="filter-btn" data-role-filter="主C">主C</button>
+            <button type="button" class="filter-btn" data-role-filter="副C">副C</button>
+            <button type="button" class="filter-btn" data-role-filter="奶妈">奶妈</button>
+            <input type="search" id="pool-search" class="pool-search" placeholder="搜索角色名 / 首字母（如 ams）…" autocomplete="off" />
+            <span class="muted" id="pool-filter-count"></span>
+          </div>
+          <div class="pool-groups" id="pool">
+            <div class="pool" id="pool-grid"></div>
+          </div>
+        </div>
+        <aside class="card top5-card" id="ai-top5-card" aria-label="AI 胜率前五选">
+          <div class="side-actions">
+            <button id="btn-undo-draft" class="btn" type="button" title="撤回上一步">↶ 撤回</button>
+            <button id="btn-restart-draft" class="btn danger" type="button" title="按当前模式和先后手重新开始本局 BP">↻ 重开</button>
+          </div>
+          <div class="top5-head">
+            <h3>AI 胜率前五选</h3>
+            <span class="muted" id="top5-hint"></span>
+          </div>
+          <ol class="top5-list" id="ai-top5"></ol>
+        </aside>
+        </div>
+
+        <div class="card log-card">
+          <h3>禁选日志</h3>
+          <ol class="log-list" id="draft-log"></ol>
+        </div>
+      </div>
+
+      <div class="card result-panel" id="result-panel" hidden>
+        <div class="result-head">
+          <h2>本局结果</h2>
+          <span class="muted" id="result-sub"></span>
+        </div>
+        <div class="result-bans" id="result-bans"></div>
+        <div class="result-summary" id="result-summary"></div>
+        <div class="result-teams" id="result-teams">
+          <div id="builder-A" class="builder" data-side="A"></div>
+          <div id="builder-B" class="builder" data-side="B"></div>
+        </div>
+        <details class="result-top5" id="result-top5">
+          <summary>本局每步 AI 胜率前五选</summary>
+          <div id="result-top5-list"></div>
+        </details>
+        <div class="result-actions">
+          <label class="note-label">备注：<input type="text" id="record-note" placeholder="例如：测试某阵容 / 某回合决策" /></label>
+          <label class="note-label">实战 A 分：<input type="number" id="manual-score-a" placeholder="可选" style="min-width:90px" /></label>
+          <label class="note-label">实战 B 分：<input type="number" id="manual-score-b" placeholder="可选" style="min-width:90px" /></label>
+          <button id="btn-save-record" class="btn primary" type="button">保存 BP 记录</button>
+          <button id="btn-new-game" class="btn" type="button">再来一局</button>
+        </div>
+        <p class="muted" id="save-status"></p>
+      </div>
+    </section>
+
+    <!-- ===================== BP 记录 ===================== -->
+    <section class="tab-panel" id="tab-records" hidden>
+      <div class="card">
+        <div class="section-head">
+          <h2>已保存的 BP 记录</h2>
+          <div class="inline-actions">
+            <button id="btn-export-records" class="btn" type="button">导出 JSON</button>
+            <label class="btn file-btn">导入 JSON<input type="file" id="file-import-records" accept="application/json" hidden /></label>
+          </div>
+        </div>
+        <p class="muted">勾选「靠谱」的记录可在「权重录入」中用来微调 AI 的角色权重；每条记录都可点击「上传分数」把该局填写的逐队实测分数上传到服务器 CSV 队伍分数表（上传后自动标记靠谱，并在权重学习中按 ×3 学习率加权）。</p>
+        <p class="muted" id="records-sync-status">记录同步：打开页面自动拉取云端 BP 记录，新增/修改/删除/导入后自动上传到服务器。</p>
+        <p class="muted" id="record-upload-status"></p>
+        <div id="records-list" class="records-list"></div>
+      </div>
+      <div class="card" id="import-panel" hidden>
+        <h3>导入内容</h3>
+        <textarea id="import-textarea" rows="8" placeholder="导出 JSON 的内容..."></textarea>
+        <div class="inline-actions">
+          <button id="btn-import-text" class="btn primary" type="button">确认导入</button>
+          <span id="import-status" class="muted"></span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 权重录入 ===================== -->
+    <section class="tab-panel" id="tab-weights" hidden>
+      <div class="card">
+        <div class="section-head">
+          <h2>根据靠谱 BP 录入权重</h2>
+        </div>
+        <p class="muted">选择下方「BP 记录」（建议只勾选你确认靠谱的记录），点击录入后：获胜方主 C 的基准权重、辅助的 2/3 号位适配系数会小幅上调，败方对应权重小幅下调，AI 之后的决策会使用新权重；其中已上传服务器分数表的实测记录按 ×3 学习率加权（有效学习率上限 1，胜者以实际逐队总分为准）。</p>
+        <div class="weight-controls">
+          <label>学习率：<input type="number" id="weight-lr" value="0.1" min="0.01" max="1" step="0.01" /></label>
+          <button id="btn-apply-trusted" class="btn primary" type="button">根据所选靠谱 BP 录入权重</button>
+          <button id="btn-save-manual-weights" class="btn" type="button">保存手动修改的权重</button>
+          <button id="btn-reset-weights" class="btn danger" type="button">重置为默认权重</button>
+        </div>
+        <p class="muted" id="weight-status"></p>
+        <div id="trusted-record-picker" class="trusted-picker"></div>
+      </div>
+      <div class="card">
+        <div class="section-head">
+          <h2>当前角色权重表</h2>
+          <span class="muted">base/f2/f3 只影响 AI 选人优先度与权重录入，不改写已查到的合法配队拉表 DPS</span>
+        </div>
+        <div class="weight-table-wrap">
+          <table class="weight-table" id="weight-table">
+            <thead>
+              <tr><th>角色</th><th>元素</th><th>定位</th><th>base(万)</th><th>f2</th><th>f3</th></tr>
+            </thead>
+            <tbody id="weight-table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- ===================== 队伍分数上传 ===================== -->
+    <section class="tab-panel" id="tab-scores" hidden>
+      <div class="card">
+        <div class="section-head">
+          <h2>上传队伍分数 / DPS</h2>
+          <button id="btn-reset-team-scores" class="btn danger" type="button">清空已上传的队伍分数</button>
+        </div>
+        <p class="muted">当前内置的队伍分数有很多是脑测/默认 4000 分档；你可以上传实测分数覆盖它们。支持两种写法：</p>
+        <ul class="help-list">
+          <li><strong>CSV</strong>（表头：队员,分数,来源 或 队员,DPS,来源）：队员用 <code>/</code> 分隔 3 个角色名，例如 <code>爱弥斯/琳奈/莫宁,5600,实测</code> 或 <code>爱弥斯/琳奈/莫宁,9.8,实测万DPS</code>（分数列会自动识别：大于 100 视为结算分，按 分÷570.46 换算成 0+1 DPS；小于 100 视为万 DPS）。</li>
+          <li><strong>JSON</strong>：<code>[{"members":["爱弥斯","琳奈","莫宁"],"score":5600,"source":"实测"}]</code> 或把 <code>score</code> 换成 <code>dps</code>（万）。</li>
+          <li>只允许覆盖合法配队数据库里已有的队伍；不符合定位规则（双奶妈、千咲非效应队、秧秧+琳奈、椿非散华等）或不在库里的组合会被跳过并提示。</li>
+        </ul>
+        <div class="weight-controls">
+          <label class="btn file-btn">选择文件（.csv/.json/.txt）<input type="file" id="file-team-scores" accept=".csv,.json,.txt,text/csv,application/json,text/plain" hidden /></label>
+          <button id="btn-apply-team-scores" class="btn primary" type="button">解析并应用下方内容</button>
+        </div>
+        <textarea id="team-scores-textarea" rows="8" placeholder="爱弥斯/琳奈/莫宁,5600,实测&#10;清宵/达妮娅/莫宁,6200,实测&#10;或粘贴 JSON 数组..."></textarea>
+        <p class="muted" id="team-scores-status"></p>
+      </div>
+      <div class="card">
+        <div class="section-head">
+          <h2>队伍分数总表（按主C分类）</h2>
+          <div class="inline-actions">
+            <span class="muted" id="cloud-status">云同步：未连接</span>
+            <button id="btn-cloud-pull" class="btn" type="button">立即拉取云端</button>
+            <button id="btn-cloud-push" class="btn" type="button">上传当前分数到云端</button>
+            <button id="btn-download-team-csv" class="btn primary" type="button">下载本地总表 CSV</button>
+            <button id="btn-download-cloud-csv" class="btn" type="button">从服务器下载全部队伍分数 CSV</button>
+          </div>
+        </div>
+        <p class="muted">按主C分组展示全部合法队伍（头像+名字、副C/奶妈分类、DPS 与约合分数、来源）；修改会在下次上传/拉取时同步到云端 CSV。</p>
+        <div id="team-table-summary" class="muted"></div>
+        <div id="team-table-groups" class="team-table-groups"></div>
+      </div>
+      <div class="card">
+        <h2>当前已上传覆盖的队伍分数</h2>
+        <div id="team-scores-list"></div>
+      </div>
+    </section>
+
+    <!-- ===================== 举报矫正 ===================== -->
+    <section class="tab-panel" id="tab-reports" hidden>
+      <div class="card">
+        <div class="section-head">
+          <h2>举报与矫正记录</h2>
+          <span class="muted">在结算页每支队伍旁点击「举报/矫正」提交</span>
+        </div>
+        <p class="muted">举报需选择原因：<strong>队伍不可能</strong>（加入黑名单，AI 之后不会再组出该队伍）或 <strong>队伍分数严重超标</strong>（填写正确分数/DPS 覆盖内置数值）。</p>
+        <div id="reports-list" class="records-list"></div>
+      </div>
+      <div class="card">
+        <h2>已拉黑的「不可能队伍」</h2>
+        <div id="blacklist-list"></div>
+      </div>
+    </section>
+
+    <!-- ===================== 规则说明 ===================== -->
+    <section class="tab-panel" id="tab-help" hidden>
+      <div class="card">
+        <h2>规则：猫娘杯 S1 单局禁选</h2>
+        <ul class="help-list">
+          <li>两轮禁选：双方各禁 3 名、各选 10 名；第一轮 A 先手，第二轮交换顺序由 B 先禁先选。</li>
+          <li>本局被任一方禁用或选过的角色不可再选。</li>
+          <li>18 步顺序：A ban / B ban / A ban / B ban / A pick1 / B pick2 / A pick2 / B pick2 / A pick2 / B pick1 / B ban / A ban / B pick1 / A pick2 / B pick2 / A pick2 / B pick2 / A pick1（PICK 2 为连续两次单人选择）。</li>
+          <li>选完后每人从自己的 10 名角色中选 9 名组成三队（3/3/3），弃 1 名。</li>
+        </ul>
+      </div>
+      <div class="card">
+        <h2>环境：终焉矩阵 第9期 / S2 第四阶段 · 奇点扩张（本期，见根目录 矩阵环境.png）</h2>
+        <p class="muted">数据来源：用户提供的 矩阵环境.png + nanoka.cc newtower/18.json + th.gl matrix_9 + 怪物详情。三队接力从第 1 轮初始状态开始，每队 2 分钟；第 1 轮 5 个 BOSS 依次为：</p>
+        <table class="help-table">
+          <thead><tr><th>波次</th><th>BOSS</th><th>高抗元素</th><th>特性（第 1 轮）</th><th>HP / 倍率 / 满分</th></tr></thead>
+          <tbody>
+            <tr><td>B1</td><td>飞廉之猩</td><td>气动抗性</td><td>受到伤害降低 20%；被谐度破坏时受到伤害 +12.5%，可叠 4 层（最高 +50%，近似 0.8→1.3 倍）</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B2</td><td>达妮娅</td><td>热熔抗性</td><td>受到所有异常效应伤害最终 +25%；受到【霜结】后最终伤害 +30%（15 秒）</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B3</td><td>无冠者</td><td>湮灭抗性</td><td>响应同奏的角色 30 秒内对其最终伤害 +40%</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B4</td><td>辛吉勒姆</td><td>衍射抗性</td><td>声骸技能附加【迷航】：每层受伤 +10%（最多 5 层），5 层额外 +30%；本体受伤 -25%（声骸队近似 5 层=1.55，普通队≈1.05）</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B5</td><td>矩阵奇藏</td><td>全属性抗性相同</td><td>造成伤害获得 1.1 倍积分（倍率 0.000918），击败额外 +1000 分</td><td>6,171,024 / 0.000918 / 6,665</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">本期通用强化：敌人受到伤害最终 +20%，受到共鸣解放伤害最终 +20%（与上期普攻 +20% 不同）。其余增幅回路：异常效应强化（附加异常效应受伤 +25% 30s；霜渐效应伤害 +80%）、基础伤害强化（护盾时伤害 +25% 2s；声骸技能 +65%；同奏响应 +55% 30s）、谐度破坏强化（谐度·偏移全队 +25% 30s；震谐伤害后 +30% 30s）。抗性：默认 20% / 逆抗 60% → 0.5 倍伤害；自带同元素减抗/无视时取 0.85（露帕/达妮娅-热熔、洛瑟菈-冷凝、千咲/漂泊者·湮灭/穗穗-湮灭、菲比/漂泊者·衍射-衍射）。</p>
+      </div>
+      <div class="card">
+        <h2>AI 与简化假设</h2>
+        <ul class="help-list">
+          <li>AI 对每个候选动作模拟剩余禁选（贪心补完），用模型估算最终胜率并选择最高的一手。</li>
+          <li>队伍 DPS 模型：只允许「合法配队数据库」里的组合（wuwawiki 3.8 的 129 支队 + 替代角色、wc-upload 70 条配队偏好、wuwacalc 主C 0+1 拉表、TEIO/猫眼石 0 链数据），直接使用查到的 DPS（万，0+1 标准面板）；不清楚分数的队伍默认按 4000 分档（等价 0+1 DPS 约 7.012 万）；未收录的拼凑组合也按默认 4000 分档，不再显示 0 分。</li>
+          <li>胜率公式：P(A) = 1 / (1 + exp(-k × (SA - SB) / (SA + SB)))，k 默认 10，输出限制在 1%~99%；只用双方模拟总分的分差/总分，不在胜率层引入角色前置权重（单一全局斜率 k 后续可用真实胜负样本拟合）。</li>
+          <li>由于是粗略模型，分数与胜率只用于相对比较；你可以在「权重录入」里用靠谱 BP 记录或手动改权重来调整 AI 选人偏好（权重均为正数且有上下限，不会把某个角色的数据信息清零）。</li><li>BP 结果页与 AI 对局记录会显示双方 BAN 的 3 名角色；命令行 AI 模拟脚本也会逐局打印 A/B 的 BAN。</li>
+        </ul>
+      </div>
+    </section>
+  </main>
+
+  <div class="modal-mask" id="report-modal" hidden>
+    <div class="modal-card">
+      <h2>举报 / 矫正队伍</h2>
+      <p id="report-team-label" class="muted"></p>
+      <div class="report-reasons">
+        <label class="radio-card"><input type="radio" name="report-reason" value="impossible" /> <span><strong>队伍不可能</strong><small>实际不可行组合；提交后拉黑该队伍，AI 不再使用</small></span></label>
+        <label class="radio-card"><input type="radio" name="report-reason" value="weird" /> <span><strong>队伍很猎奇</strong><small>组合很奇怪/实际分数很低：默认按 3000 分处理（低于 3500 档会标记并在 AI 优先级中降权，极端情况仍可选用）</small></span></label>
+        <label class="radio-card"><input type="radio" name="report-reason" value="score" /> <span><strong>队伍分数严重超标</strong><small>填写正确分数或 DPS 覆盖内置数值</small></span></label>
+      </div>
+      <div id="report-score-fields" hidden>
+        <label class="note-label">正确分数（结算分，约 3500–7000）：<input type="number" id="report-correct-score" placeholder="例如 5200" /></label>
+        <label class="note-label">或正确 DPS（万，0+1 口径）：<input type="number" step="0.01" id="report-correct-dps" placeholder="例如 9.5" /></label>
+      </div>
+      <label class="note-label" style="display:block;margin-top:.5rem">备注：<input type="text" id="report-note" placeholder="可选，例如：主C吃不到该副C增益" style="min-width:320px" /></label>
+      <p class="muted" id="report-status"></p>
+      <div class="result-actions">
+        <button class="btn primary" id="btn-submit-report" type="button">提交举报并矫正</button>
+        <button class="btn" id="btn-cancel-report" type="button">取消</button>
+      </div>
+    </div>
+  </div>
+
+  <footer class="app-footer">
+    <span>猫娘杯 BP 模拟器 · 本地单机运行 · 数据保存在浏览器 localStorage</span>
+  </footer>
+
+  <script src="js/data.js"></script>
+  <script src="js/rules.js"></script>
+  <script src="js/model.js"></script>
+  <script src="js/ai.js"></script>
+  <script src="js/storage.js"></script>
+  <script src="js/cloud.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

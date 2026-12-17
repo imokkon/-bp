@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""猫娘杯 BP 模拟器 — 云端队伍分数 CSV 同步服务（仅标准库）
+"""猫娘bp — 云端队伍分数 CSV 同步服务（仅标准库）
 GET  /health            -> ok
 GET  /team_scores.csv   -> 当前 CSV（CORS: *）
 POST /api/team_scores   -> 请求体为 CSV（key,members,dps,score,source,updatedAt）；与现有数据按 key 合并（新 updatedAt 优先），返回合并后 CSV

@@ -1,4 +1,4 @@
-/* AUTO-GENERATED from clean/teams/bp_sim_data.json — 猫娘杯 BP 模拟器数据（环境：下一期矩阵 S3第一阶段/第10期 奇点扩张） */
+/* AUTO-GENERATED from clean/teams/bp_sim_data.json — 猫娘bp数据（环境：下一期矩阵 S3第一阶段/第10期 奇点扩张） */
 (function(root, factory){
   if (typeof module !== 'undefined' && module.exports) { module.exports = factory(); }
   else { root.WuwaBP = root.WuwaBP || {}; root.WuwaBP.Data = factory(); }

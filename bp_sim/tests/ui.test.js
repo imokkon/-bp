@@ -61,7 +61,7 @@ test('初始化：默认界面与静态区块完整', () => {
   assert.strictEqual(ctx.document.getElementById('setup-panel').hidden, false);
   assert.strictEqual(ctx.document.getElementById('draft-panel').hidden, true);
   assert.strictEqual(ctx.document.querySelectorAll('#main-tabs .tab-btn').length, 6);
-  // 猫娘杯图标：favicon 与页头图标都使用本地 猫娘.png（assets/catgirl1.png）
+  // 猫娘bp图标：favicon 与页头图标都使用本地 猫娘.png（assets/catgirl1.png）
   const iconLink = ctx.document.querySelector('link[rel="icon"]');
   assert.ok(iconLink && iconLink.getAttribute('href') === 'assets/catgirl1.png');
   const brandIcon = ctx.document.querySelector('.brand-icon');
