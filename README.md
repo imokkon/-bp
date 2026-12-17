@@ -6,7 +6,7 @@
 
 ## 一键入口
 
-- **BP 模拟器（直接用浏览器打开）**：`bp_sim/index.html`
+- **BP 模拟器（直接用浏览器打开）**：`bp_sim/bp模拟.html`
 - **玄方杯规则**：`clean/rules/xuanfang_s1_rules.md`
 - **本期矩阵环境（第9期 / S2第四阶段，图片+数据对应）**：`clean/matrix/matrix_s2_4.md` / `matrix_s2_4.json`，图片 `矩阵环境.png`
 - **猫娘杯 S1 当时环境（S2第三阶段，历史参考）**：`clean/matrix/matrix_s2_3.md`
@@ -61,7 +61,7 @@ wuwa-bp-sim/
 
 ## 在线/本地使用
 
-- 直接用浏览器打开 `bp_sim/index.html` 即可使用 BP 模拟器（纯静态，无需安装依赖）；测试需要 Node.js：`cd bp_sim && npm install && node tests/engine.test.js && node tests/ui.test.js`。
+- 直接用浏览器打开 `bp_sim/bp模拟.html` 即可使用 BP 模拟器（纯静态，无需安装依赖）；测试需要 Node.js：`cd bp_sim && npm install && node tests/engine.test.js && node tests/ui.test.js`。
 - 云同步服务端在 `server/team_scores_server.py`（Python 标准库实现），提供队伍分数 `team_scores.csv` 与 BP 记录 `bp_records.json` 同步接口，部署说明见 `server/README.md`；客户端默认地址 `http://139.196.83.56:18080`（可在 `bp_sim/js/cloud.js` 修改）。
 - 说明：`raw/` 原始抓取数据（wuwacalc 明细等约 700MB）与 `videos/` 视频转写（约 600MB）体积过大未纳入 Git 仓库，清洗后的数据在 `clean/`，模拟器运行所需数据已内嵌在 `bp_sim/js/data.js`。
 - 功能：人机对练 / AI vs AI / 双人 BP、AI 胜率前五选侧栏、BAN 红框与 PICK 绿框阶段提示、拼音首字母模糊搜索、撤回/重开、T1/T2/T3 榜单式组队与逐队填分、每队举报矫正（不可能/猎奇默认3000/分数超标）、BP 记录每条上传实测分数与服务器自动同步、实测记录权重学习率 ×3、云端队伍分数 CSV 上传/拉取/下载。

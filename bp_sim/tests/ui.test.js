@@ -8,14 +8,14 @@ const { JSDOM, VirtualConsole } = require('jsdom');
 const ROOT = path.join(__dirname, '..');
 
 function createApp() {
-  const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8')
+  const html = fs.readFileSync(path.join(ROOT, 'bp模拟.html'), 'utf8')
     .replace(/<script src="[^"]+"><\/script>/g, ''); // 手动注入脚本，避免 file:// 资源加载问题
   const errors = [];
   const vc = new VirtualConsole();
   vc.on('jsdomError', function (e) { errors.push('jsdomError: ' + e.message); });
   vc.on('error', function (msg) { errors.push('console.error: ' + msg); });
   const dom = new JSDOM(html, {
-    url: 'http://localhost/bp_sim/index.html',
+    url: 'http://localhost/bp_sim/bp模拟.html',
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     virtualConsole: vc
