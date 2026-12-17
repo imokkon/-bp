@@ -1,0 +1,527 @@
+{
+ "source": "nanoka.cc (static.nanoka.cc/ww/3.8/zh/newtower/16.json) + th.gl matrix S2P3 页面 + monster/*.json",
+ "mode": "奇点扩张",
+ "season": "S2 险境强袭 第三阶段",
+ "cycle_id": 8,
+ "version_range": "3.5–3.8（玄方杯 S1 于 3.7 版本 2026-10-24~11-01 进行，使用本期数据）",
+ "team_limit": 0,
+ "buffs": {
+  "37": {
+   "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredattack_UI.T_Iconpropertyredattack_UI",
+   "name": "通用强化",
+   "desc": "敌人受到伤害最终提升{0}，敌人受到普攻伤害最终提升{1}。",
+   "param": [
+    "20%",
+    "20%"
+   ]
+  },
+  "34": {
+   "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredmine_UI.T_Iconpropertyredmine_UI",
+   "name": "异常效应强化",
+   "desc": "角色附加异常效应时，使目标受到最终伤害提升{0}，受到导电最终伤害额外提升{1}，持续{2}秒。",
+   "param": [
+    "25%",
+    "30%",
+    "30"
+   ]
+  },
+  "35": {
+   "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredphysics_UI.T_Iconpropertyredphysics_UI",
+   "name": "基础伤害强化",
+   "desc": "声骸技能伤害最终提升{0}；\n角色响应同奏时，造成伤害最终提升{1}，持续{2}秒；\n角色获得护盾时造成的最终伤害提升{3}，最大可叠加{4}层，持续{5}秒，角色下场时清空；",
+   "param": [
+    "40%",
+    "55%",
+    "30",
+    "11%",
+    "5",
+    "2"
+   ]
+  },
+  "36": {
+   "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredcrit_UI.T_Iconpropertyredcrit_UI",
+   "name": "谐度破坏强化",
+   "desc": "角色附加谐度·偏移状态时，全队伤害最终提升{0}，持续30秒。\n角色附加骇破·偏移状态时，造成伤害最终提升{1}，持续30秒。",
+   "param": [
+    "25%",
+    "30%"
+   ]
+  }
+ },
+ "score_level_rule": [
+  {
+   "key": 0,
+   "value": 0
+  },
+  {
+   "key": 1,
+   "value": 12000
+  },
+  {
+   "key": 2,
+   "value": 16000
+  },
+  {
+   "key": 3,
+   "value": 21000
+  },
+  {
+   "key": 4,
+   "value": 29000
+  },
+  {
+   "key": 5,
+   "value": 37000
+  },
+  {
+   "key": 6,
+   "value": 45000
+  },
+  {
+   "key": 7,
+   "value": 58000
+  }
+ ],
+ "waves": [
+  {
+   "wave_id": 155,
+   "name": "燎照之骑",
+   "round": 1,
+   "wave": 1,
+   "monster_level": 100,
+   "damega_rate": 834,
+   "score_multiplier": 1,
+   "max_points": 4680,
+   "estimated_hp": 5611511,
+   "kill_score": 0,
+   "tag": "热熔抗性",
+   "monster_id": 650000050,
+   "monster_info_id": 330000020,
+   "resist_element": "热熔",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "奇点扩张词条：攻击命中时额外灼烧共鸣者，造成周期性热熔伤害；目标生命高于50%或拥有护盾时该伤害降低90%。R2+：对未处于空中的附近共鸣者造成周期性热熔伤害（同上减免）。",
+   "mobility": "中低（攻略口径：攻击频繁但位移不大；会升天/落地AOE/骑车→下车）"
+  },
+  {
+   "wave_id": 156,
+   "name": "封庭械囿",
+   "round": 1,
+   "wave": 2,
+   "monster_level": 100,
+   "damega_rate": 834,
+   "score_multiplier": 1,
+   "max_points": 4680,
+   "estimated_hp": 5611511,
+   "kill_score": 0,
+   "tag": "冷凝抗性",
+   "monster_id": 602850001,
+   "monster_info_id": 320000680,
+   "resist_element": "冷凝",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "护盾特攻：附近敌方目标获得护盾时，封庭械囿受到的最终伤害提升10%，持续6秒，每0.5秒可触发一次，最多叠加4层（最高+40%）。奇点扩张词条：我方闪避反击命中时回复10点共鸣能量并额外削减目标最大共振度20%（CD2s）。R2+：攻击提升30%。",
+   "mobility": "高（攻略口径：频繁跳高下砸、后跳导致攻击落空，大旋风强控）"
+  },
+  {
+   "wave_id": 157,
+   "name": "无冠者",
+   "round": 1,
+   "wave": 3,
+   "monster_level": 100,
+   "damega_rate": 834,
+   "score_multiplier": 1,
+   "max_points": 4680,
+   "estimated_hp": 5611511,
+   "kill_score": 0,
+   "tag": "湮灭抗性",
+   "monster_id": 650000041,
+   "monster_info_id": 340000010,
+   "resist_element": "湮灭",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "同奏特攻：共鸣者响应同奏时，该共鸣者在30秒内对无冠者造成的伤害最终提升40%。R2+：对无冠者造成的共振度削减降低20%。",
+   "mobility": "中高（攻略口径：转阶段固定起飞、黄圈多；攻击打断性低）"
+  },
+  {
+   "wave_id": 158,
+   "name": "天傀劫煞",
+   "round": 1,
+   "wave": 4,
+   "monster_level": 100,
+   "damega_rate": 834,
+   "score_multiplier": 1,
+   "max_points": 4680,
+   "estimated_hp": 5611511,
+   "kill_score": 0,
+   "tag": "气动抗性",
+   "monster_id": 665850005,
+   "monster_info_id": 340000320,
+   "resist_element": "气动",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "异常效应特攻：该敌人被施加异常效应时，受到的最终伤害提升20%，持续6秒；受到的最终电磁效应伤害提升100%。奇点扩张词条：我方闪避反击命中时获得2层「万钧之势」抵挡打断/控制（最多2层）。R2+：攻击提升40%，附带电磁效应时该强化失效。",
+   "mobility": "中（攻略口径：开局姿势启动时间足、受击硬直；转阶段多技能可强打断）"
+  },
+  {
+   "wave_id": 159,
+   "name": "矩阵奇藏",
+   "round": 1,
+   "wave": 5,
+   "monster_level": 100,
+   "damega_rate": 918,
+   "score_multiplier": 1,
+   "max_points": 6665,
+   "estimated_hp": 6171024,
+   "kill_score": 1000,
+   "tag": "",
+   "monster_id": 401800000,
+   "monster_info_id": null,
+   "resist_element": null,
+   "base_res": "全属性抗性相同（无高抗元素）",
+   "trait": "全属性抗性相同，对它造成伤害获得1.1倍积分；【S2限定】击败额外获得1000积分。",
+   "mobility": "静止木桩"
+  },
+  {
+   "wave_id": 160,
+   "name": "燎照之骑",
+   "round": 2,
+   "wave": 6,
+   "monster_level": 110,
+   "damega_rate": 960,
+   "score_multiplier": 1.15,
+   "max_points": 9158,
+   "estimated_hp": 9539583,
+   "kill_score": 0,
+   "tag": "热熔抗性",
+   "monster_id": 650000050,
+   "monster_info_id": 330000020,
+   "resist_element": "热熔",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "奇点扩张词条：攻击命中时额外灼烧共鸣者，造成周期性热熔伤害；目标生命高于50%或拥有护盾时该伤害降低90%。R2+：对未处于空中的附近共鸣者造成周期性热熔伤害（同上减免）。",
+   "mobility": "中低（攻略口径：攻击频繁但位移不大；会升天/落地AOE/骑车→下车）"
+  },
+  {
+   "wave_id": 161,
+   "name": "封庭械囿",
+   "round": 2,
+   "wave": 7,
+   "monster_level": 110,
+   "damega_rate": 960,
+   "score_multiplier": 1.15,
+   "max_points": 9158,
+   "estimated_hp": 9539583,
+   "kill_score": 0,
+   "tag": "冷凝抗性",
+   "monster_id": 602850001,
+   "monster_info_id": 320000680,
+   "resist_element": "冷凝",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "护盾特攻：附近敌方目标获得护盾时，封庭械囿受到的最终伤害提升10%，持续6秒，每0.5秒可触发一次，最多叠加4层（最高+40%）。奇点扩张词条：我方闪避反击命中时回复10点共鸣能量并额外削减目标最大共振度20%（CD2s）。R2+：攻击提升30%。",
+   "mobility": "高（攻略口径：频繁跳高下砸、后跳导致攻击落空，大旋风强控）"
+  },
+  {
+   "wave_id": 162,
+   "name": "无冠者",
+   "round": 2,
+   "wave": 8,
+   "monster_level": 110,
+   "damega_rate": 960,
+   "score_multiplier": 1.15,
+   "max_points": 9158,
+   "estimated_hp": 9539583,
+   "kill_score": 0,
+   "tag": "湮灭抗性",
+   "monster_id": 650000041,
+   "monster_info_id": 340000010,
+   "resist_element": "湮灭",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "同奏特攻：共鸣者响应同奏时，该共鸣者在30秒内对无冠者造成的伤害最终提升40%。R2+：对无冠者造成的共振度削减降低20%。",
+   "mobility": "中高（攻略口径：转阶段固定起飞、黄圈多；攻击打断性低）"
+  },
+  {
+   "wave_id": 163,
+   "name": "天傀劫煞",
+   "round": 2,
+   "wave": 9,
+   "monster_level": 110,
+   "damega_rate": 960,
+   "score_multiplier": 1.15,
+   "max_points": 9158,
+   "estimated_hp": 9539583,
+   "kill_score": 0,
+   "tag": "气动抗性",
+   "monster_id": 665850005,
+   "monster_info_id": 340000320,
+   "resist_element": "气动",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "异常效应特攻：该敌人被施加异常效应时，受到的最终伤害提升20%，持续6秒；受到的最终电磁效应伤害提升100%。奇点扩张词条：我方闪避反击命中时获得2层「万钧之势」抵挡打断/控制（最多2层）。R2+：攻击提升40%，附带电磁效应时该强化失效。",
+   "mobility": "中（攻略口径：开局姿势启动时间足、受击硬直；转阶段多技能可强打断）"
+  },
+  {
+   "wave_id": 164,
+   "name": "矩阵奇藏",
+   "round": 2,
+   "wave": 10,
+   "monster_level": 110,
+   "damega_rate": 1055,
+   "score_multiplier": 1.15,
+   "max_points": 14456,
+   "estimated_hp": 12754502,
+   "kill_score": 1000,
+   "tag": "",
+   "monster_id": 401800000,
+   "monster_info_id": null,
+   "resist_element": null,
+   "base_res": "全属性抗性相同（无高抗元素）",
+   "trait": "全属性抗性相同，对它造成伤害获得1.1倍积分；【S2限定】击败额外获得1000积分。",
+   "mobility": "静止木桩"
+  },
+  {
+   "wave_id": 165,
+   "name": "燎照之骑",
+   "round": 3,
+   "wave": 11,
+   "monster_level": 120,
+   "damega_rate": 1043,
+   "score_multiplier": 1.25,
+   "max_points": 20222,
+   "estimated_hp": 19388303,
+   "kill_score": 0,
+   "tag": "热熔抗性",
+   "monster_id": 650000050,
+   "monster_info_id": 330000020,
+   "resist_element": "热熔",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "奇点扩张词条：攻击命中时额外灼烧共鸣者，造成周期性热熔伤害；目标生命高于50%或拥有护盾时该伤害降低90%。R2+：对未处于空中的附近共鸣者造成周期性热熔伤害（同上减免）。",
+   "mobility": "中低（攻略口径：攻击频繁但位移不大；会升天/落地AOE/骑车→下车）"
+  },
+  {
+   "wave_id": 166,
+   "name": "封庭械囿",
+   "round": 3,
+   "wave": 12,
+   "monster_level": 120,
+   "damega_rate": 1043,
+   "score_multiplier": 1.25,
+   "max_points": 20222,
+   "estimated_hp": 19388303,
+   "kill_score": 0,
+   "tag": "冷凝抗性",
+   "monster_id": 602850001,
+   "monster_info_id": 320000680,
+   "resist_element": "冷凝",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "护盾特攻：附近敌方目标获得护盾时，封庭械囿受到的最终伤害提升10%，持续6秒，每0.5秒可触发一次，最多叠加4层（最高+40%）。奇点扩张词条：我方闪避反击命中时回复10点共鸣能量并额外削减目标最大共振度20%（CD2s）。R2+：攻击提升30%。",
+   "mobility": "高（攻略口径：频繁跳高下砸、后跳导致攻击落空，大旋风强控）"
+  },
+  {
+   "wave_id": 167,
+   "name": "无冠者",
+   "round": 3,
+   "wave": 13,
+   "monster_level": 120,
+   "damega_rate": 1043,
+   "score_multiplier": 1.25,
+   "max_points": 20222,
+   "estimated_hp": 19388303,
+   "kill_score": 0,
+   "tag": "湮灭抗性",
+   "monster_id": 650000041,
+   "monster_info_id": 340000010,
+   "resist_element": "湮灭",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "同奏特攻：共鸣者响应同奏时，该共鸣者在30秒内对无冠者造成的伤害最终提升40%。R2+：对无冠者造成的共振度削减降低20%。",
+   "mobility": "中高（攻略口径：转阶段固定起飞、黄圈多；攻击打断性低）"
+  },
+  {
+   "wave_id": 168,
+   "name": "天傀劫煞",
+   "round": 3,
+   "wave": 14,
+   "monster_level": 120,
+   "damega_rate": 1043,
+   "score_multiplier": 1.25,
+   "max_points": 20222,
+   "estimated_hp": 19388303,
+   "kill_score": 0,
+   "tag": "气动抗性",
+   "monster_id": 665850005,
+   "monster_info_id": 340000320,
+   "resist_element": "气动",
+   "base_res": {
+    "normal": 1000,
+    "high": 4000
+   },
+   "trait": "异常效应特攻：该敌人被施加异常效应时，受到的最终伤害提升20%，持续6秒；受到的最终电磁效应伤害提升100%。奇点扩张词条：我方闪避反击命中时获得2层「万钧之势」抵挡打断/控制（最多2层）。R2+：攻击提升40%，附带电磁效应时该强化失效。",
+   "mobility": "中（攻略口径：开局姿势启动时间足、受击硬直；转阶段多技能可强打断）"
+  },
+  {
+   "wave_id": 169,
+   "name": "矩阵奇藏",
+   "round": 3,
+   "wave": 15,
+   "monster_level": 120,
+   "damega_rate": 1147,
+   "score_multiplier": 1.25,
+   "max_points": 23239,
+   "estimated_hp": 19388840,
+   "kill_score": 1000,
+   "tag": "",
+   "monster_id": 401800000,
+   "monster_info_id": null,
+   "resist_element": null,
+   "base_res": "全属性抗性相同（无高抗元素）",
+   "trait": "全属性抗性相同，对它造成伤害获得1.1倍积分；【S2限定】击败额外获得1000积分。",
+   "mobility": "静止木桩"
+  }
+ ],
+ "roles": {
+  "1107": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。",
+    "param": [
+     "25%"
+    ]
+   }
+  },
+  "1606": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。施放共鸣解放时，队伍中的角色湮灭伤害加成提升{1}，持续{2}秒。",
+    "param": [
+     "20%",
+     "20%",
+     "30"
+    ]
+   }
+  },
+  "1105": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。施放共鸣解放时，队伍中的角色共鸣技能加成提升{1}，持续{2}秒。",
+    "param": [
+     "20%",
+     "30%",
+     "30"
+    ]
+   }
+  },
+  "1302": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。施放共鸣解放时，队伍中的角色共鸣解放加成提升{1}，持续{2}秒。",
+    "param": [
+     "20%",
+     "30%",
+     "30"
+    ]
+   }
+  },
+  "1304": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。",
+    "param": [
+     "25%"
+    ]
+   }
+  },
+  "1206": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。",
+    "param": [
+     "25%"
+    ]
+   }
+  },
+  "1506": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。施放共鸣解放时，队伍中的角色衍射伤害加成提升{1}，持续{2}秒。",
+    "param": [
+     "20%",
+     "20%",
+     "30"
+    ]
+   }
+  },
+  "1205": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。",
+    "param": [
+     "25%"
+    ]
+   }
+  },
+  "1404": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。",
+    "param": [
+     "25%"
+    ]
+   }
+  },
+  "1607": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。",
+    "param": [
+     "25%"
+    ]
+   }
+  },
+  "1603": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。",
+    "param": [
+     "25%"
+    ]
+   }
+  },
+  "1305": {
+   "6": {
+    "desc": "角色最终伤害提升{0}。",
+    "param": [
+     "25%"
+    ]
+   }
+  },
+  "1109": {
+   "6": {
+    "desc": "角色拥有额外疲劳值<color=Highlight>（限S2第4阶段）</color>。",
+    "param": []
+   }
+  }
+ },
+ "team_time_seconds": 120,
+ "notes": [
+  "玄方杯单局为三人队接力：三队依次从第1轮初始状态开始连续挑战，每队2分钟，打完当前BOSS/波次后下一队继续当前进度；每队得分=该队120s伤害×当前BOSS的damega_rate（+击杀分/宝箱额外分），总分=三队得分之和=矩阵当前总积分。",
+  "第一场实测：三队总分15764，结算显示第1轮(4/5)，天傀劫煞剩余63.19%，对应击杀前3个BOSS(3×4680=14040)+第4个BOSS 36.81%×4680≈1724，合计15764，验证接力机制。",
+  "抗性：怪物基础数据 normal=1000 / 高抗元素=4000（单位1/10000，即基础10%→40%）；玩家实测矩阵内默认约20%、逆抗约60%（可配置为20/50或20/60待校准）。",
+  "玄方杯竞技组使用通用强化（buff 37）：敌人受到伤害最终提升20%，敌人受到普攻伤害最终提升20%。"
+ ]
+}

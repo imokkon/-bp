@@ -1,0 +1,5744 @@
+[
+ {
+  "members": [
+   "卜灵",
+   "心",
+   "灯灯"
+  ],
+  "dps": 2.18,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "漂泊者",
+   "菲比",
+   "赞妮"
+  ],
+  "dps": 6.46,
+  "main": "赞妮",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "秧秧·玄翎",
+   "穗穗",
+   "莫特斐"
+  ],
+  "dps": 4.23,
+  "main": "秧秧·玄翎",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "千咲",
+   "爱弥斯",
+   "达妮娅"
+  ],
+  "dps": 10.87,
+  "main": "爱弥斯",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "卜灵",
+   "心",
+   "桃祈"
+  ],
+  "dps": 2.91,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "卜灵",
+   "心",
+   "锁暝"
+  ],
+  "dps": 4.31,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "千咲",
+   "秧秧·玄翎",
+   "穗穗"
+  ],
+  "dps": 12.85,
+  "main": "秧秧·玄翎",
+  "source": "猫眼石v3.8 秧千穗",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "达妮娅",
+   "露帕"
+  ],
+  "dps": 9.0,
+  "main": "嘉贝莉娜",
+  "source": "wuwacalc 嘉露达(0+1 9.08) 约",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "卡提希娅",
+   "夏空",
+   "漂泊者"
+  ],
+  "dps": 4.24,
+  "main": "卡提希娅",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "莫宁",
+   "达妮娅",
+   "陆·赫斯"
+  ],
+  "dps": 9.43,
+  "main": "陆·赫斯",
+  "source": "TEIO 11/02 0链全局",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "千咲",
+   "卜灵",
+   "心"
+  ],
+  "dps": 3.36,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "尤诺",
+   "清宵",
+   "长离"
+  ],
+  "dps": 6.82,
+  "main": "清宵",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "清宵",
+   "莫宁",
+   "达妮娅"
+  ],
+  "dps": 11.08,
+  "main": "清宵",
+  "source": "TEIO 11/02 0链全局 双仙身",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "莫宁",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "守岸人",
+   "露西"
+  ],
+  "dps": 8.4,
+  "main": "露西",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "守岸人"
+  ],
+  "dps": 6.35,
+  "main": "嘉贝莉娜",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "爱弥斯",
+   "琳奈",
+   "莫宁"
+  ],
+  "dps": 10.08,
+  "main": "爱弥斯",
+  "source": "TEIO 11/02 0链全局",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "千咲",
+   "卡提希娅",
+   "夏空"
+  ],
+  "dps": 10.73,
+  "main": "卡提希娅",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "莫宁",
+   "露帕"
+  ],
+  "dps": 9.04,
+  "main": "嘉贝莉娜",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "弗洛洛",
+   "莫宁"
+  ],
+  "dps": 9.91,
+  "main": "弗洛洛",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "守岸人",
+   "尤诺",
+   "景燃"
+  ],
+  "dps": 10.61,
+  "main": "景燃",
+  "source": "TEIO 11/02 0链全局",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "炽霞",
+   "维里奈",
+   "长离"
+  ],
+  "dps": 1.22,
+  "main": "炽霞",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "千咲",
+   "心",
+   "漂泊者"
+  ],
+  "dps": 6.59,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "卜灵",
+   "桃祈",
+   "珂莱塔"
+  ],
+  "dps": 1.37,
+  "main": "珂莱塔",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "千咲",
+   "心",
+   "穗穗"
+  ],
+  "dps": 9.17,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "卜灵",
+   "心",
+   "穗穗"
+  ],
+  "dps": 3.54,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "散华",
+   "绯雪",
+   "维里奈"
+  ],
+  "dps": 4.5,
+  "main": "绯雪",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "卜灵",
+   "弗洛洛",
+   "维里奈"
+  ],
+  "dps": 3.0,
+  "main": "弗洛洛",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "丹瑾",
+   "守岸人",
+   "漂泊者"
+  ],
+  "dps": 2.7,
+  "main": "丹瑾",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "露帕"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "今汐",
+   "守岸人",
+   "心"
+  ],
+  "dps": 8.15,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "守岸人",
+   "心",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "TEIO 11/02 0链全局",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "布兰特",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "洛瑟菈",
+   "穗穗",
+   "绯雪"
+  ],
+  "dps": 10.97,
+  "main": "绯雪",
+  "source": "TEIO 11/02 0链全局 5Z24",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "尤诺",
+   "景燃",
+   "莫宁"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "千咲",
+   "秧秧·玄翎",
+   "莫特斐"
+  ],
+  "dps": 4.39,
+  "main": "秧秧·玄翎",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "卜灵",
+   "心",
+   "维里奈"
+  ],
+  "dps": 1.8,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "尤诺",
+   "琳奈",
+   "维里奈"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "仇远",
+   "弗洛洛",
+   "莫宁"
+  ],
+  "dps": 7.33,
+  "main": "弗洛洛",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "莫特斐",
+   "露帕"
+  ],
+  "dps": 3.59,
+  "main": "嘉贝莉娜",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "丹瑾",
+   "守岸人",
+   "莫特斐"
+  ],
+  "dps": 2.1,
+  "main": "丹瑾",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "尤诺",
+   "维里奈",
+   "鉴心"
+  ],
+  "dps": 4.43,
+  "main": "尤诺",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "仇远",
+   "洛瑟菈",
+   "维里奈"
+  ],
+  "dps": 4.65,
+  "main": "洛瑟菈",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "守岸人",
+   "散华",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "莫宁",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "TEIO 简介 0链露丽莫5Z全局",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "今汐",
+   "守岸人",
+   "折枝"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "仇远",
+   "莉莉",
+   "西格莉卡"
+  ],
+  "dps": 10.07,
+  "main": "西格莉卡",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "夏空",
+   "清宵",
+   "莫宁"
+  ],
+  "dps": 4.39,
+  "main": "清宵",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "仇远",
+   "守岸人",
+   "西格莉卡"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "TEIO 11/02 0链全局",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "丹瑾",
+   "维里奈",
+   "莫特斐"
+  ],
+  "dps": 1.87,
+  "main": "丹瑾",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "布兰特",
+   "莫宁",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "守岸人",
+   "景燃",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "仇远",
+   "守岸人",
+   "弗洛洛"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "今汐",
+   "卜灵",
+   "心"
+  ],
+  "dps": 3.07,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "洛瑟菈",
+   "莉莉",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "爱弥斯",
+   "穗穗",
+   "达妮娅"
+  ],
+  "dps": 9.51,
+  "main": "爱弥斯",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "仇远",
+   "洛瑟菈",
+   "莫宁"
+  ],
+  "dps": 9.46,
+  "main": "洛瑟菈",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "莫特斐",
+   "长离",
+   "露帕"
+  ],
+  "dps": 3.25,
+  "main": "长离",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "洛瑟菈",
+   "绯雪",
+   "莫宁"
+  ],
+  "dps": 10.18,
+  "main": "绯雪",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "洛瑟菈",
+   "维里奈"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "守岸人",
+   "尤诺"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "守岸人",
+   "菲比",
+   "赞妮"
+  ],
+  "dps": 13.13,
+  "main": "赞妮",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "琳奈",
+   "莫宁",
+   "达妮娅"
+  ],
+  "dps": 7.75,
+  "main": "达妮娅",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "琳奈",
+   "绯雪",
+   "莫宁"
+  ],
+  "dps": 10.01,
+  "main": "绯雪",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "守岸人",
+   "尤诺",
+   "忌炎"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "千咲",
+   "菲比",
+   "赞妮"
+  ],
+  "dps": 14.34,
+  "main": "赞妮",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "散华",
+   "漂泊者",
+   "维里奈"
+  ],
+  "dps": 2.42,
+  "main": "散华",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "洛瑟菈",
+   "白芷",
+   "绯雪"
+  ],
+  "dps": 2.24,
+  "main": "绯雪",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "仇远",
+   "维里奈",
+   "西格莉卡"
+  ],
+  "dps": 7.22,
+  "main": "西格莉卡",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "卡提希娅",
+   "夏空",
+   "穗穗"
+  ],
+  "dps": 10.78,
+  "main": "卡提希娅",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "心",
+   "漂泊者",
+   "穗穗"
+  ],
+  "dps": 7.25,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "弗洛洛",
+   "洛瑟菈",
+   "莫宁"
+  ],
+  "dps": 8.54,
+  "main": "弗洛洛",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "今汐",
+   "心",
+   "莫宁"
+  ],
+  "dps": 4.19,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "卡卡罗",
+   "吟霖",
+   "维里奈"
+  ],
+  "dps": 2.67,
+  "main": "卡卡罗",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "长离",
+   "露帕"
+  ],
+  "dps": 8.78,
+  "main": "嘉贝莉娜",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "守岸人",
+   "珂莱塔",
+   "绯雪"
+  ],
+  "dps": 8.22,
+  "main": "绯雪",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "维里奈",
+   "长离",
+   "露帕"
+  ],
+  "dps": 6.08,
+  "main": "长离",
+  "source": "wuwacalc",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "弗洛洛",
+   "洛可可"
+  ],
+  "dps": 9.03,
+  "main": "弗洛洛",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "心",
+   "莉莉",
+   "锁暝"
+  ],
+  "dps": 12.12,
+  "main": "心",
+  "source": "猫眼石v3.8 心锁莉",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "漂泊者",
+   "莫宁",
+   "菲比"
+  ],
+  "dps": 4.73,
+  "main": "菲比",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "守岸人",
+   "洛可可",
+   "漂泊者"
+  ],
+  "dps": 2.7,
+  "main": "守岸人",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "卜灵",
+   "心",
+   "漂泊者"
+  ],
+  "dps": 3.07,
+  "main": "心",
+  "source": "wuwacalc",
+  "conf": "normalized"
+ },
+ {
+  "members": [
+   "心",
+   "莫宁",
+   "锁暝"
+  ],
+  "dps": 11.0,
+  "main": "心",
+  "source": "猫眼石v3.8 心锁莫",
+  "conf": "high"
+ },
+ {
+  "members": [
+   "清宵",
+   "琳奈",
+   "莫宁"
+  ],
+  "dps": 9.75,
+  "main": "清宵",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "清宵",
+   "莫宁"
+  ],
+  "dps": 9.75,
+  "main": "清宵",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "千咲",
+   "秧秧·玄翎"
+  ],
+  "dps": 11.31,
+  "main": "秧秧·玄翎",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "千咲",
+   "弗洛洛",
+   "秧秧·玄翎"
+  ],
+  "dps": 11.31,
+  "main": "秧秧·玄翎",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "爱弥斯",
+   "莫宁",
+   "露帕"
+  ],
+  "dps": 9.57,
+  "main": "爱弥斯",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "爱弥斯",
+   "达妮娅",
+   "露帕"
+  ],
+  "dps": 9.57,
+  "main": "爱弥斯",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "千咲",
+   "洛瑟菈",
+   "绯雪"
+  ],
+  "dps": 9.65,
+  "main": "绯雪",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "琳奈",
+   "穗穗",
+   "绯雪"
+  ],
+  "dps": 9.65,
+  "main": "绯雪",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "千咲",
+   "琳奈",
+   "绯雪"
+  ],
+  "dps": 9.65,
+  "main": "绯雪",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "琳奈",
+   "莫宁",
+   "陆·赫斯"
+  ],
+  "dps": 8.3,
+  "main": "陆·赫斯",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "千咲",
+   "卡提希娅",
+   "散华"
+  ],
+  "dps": 9.49,
+  "main": "卡提希娅",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "卡提希娅",
+   "散华",
+   "漂泊者"
+  ],
+  "dps": 9.49,
+  "main": "卡提希娅",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "卜灵",
+   "坎特蕾拉",
+   "弗洛洛"
+  ],
+  "dps": 8.72,
+  "main": "弗洛洛",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "仇远",
+   "坎特蕾拉",
+   "弗洛洛"
+  ],
+  "dps": 8.72,
+  "main": "弗洛洛",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "卜灵",
+   "折枝",
+   "珂莱塔"
+  ],
+  "dps": 1.21,
+  "main": "珂莱塔",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "守岸人",
+   "折枝",
+   "珂莱塔"
+  ],
+  "dps": 1.21,
+  "main": "珂莱塔",
+  "source": "rules3_unmeasured",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "心",
+   "白芷",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "心",
+   "釉瑚",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "心",
+   "穗穗",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "心",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "心",
+   "鉴心",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "心",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "心",
+   "维里奈",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "心",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "心",
+   "桃祈",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "心",
+   "锁暝"
+  ],
+  "dps": 11.06,
+  "main": "心",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "白芷",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "釉瑚",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "穗穗",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "莫宁",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "散华",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "鉴心",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "散华",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "维里奈",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "散华",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "莉莉",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "桃祈",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "散华",
+   "锁暝"
+  ],
+  "dps": 3.76,
+  "main": "锁暝",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "景燃",
+   "白芷"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "景燃",
+   "釉瑚"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "景燃",
+   "穗穗"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "布兰特",
+   "景燃"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "尤诺",
+   "景燃"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "景燃",
+   "鉴心"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "景燃",
+   "维里奈"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "尤诺",
+   "景燃"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "景燃",
+   "莉莉"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "景燃",
+   "桃祈"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "尤诺",
+   "景燃"
+  ],
+  "dps": 14.66,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "景燃",
+   "白芷",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "景燃",
+   "莫特斐",
+   "釉瑚"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "景燃",
+   "穗穗",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "景燃",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "景燃",
+   "莫宁",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "景燃",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "景燃",
+   "莫特斐",
+   "鉴心"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "景燃",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "景燃",
+   "维里奈",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "景燃",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "景燃",
+   "莉莉",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "景燃",
+   "桃祈",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "景燃",
+   "莫特斐"
+  ],
+  "dps": 3.34,
+  "main": "景燃",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "白芷",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "釉瑚",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "穗穗",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "布兰特",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "卜灵",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "鉴心",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "尤诺",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "维里奈",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "千咲",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "莉莉",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "桃祈",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "丽贝卡",
+   "坎特蕾拉",
+   "露西"
+  ],
+  "dps": 9.8,
+  "main": "露西",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "白芷",
+   "西格莉卡"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "西格莉卡",
+   "釉瑚"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "穗穗",
+   "西格莉卡"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "布兰特",
+   "西格莉卡"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "莫宁",
+   "西格莉卡"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "卜灵",
+   "西格莉卡"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "西格莉卡",
+   "鉴心"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "尤诺",
+   "西格莉卡"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "千咲",
+   "西格莉卡"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "桃祈",
+   "西格莉卡"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "坎特蕾拉",
+   "西格莉卡"
+  ],
+  "dps": 9.19,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "洛瑟菈",
+   "白芷",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "洛瑟菈",
+   "西格莉卡",
+   "釉瑚"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "洛瑟菈",
+   "穗穗",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "洛瑟菈",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "洛瑟菈",
+   "莫宁",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "洛瑟菈",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "洛瑟菈",
+   "西格莉卡",
+   "鉴心"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "洛瑟菈",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "洛瑟菈",
+   "维里奈",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "洛瑟菈",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "洛瑟菈",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "桃祈",
+   "洛瑟菈",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "洛瑟菈",
+   "西格莉卡"
+  ],
+  "dps": 15.02,
+  "main": "西格莉卡",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "白芷",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "散华",
+   "釉瑚",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "穗穗",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "莫宁",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "散华",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "鉴心",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "散华",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "维里奈",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "散华",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "散华",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "莉莉",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "桃祈",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "散华",
+   "陆·赫斯"
+  ],
+  "dps": 8.02,
+  "main": "陆·赫斯",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "白芷"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "釉瑚"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "穗穗"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "布兰特"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "莫宁"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "卜灵",
+   "嘉贝莉娜"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "鉴心"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "尤诺"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "维里奈"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "千咲",
+   "嘉贝莉娜"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "莉莉"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "桃祈"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "嘉贝莉娜",
+   "坎特蕾拉"
+  ],
+  "dps": 8.57,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "白芷",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "釉瑚",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "穗穗",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "嘉贝莉娜",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "鉴心",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "尤诺",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "维里奈",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "守岸人",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "嘉贝莉娜",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "莉莉",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "桃祈",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "坎特蕾拉",
+   "露帕"
+  ],
+  "dps": 8.83,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "洛瑟菈",
+   "白芷"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "洛瑟菈",
+   "釉瑚"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "洛瑟菈",
+   "穗穗"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "布兰特",
+   "洛瑟菈"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "洛瑟菈",
+   "莫宁"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "嘉贝莉娜",
+   "洛瑟菈"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "洛瑟菈",
+   "鉴心"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "尤诺",
+   "洛瑟菈"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "守岸人",
+   "洛瑟菈"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "嘉贝莉娜",
+   "洛瑟菈"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "洛瑟菈",
+   "莉莉"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "桃祈",
+   "洛瑟菈"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "嘉贝莉娜",
+   "坎特蕾拉",
+   "洛瑟菈"
+  ],
+  "dps": 6.5,
+  "main": "嘉贝莉娜",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "白芷",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "莫特斐",
+   "釉瑚"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "穗穗",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "布兰特",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "莫宁",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "奥古斯塔",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "莫特斐",
+   "鉴心"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "尤诺",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "维里奈",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "守岸人",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "奥古斯塔",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "莉莉",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "桃祈",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "奥古斯塔",
+   "莫特斐"
+  ],
+  "dps": 6.89,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "尤诺",
+   "白芷"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "尤诺",
+   "釉瑚"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "尤诺",
+   "穗穗"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "尤诺",
+   "布兰特"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "尤诺",
+   "莫宁"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "奥古斯塔",
+   "尤诺"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "尤诺",
+   "鉴心"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "尤诺",
+   "维里奈"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "奥古斯塔",
+   "尤诺"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "尤诺",
+   "莉莉"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "奥古斯塔",
+   "尤诺",
+   "桃祈"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "奥古斯塔",
+   "尤诺"
+  ],
+  "dps": 8.11,
+  "main": "奥古斯塔",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "弗洛洛",
+   "白芷"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "弗洛洛",
+   "釉瑚"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "弗洛洛",
+   "穗穗"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "布兰特",
+   "弗洛洛"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "卜灵",
+   "弗洛洛"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "弗洛洛",
+   "鉴心"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "尤诺",
+   "弗洛洛"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "弗洛洛",
+   "维里奈"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "千咲",
+   "弗洛洛"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "弗洛洛",
+   "莉莉"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "仇远",
+   "弗洛洛",
+   "桃祈"
+  ],
+  "dps": 7.71,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "琳奈",
+   "白芷"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "琳奈",
+   "釉瑚"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "琳奈",
+   "穗穗"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "布兰特",
+   "琳奈"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "琳奈",
+   "莫宁"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "尤诺",
+   "琳奈"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "琳奈",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "尤诺",
+   "琳奈"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "尤诺",
+   "琳奈"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "琳奈",
+   "莉莉"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "桃祈",
+   "琳奈"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "尤诺",
+   "琳奈"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "尤诺",
+   "白芷"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "夏空",
+   "尤诺",
+   "釉瑚"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "尤诺",
+   "穗穗"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "尤诺",
+   "布兰特"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "尤诺",
+   "莫宁"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "夏空",
+   "尤诺"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "尤诺",
+   "鉴心"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "尤诺",
+   "维里奈"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "守岸人",
+   "尤诺"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "夏空",
+   "尤诺"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "尤诺",
+   "莉莉"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "尤诺",
+   "桃祈"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "夏空",
+   "尤诺"
+  ],
+  "dps": 5.58,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "白芷",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "釉瑚",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "穗穗",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "布兰特",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "莫宁",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "尤诺",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "尤诺",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "尤诺",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "莉莉",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "桃祈",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "尤诺",
+   "鉴心"
+  ],
+  "dps": 6.57,
+  "main": "尤诺",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "白芷",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "釉瑚",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "穗穗",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "鉴心",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "莉莉",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "桃祈",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "长离",
+   "露帕"
+  ],
+  "dps": 7.12,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "白芷",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "今汐",
+   "釉瑚",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "穗穗",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "布兰特",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "莫宁",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "卜灵",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "鉴心",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "尤诺",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "维里奈",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "守岸人",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "千咲",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "莉莉",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "桃祈",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "坎特蕾拉",
+   "长离"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "珂莱塔",
+   "白芷",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "珂莱塔",
+   "釉瑚",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "珂莱塔",
+   "穗穗",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "珂莱塔",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "珂莱塔",
+   "莫宁",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "珂莱塔",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "珂莱塔",
+   "鉴心",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "珂莱塔",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "珂莱塔",
+   "维里奈",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "珂莱塔",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "珂莱塔",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "珂莱塔",
+   "莉莉",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "桃祈",
+   "珂莱塔",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "珂莱塔",
+   "长离"
+  ],
+  "dps": 6.05,
+  "main": "长离",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "椿",
+   "白芷"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "散华",
+   "椿",
+   "釉瑚"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "椿",
+   "穗穗"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "椿"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "椿",
+   "莫宁"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "散华",
+   "椿"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "椿",
+   "鉴心"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "散华",
+   "椿"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "椿",
+   "维里奈"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "散华",
+   "椿"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "散华",
+   "椿"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "椿",
+   "莉莉"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "散华",
+   "桃祈",
+   "椿"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "散华",
+   "椿"
+  ],
+  "dps": 6.76,
+  "main": "椿",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "白芷",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "釉瑚",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "穗穗",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "布兰特",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "鉴心",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "布兰特",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "维里奈",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "布兰特",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "布兰特",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "莉莉",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "桃祈",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "布兰特",
+   "露帕"
+  ],
+  "dps": 7.98,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "白芷"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "釉瑚"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "穗穗"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "莫宁"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "布兰特",
+   "散华"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "鉴心"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "布兰特",
+   "散华"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "维里奈"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "布兰特",
+   "散华"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "布兰特",
+   "散华"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "莉莉"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "散华",
+   "桃祈"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "布兰特",
+   "散华"
+  ],
+  "dps": 6.76,
+  "main": "布兰特",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "折枝",
+   "白芷"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "折枝",
+   "釉瑚"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "折枝",
+   "穗穗"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "布兰特",
+   "折枝"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "折枝",
+   "莫宁"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "卜灵",
+   "折枝"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "折枝",
+   "鉴心"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "尤诺",
+   "折枝"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "折枝",
+   "维里奈"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "千咲",
+   "折枝"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "折枝",
+   "莉莉"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "折枝",
+   "桃祈"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "坎特蕾拉",
+   "折枝"
+  ],
+  "dps": 4.34,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "弗洛洛",
+   "白芷"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "今汐",
+   "弗洛洛",
+   "釉瑚"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "弗洛洛",
+   "穗穗"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "布兰特",
+   "弗洛洛"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "弗洛洛",
+   "莫宁"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "卜灵",
+   "弗洛洛"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "弗洛洛",
+   "鉴心"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "尤诺",
+   "弗洛洛"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "弗洛洛",
+   "维里奈"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "守岸人",
+   "弗洛洛"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "千咲",
+   "弗洛洛"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "弗洛洛",
+   "莉莉"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "弗洛洛",
+   "桃祈"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "坎特蕾拉",
+   "弗洛洛"
+  ],
+  "dps": 8.42,
+  "main": "弗洛洛",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "白芷"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "釉瑚"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "穗穗"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "布兰特"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "莫宁"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "卜灵",
+   "吟霖"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "鉴心"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "尤诺"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "维里奈"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "守岸人"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "千咲",
+   "吟霖"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "莉莉"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "桃祈"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "今汐",
+   "吟霖",
+   "坎特蕾拉"
+  ],
+  "dps": 3.69,
+  "main": "今汐",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "白芷",
+   "相里要",
+   "秧秧"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "相里要",
+   "秧秧",
+   "釉瑚"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "相里要",
+   "秧秧",
+   "穗穗"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "相里要",
+   "秧秧"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "相里要",
+   "秧秧",
+   "莫宁"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "相里要",
+   "秧秧"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "相里要",
+   "秧秧",
+   "鉴心"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "相里要",
+   "秧秧"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "相里要",
+   "秧秧",
+   "维里奈"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "相里要",
+   "秧秧"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "相里要",
+   "秧秧"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "相里要",
+   "秧秧",
+   "莉莉"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "桃祈",
+   "相里要",
+   "秧秧"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "相里要",
+   "秧秧"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "白芷",
+   "相里要"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "吟霖",
+   "相里要",
+   "釉瑚"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "相里要",
+   "穗穗"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "布兰特",
+   "相里要"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "相里要",
+   "莫宁"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "吟霖",
+   "相里要"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "相里要",
+   "鉴心"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "尤诺",
+   "相里要"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "相里要",
+   "维里奈"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "守岸人",
+   "相里要"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "吟霖",
+   "相里要"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "相里要",
+   "莉莉"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "桃祈",
+   "相里要"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "吟霖",
+   "坎特蕾拉",
+   "相里要"
+  ],
+  "dps": 6.0,
+  "main": "相里要",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "忌炎",
+   "白芷"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "忌炎",
+   "釉瑚"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "忌炎",
+   "穗穗"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "布兰特",
+   "忌炎"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "忌炎",
+   "莫宁"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "尤诺",
+   "忌炎"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "忌炎",
+   "鉴心"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "忌炎",
+   "维里奈"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "尤诺",
+   "忌炎"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "忌炎",
+   "莉莉"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "忌炎",
+   "桃祈"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "尤诺",
+   "忌炎"
+  ],
+  "dps": 5.04,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "白芷",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "忌炎",
+   "莫特斐",
+   "釉瑚"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "穗穗",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "忌炎",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "莫宁",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "忌炎",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "莫特斐",
+   "鉴心"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "忌炎",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "维里奈",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "忌炎",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "忌炎",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "莉莉",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "桃祈",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "忌炎",
+   "莫特斐"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "忌炎",
+   "白芷"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "夏空",
+   "忌炎",
+   "釉瑚"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "忌炎",
+   "穗穗"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "布兰特",
+   "忌炎"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "忌炎",
+   "莫宁"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "夏空",
+   "忌炎"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "忌炎",
+   "鉴心"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "尤诺",
+   "忌炎"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "忌炎",
+   "维里奈"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "守岸人",
+   "忌炎"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "夏空",
+   "忌炎"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "忌炎",
+   "莉莉"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "夏空",
+   "忌炎",
+   "桃祈"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "夏空",
+   "忌炎"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "白芷",
+   "秋水"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_fallback",
+  "conf": "low"
+ },
+ {
+  "members": [
+   "忌炎",
+   "秋水",
+   "釉瑚"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "秋水",
+   "穗穗"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "忌炎",
+   "秋水"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "秋水",
+   "莫宁"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "忌炎",
+   "秋水"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "秋水",
+   "鉴心"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "忌炎",
+   "秋水"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "秋水",
+   "维里奈"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "忌炎",
+   "秋水"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "忌炎",
+   "秋水"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "秋水",
+   "莉莉"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "忌炎",
+   "桃祈",
+   "秋水"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "忌炎",
+   "秋水"
+  ],
+  "dps": 4.28,
+  "main": "忌炎",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "漂泊者",
+   "白芷",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "漂泊者",
+   "菲比",
+   "釉瑚"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "漂泊者",
+   "穗穗",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "布兰特",
+   "漂泊者",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "卜灵",
+   "漂泊者",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "漂泊者",
+   "菲比",
+   "鉴心"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "尤诺",
+   "漂泊者",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "漂泊者",
+   "维里奈",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "守岸人",
+   "漂泊者",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "千咲",
+   "漂泊者",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "漂泊者",
+   "莉莉",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "桃祈",
+   "漂泊者",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ },
+ {
+  "members": [
+   "坎特蕾拉",
+   "漂泊者",
+   "菲比"
+  ],
+  "dps": 6.46,
+  "main": "菲比",
+  "source": "rules2_core_measured_variant",
+  "conf": "normal"
+ }
+]
