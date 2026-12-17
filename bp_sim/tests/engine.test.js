@@ -213,6 +213,32 @@ test('AI：确定性、候选动作合法，全 AI 对局 30 场无异常', () =
   assert.ok(ms / 30 < 3000, 'AI 单局过慢');
 });
 
+test('AI：前五选胜率不饱和（不会全是99%），补完全局双方都能组出3支合法队', () => {
+  const model = ModelNS.create();
+  const bot = AINS.create(model);
+  // 不可组成3支合法队的9人组合：quickPoolScore 兜底不为 0
+  const bad = ['凌阳', '炽霞', '渊武', '桃祈', '丹瑾', '秧秧', '秋水', '灯灯', '安可'];
+  assert.ok(model.quickPoolScore(bad) > 0, 'fallback pool score should be > 0');
+  let all99Steps = 0, totalSteps = 0;
+  for (let g = 0; g < 4; g++) {
+    const st = new Rules.DraftState();
+    let guard = 0;
+    while (!st.finished && guard < 40) {
+      guard++;
+      const act = st.getNextAction();
+      const rank = bot.rankMoves(st, act.side, 5);
+      totalSteps++;
+      if (rank.every(x => x.winProb > 0.98)) all99Steps++;
+      st.apply(rank[0].name);
+    }
+    assert.strictEqual(st.finished, true);
+    assert.ok(model._enumerateAssignmentCombos(st.picks.A).length > 0, 'AI final picks A should form 3 legal teams');
+    assert.ok(model._enumerateAssignmentCombos(st.picks.B).length > 0, 'AI final picks B should form 3 legal teams');
+    assert.ok(model.quickPoolScore(st.picks.A) > 0 && model.quickPoolScore(st.picks.B) > 0);
+  }
+  assert.strictEqual(all99Steps, 0, 'top5 should never all saturate at 99%');
+});
+
 test('Storage：记录增删改、导入导出与权重覆盖', () => {
   const backend = new StorageNS.MemoryBackend();
   const st = StorageNS.create(backend);
