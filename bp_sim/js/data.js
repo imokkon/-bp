@@ -2766,7 +2766,7 @@
   "k_template": 0.57,
   "source": "下一期矩阵 S3第1阶段（nanoka newtower/20 4.0.3）+ 拉表数据 + 模板 k=0.57",
   "season": "S3 第一阶段（第10期 / 下一期矩阵）",
-  "win_prob_k": 10,
+  "win_prob_k": 4,
   "win_prob_formula": "P_A = clamp(1/(1+exp(-k*(SA-SB)/(SA+SB))), 0.01, 0.99), k=win_prob_k; relative score difference / total score",
   "valid_teams": [
     {

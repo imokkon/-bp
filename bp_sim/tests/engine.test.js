@@ -266,20 +266,20 @@ test('Storage：记录增删改、导入导出与权重覆盖', () => {
   assert.throws(() => st.importAll('not json'), /JSON|Unexpected/);
 });
 
-test('Model：胜率公式（分差/总分相对优势 logistic，k=10，对称且夹在 1%~99%）', () => {
+test('Model：胜率公式（分差/总分相对优势 logistic，k=4，对称且夹在 1%~99%）', () => {
   const model = ModelNS.create();
-  assert.strictEqual(model.winProbK, 10);
+  assert.strictEqual(model.winProbK, 4);
   assert.strictEqual(model.winProb(5000, 5000), 0.5);
   const p1 = model.winProb(500, 300);
-  const expected = 1 / (1 + Math.exp(-10 * (500 - 300) / (500 + 300)));
+  const expected = 1 / (1 + Math.exp(-model.winProbK * (500 - 300) / (500 + 300)));
   assert.ok(Math.abs(p1 - expected) < 1e-9);
   // 相对分差相同 -> 胜率相同（不是绝对分差）
   assert.ok(Math.abs(model.winProb(500, 300) - model.winProb(5000, 3000)) < 1e-9);
   // 对称性
   assert.ok(Math.abs(model.winProb(600, 400) + model.winProb(400, 600) - 1) < 1e-9);
-  // 夹在 1%~99%
-  assert.strictEqual(model.winProb(100000, 1), 0.99);
-  assert.strictEqual(model.winProb(1, 100000), 0.01);
+  // 夹在 1%~99%，极端分差下接近理论上限但不越界
+  assert.ok(model.winProb(100000, 1) <= 0.99 && model.winProb(100000, 1) >= 0.98);
+  assert.ok(model.winProb(1, 100000) >= 0.01 && model.winProb(1, 100000) <= 0.02);
   assert.strictEqual(model.winProb(0, 0), 0.5);
   // 玄方杯第一场实际分差：15764 vs 14889
   const pm = model.winProb(15764, 14889);
