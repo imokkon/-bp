@@ -804,6 +804,7 @@ test('队伍分数上传：CSV/JSON/文件上传、分数与DPS自动识别、�
   const em = App.model.teamPower(['爱弥斯', '琳奈', '莫宁']);
   assert.ok(Math.abs(em.dps - 5600 / (10000 * App.model.k * 0.000834 * 120)) < 0.01);
   assert.ok(/手动上传分数/.test(em.source));
+  assert.ok(/人工录入（可靠）/.test(em.source), 'manual upload should be marked reliable: ' + em.source);
   assert.ok(Math.abs(App.model.teamPower(['清宵', '达妮娅', '莫宁']).dps - 9.5) < 1e-6);
   const weak1 = App.model.teamPower(['相里要', '琳奈', '守岸人']);
   assert.strictEqual(weak1.weak, true, '3000 score should be marked weak (<3500)');
@@ -867,13 +868,11 @@ test('队伍分数上传：CSV/JSON/文件上传、分数与DPS自动识别、�
   ctx2.document.getElementById('btn-import-text').click();
   assert.ok(Math.abs(ctx2.App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - 9.9) < 1e-6);
   assert.ok(Math.abs(ctx2.App.model.teamPower(['心', '锁暝', '守岸人']).dps - 11.5) < 1e-6);
-  // 清空
+  // 清空按钮已移除（共享文档分数不允许在页面一键清空）
   ctx.document.querySelector('#main-tabs .tab-btn[data-tab="scores"]').click();
-  ctx.document.getElementById('btn-reset-team-scores').click();
-  assert.strictEqual(Object.keys(App.storage.loadTeamScoreOverrides()).length, 0);
-  const rawEm = App.model.raw.valid_teams.find(function (t) { return t.members.slice().sort().join('|') === ['爱弥斯', '琳奈', '莫宁'].slice().sort().join('|'); });
-  assert.ok(Math.abs(App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - rawEm.dps) < 1e-6);
-  assert.ok(ctx.document.getElementById('team-scores-list').textContent.indexOf('还没有上传过队伍分数') !== -1);
+  assert.strictEqual(ctx.document.getElementById('btn-reset-team-scores'), null, 'clear scores button should be removed');
+  assert.ok(/共享文档/.test(ctx.document.getElementById('tab-scores').textContent));
+  assert.ok(/人工/.test(ctx.document.getElementById('tab-scores').textContent));
   assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
   assert.strictEqual(ctx2.errors.length, 0, ctx2.errors.join('\n'));
   ctx.dom.window.close();
@@ -1121,6 +1120,14 @@ test('角色池按主C/副C/奶妈分类与搜索筛选 + 结算后可拖动/点
   assert.ok(App.builders.B.bench.length <= 1);
   assert.ok(App.manualResults.B);
   assert.ok(App.currentWinProbA != null && App.currentWinProbA > 0 && App.currentWinProbA < 1);
+  // 分数输入框直接显示推理后的自动分数（不是空框只靠 placeholder）
+  ['A', 'B'].forEach(function (side) {
+    for (let i = 0; i < 3; i++) {
+      const inp = ctx.document.querySelector('#builder-' + side + ' .team-score-input[data-tidx="' + i + '"]');
+      assert.ok(inp && inp.value !== '', side + ' T' + (i + 1) + ' should directly show inferred score');
+      assert.ok(Math.abs(parseFloat(inp.value) - Math.round(App.manualResults[side].teamScores[i].score)) <= 1, inp.value);
+    }
+  });
   // 榜单式竖排行：每方 3 个队伍行 + 1 个替补行；每队一行三个头像槽，右侧一个大号分数输入框
   ['A', 'B'].forEach(function (side) {
     const box = ctx.document.getElementById('builder-' + side);
