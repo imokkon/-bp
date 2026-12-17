@@ -4,6 +4,7 @@ videos/
 output/
 # 打包产物
 *.zip
+!猫娘杯BP模拟器.zip
 *.log
 # 依赖与缓存
 bp_sim/node_modules/
