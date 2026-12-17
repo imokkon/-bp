@@ -600,19 +600,19 @@ test('下一期矩阵数据、四增幅回路选择与固定通奶复制组队�
   // 下一期 BOSS/特性/四增幅回路已更新
   assert.deepStrictEqual(JSON.parse(JSON.stringify(App.model.waves.map(w => w.name))), ['无常凶鹭', '海维夏', '飞廉之猩', '天演溯心', '矩阵奇藏']);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(App.model.waves.map(w => w.resist_element))), ['湮灭', '衍射', '气动', '导电', null]);
-  const sel = doc.getElementById('matrix-buff-select');
-  assert.ok(sel, 'buff selector should exist');
-  assert.strictEqual(sel.options.length, 4);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(Array.from(sel.options).map(o => o.value))), ['43', '46', '45', '44']);
-  assert.strictEqual(App.model.getBuff(), '43');
-  sel.value = '45'; sel.dispatchEvent(new win.Event('change', { bubbles: true }));
-  assert.strictEqual(App.model.getBuff(), '45');
-  assert.ok(/声骸技能伤害最终提升65%/.test(doc.getElementById('matrix-buff-desc').textContent), doc.getElementById('matrix-buff-desc').textContent);
+  // 增幅回路不需要手动选择：每支队伍自动采用自身最优的回路
+  assert.strictEqual(doc.getElementById('matrix-buff-select'), null, 'manual buff selector should be removed');
+  assert.ok(!/规则：旧雨杯/.test(doc.getElementById('setup-panel').textContent), 'setup panel should not contain rule text');
   const echoTeam = App.model.teamPower(['西格莉卡', '仇远', '守岸人']);
-  assert.ok(Math.abs(App.model.buffMultiplier(echoTeam) - 1.15) < 1e-6);
-  sel.value = '43'; sel.dispatchEvent(new win.Event('change', { bubbles: true }));
+  const dynTeam = App.model.teamPower(['爱弥斯', '达妮娅', '千咲']);
+  const pojunTeam = App.model.teamPower(['丽贝卡', '千咲', '露西']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(App.model.bestBuffFor(echoTeam))), { id: '45', mult: 1.15 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(App.model.bestBuffFor(dynTeam))), { id: '46', mult: 1.25 });
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(App.model.bestBuffFor(pojunTeam))), { id: '44', mult: 1.20 });
+  assert.ok(/声骸技能伤害最终 \+65%/.test(doc.getElementById('tab-help').textContent), 'help should show base damage buff');
+  assert.ok(/自动采用对自身加成最高的一个/.test(doc.getElementById('tab-help').textContent));
   assert.ok(/无常凶鹭/.test(doc.getElementById('tab-help').textContent) && /天演溯心/.test(doc.getElementById('tab-help').textContent));
-  assert.ok(/4 禁 9 选/.test(doc.getElementById('setup-panel').textContent));
+  assert.ok(/4 禁 9 选/.test(doc.getElementById('tab-help').textContent));
   // 双人 BP 按 26 步新顺序选人：A=锁暝/散华/守岸人/西格莉卡/仇远/爱弥斯/达妮娅/千咲/莉莉，B 另一组 9 人
   const pvpRadio = doc.querySelector('input[name="play-mode"][value="pvp"]');
   pvpRadio.checked = true; pvpRadio.dispatchEvent(new win.Event('change', { bubbles: true }));

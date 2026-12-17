@@ -137,7 +137,6 @@
       this.bot = AINS.create(this.model);
       this.cloud = (W.Cloud && typeof W.Cloud.create === 'function') ? W.Cloud.create() : null;
       this._bind();
-      this._initBuffSelect();
       this._renderWeightsStatus();
       this.renderRecords();
       this.renderWeights();
@@ -146,39 +145,6 @@
       this.showTab('draft');
       this.autoPullCloud();
       this.autoPullRecordsCloud();
-    },
-
-    _initBuffSelect: function () {
-      const sel = $('matrix-buff-select');
-      if (!sel) return;
-      const buffs = Data.RAW.buffs || {};
-      const order = ['43', '46', '45', '44'];
-      const ids = Object.keys(buffs).sort(function (a, b) {
-        const ia = order.indexOf(a), ib = order.indexOf(b);
-        return (ia === -1 ? 99 : ia) - (ib === -1 ? 99 : ib);
-      });
-      sel.innerHTML = ids.map(function (id) {
-        const b = buffs[id];
-        return '<option value="' + esc(id) + '">' + esc(b.name) + '（id ' + esc(id) + '）</option>';
-      }).join('');
-      sel.value = this.model.getBuff();
-      const self = this;
-      const updateDesc = function () {
-        const b = buffs[sel.value];
-        if ($('matrix-buff-desc') && b) $('matrix-buff-desc').textContent = b.desc.replace(/\{(\d+)\}/g, function (_, i) { return (b.param && b.param[+i] != null) ? b.param[+i] : ''; }).replace(/\n/g, ' ');
-      };
-      updateDesc();
-      sel.addEventListener('change', function () {
-        self.model.setBuff(sel.value);
-        updateDesc();
-        if (self.draft && !self.draft.finished) self.renderDraft();
-        if (self.draft && self.draft.finished && self.result) {
-          self.result = self.model.evaluateMatch(self.draft.picks.A, self.draft.picks.B);
-          if (self.builders && !$('result-panel').hidden) self.renderResultSummary();
-        }
-      });
-      if (sel.dataset.bound === '1') return;
-      sel.dataset.bound = '1';
     },
 
     _bind: function () {

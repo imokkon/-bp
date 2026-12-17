@@ -82,5 +82,5 @@ wuwa-bp-sim/
 - 直接用浏览器打开 `bp_sim/bp模拟.html` 即可使用 BP 模拟器（纯静态，无需安装依赖）；测试需要 Node.js：`cd bp_sim && npm install && node tests/engine.test.js && node tests/ui.test.js`。
 - 云同步服务端在 `server/team_scores_server.py`（Python 标准库实现），提供队伍分数 `team_scores.csv` 与 BP 记录 `bp_records.json` 同步接口，部署说明见 `server/README.md`；客户端默认地址 `http://139.196.83.56:18080`（可在 `bp_sim/js/cloud.js` 修改）。
 - 说明：`raw/` 原始抓取数据（wuwacalc 明细等约 700MB）与 `videos/` 视频转写（约 600MB）体积过大未纳入 Git 仓库，清洗后的数据在 `clean/`，模拟器运行所需数据已内嵌在 `bp_sim/js/data.js`。
-- 规则：4 禁 9 选 26 步，固定 2 体力通奶可重复进两队（9 选 3 队，通奶复用时有 1 名替补/未上场）；设置页可选下一期矩阵四增幅回路之一。
+- 规则：4 禁 9 选 26 步，固定 2 体力通奶可重复进两队（9 选 3 队，通奶复用时有 1 名替补/未上场）；每支队伍自动使用四个增幅回路中自身最优的一个。
 - 功能：人机对练 / AI vs AI / 双人 BP、AI 胜率前五选侧栏、BAN 红框与 PICK 绿框阶段提示、拼音首字母模糊搜索、撤回/重开、T1/T2/T3 榜单式组队与逐队填分、每队举报矫正（不可能/猎奇默认3000/分数超标）、BP 记录每条上传实测分数与服务器自动同步、实测记录权重学习率 ×3、云端队伍分数 CSV 上传/拉取/下载。

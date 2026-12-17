@@ -303,11 +303,11 @@
     return 1.0;
   };
 
-  // 增幅回路（四选一）近似加成：按角色标签/定位估算，待实测倍率校准
+  // 增幅回路（每支队伍四选一，自动采用对自身加成最高的那个）
   // 43 通用强化（共鸣技能+20%）、44 谐度破坏强化、45 基础伤害强化（护盾/声骸/同奏）、46 异常效应强化（聚爆+80%）
-  ScoreModel.prototype.buffMultiplier = function (teamInfo) {
+  ScoreModel.prototype.buffMultiplier = function (teamInfo, buffId) {
     const members = teamInfo.members;
-    const id = this.currentBuff || '43';
+    const id = buffId || this.currentBuff || '43';
     const tags = this.teamRoleTags(teamInfo);
     const anyFlag = function (self, flag) {
       for (let i = 0; i < members.length; i++) if (self.getWeight(members[i])[flag]) return true;
@@ -328,8 +328,19 @@
     return 1.0;
   };
 
+  ScoreModel.prototype.bestBuffFor = function (teamInfo) {
+    const order = ['43', '46', '45', '44'];
+    let bestId = '43', bestMult = -1;
+    for (let i = 0; i < order.length; i++) {
+      const m = this.buffMultiplier(teamInfo, order[i]);
+      if (m > bestMult + 1e-12) { bestMult = m; bestId = order[i]; }
+    }
+    return { id: bestId, mult: bestMult };
+  };
+
+  // 每个队伍自动使用最优增幅回路
   ScoreModel.prototype.genericBuffMultiplier = function (teamInfo) {
-    return this.buffMultiplier(teamInfo);
+    return this.bestBuffFor(teamInfo).mult;
   };
 
   ScoreModel.prototype.teamWaveDps = function (teamInfo, wave) {

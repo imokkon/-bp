@@ -103,13 +103,19 @@ test('Model：队伍强度、抗性/下一期特性与接力计分（S3第1阶�
   assert.ok(Math.abs(model.resMultiplier(xly, w[3]) - 0.5) < 1e-6);
   const lp = model.teamPower(['景燃', '露帕', '守岸人']);
   assert.ok(Math.abs(model.resMultiplier(lp, { resist_element: '热熔', name: '测试' }) - 0.85) < 1e-6);
-  // 可选四增幅回路近似系数
-  model.setBuff('43'); assert.ok(Math.abs(model.buffMultiplier(xls) - 1.05) < 1e-6);
-  model.setBuff('44'); assert.ok(Math.abs(model.buffMultiplier(dynT) - 1.20) < 1e-6);
-  model.setBuff('45'); const echoTeam = model.teamPower(['西格莉卡', '仇远', '守岸人']);
-  assert.ok(Math.abs(model.buffMultiplier(echoTeam) - 1.15) < 1e-6);
-  model.setBuff('46'); assert.ok(Math.abs(model.buffMultiplier(dynT) - 1.25) < 1e-6);
-  model.setBuff('43');
+  // 四增幅回路（每队自动选最优，无需手动选择）
+  assert.ok(Math.abs(model.buffMultiplier(xls, '43') - 1.05) < 1e-6);
+  assert.ok(Math.abs(model.buffMultiplier(dynT, '44') - 1.20) < 1e-6);
+  const echoTeam = model.teamPower(['西格莉卡', '仇远', '守岸人']);
+  assert.ok(Math.abs(model.buffMultiplier(echoTeam, '45') - 1.15) < 1e-6);
+  assert.ok(Math.abs(model.buffMultiplier(dynT, '46') - 1.25) < 1e-6);
+  // 不同队伍自动采用各自最优回路
+  assert.deepStrictEqual(model.bestBuffFor(echoTeam), { id: '45', mult: 1.15 });
+  assert.deepStrictEqual(model.bestBuffFor(dynT), { id: '46', mult: 1.25 });
+  const pojunTeam = model.teamPower(['丽贝卡', '千咲', '露西']);
+  assert.deepStrictEqual(model.bestBuffFor(pojunTeam), { id: '44', mult: 1.20 });
+  assert.ok(Math.abs(model.genericBuffMultiplier(echoTeam) - 1.15) < 1e-6);
+  assert.ok(Math.abs(model.genericBuffMultiplier(dynT) - 1.25) < 1e-6);
   // 接力模拟合理性与单调性
   const relay = model.simulateRelay([jys, lp, xls]);
   assert.strictEqual(relay.teamScores.length, 3);
