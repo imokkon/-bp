@@ -29,12 +29,6 @@
     "round": 1
   },
   {
-    "side": "A",
-    "action": "pick",
-    "count": 1,
-    "round": 1
-  },
-  {
     "side": "B",
     "action": "pick",
     "count": 1,
@@ -47,12 +41,6 @@
     "round": 1
   },
   {
-    "side": "B",
-    "action": "pick",
-    "count": 1,
-    "round": 1
-  },
-  {
     "side": "A",
     "action": "pick",
     "count": 1,
@@ -60,6 +48,18 @@
   },
   {
     "side": "B",
+    "action": "pick",
+    "count": 1,
+    "round": 1
+  },
+  {
+    "side": "B",
+    "action": "pick",
+    "count": 1,
+    "round": 1
+  },
+  {
+    "side": "A",
     "action": "pick",
     "count": 1,
     "round": 1
@@ -101,12 +101,6 @@
     "round": 2
   },
   {
-    "side": "B",
-    "action": "pick",
-    "count": 1,
-    "round": 2
-  },
-  {
     "side": "A",
     "action": "pick",
     "count": 1,
@@ -114,24 +108,6 @@
   },
   {
     "side": "B",
-    "action": "pick",
-    "count": 1,
-    "round": 2
-  },
-  {
-    "side": "A",
-    "action": "pick",
-    "count": 1,
-    "round": 2
-  },
-  {
-    "side": "B",
-    "action": "pick",
-    "count": 1,
-    "round": 2
-  },
-  {
-    "side": "A",
     "action": "pick",
     "count": 1,
     "round": 2
@@ -149,6 +125,18 @@
     "round": 2
   },
   {
+    "side": "A",
+    "action": "pick",
+    "count": 1,
+    "round": 2
+  },
+  {
+    "side": "B",
+    "action": "pick",
+    "count": 1,
+    "round": 2
+  },
+  {
     "side": "B",
     "action": "pick",
     "count": 1,
@@ -156,6 +144,18 @@
   },
   {
     "side": "A",
+    "action": "pick",
+    "count": 1,
+    "round": 2
+  },
+  {
+    "side": "A",
+    "action": "pick",
+    "count": 1,
+    "round": 2
+  },
+  {
+    "side": "B",
     "action": "pick",
     "count": 1,
     "round": 2
@@ -1700,7 +1700,7 @@
       "f2": 0.82,
       "f3": 1.0,
       "element": "热熔",
-      "is_main": 1,
+      "is_main": 0,
       "is_healer": 0,
       "shield": 0,
       "unison": 0,
@@ -3662,7 +3662,7 @@
         "露帕"
       ],
       "dps": 7.84,
-      "main": "长离",
+      "main": "卜灵",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3674,7 +3674,7 @@
         "露帕"
       ],
       "dps": 7.84,
-      "main": "长离",
+      "main": "穗穗",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3686,7 +3686,7 @@
         "露帕"
       ],
       "dps": 7.84,
-      "main": "长离",
+      "main": "莉莉",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3698,7 +3698,7 @@
         "露帕"
       ],
       "dps": 7.84,
-      "main": "长离",
+      "main": "莫特斐",
       "source": "wuwacalc主C0+1",
       "conf": "high",
       "weak": false
@@ -3806,7 +3806,7 @@
         "露帕"
       ],
       "dps": 7.12,
-      "main": "长离",
+      "main": "莫宁",
       "source": "wuwacalc主C0+1",
       "conf": "high",
       "weak": false
@@ -4323,7 +4323,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "今汐",
       "source": "rules2默认4000分",
       "conf": "default",
       "weak": false
@@ -4766,7 +4766,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "今汐",
       "source": "rules2默认4000分",
       "conf": "default",
       "weak": false
@@ -4804,7 +4804,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "今汐",
       "source": "rules2默认4000分",
       "conf": "default",
       "weak": false
@@ -4816,7 +4816,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "今汐",
       "source": "rules2默认4000分",
       "conf": "default",
       "weak": false
@@ -5341,7 +5341,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "布兰特",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -5507,7 +5507,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "卜灵",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -6473,7 +6473,7 @@
         "秋水"
       ],
       "dps": 7.012,
-      "main": "秋水",
+      "main": "夏空",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -6640,7 +6640,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "安可",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -6717,7 +6717,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "布兰特",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -7041,7 +7041,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "守岸人",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -7054,7 +7054,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "守岸人",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -7183,7 +7183,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "相里要",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -7196,7 +7196,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "守岸人",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -7261,7 +7261,7 @@
         "露帕"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "守岸人",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T2",
@@ -7313,7 +7313,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "安可",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T2",
@@ -7607,7 +7607,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "布兰特",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T2",
@@ -7646,7 +7646,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "布兰特",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -7659,7 +7659,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "布兰特",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -7672,7 +7672,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "布兰特",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -7685,7 +7685,7 @@
         "露帕"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "布兰特",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T2",
@@ -8427,7 +8427,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "白芷",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -8440,7 +8440,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "维里奈",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -8453,7 +8453,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "莫宁",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -8696,7 +8696,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "白芷",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -8784,7 +8784,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "长离",
+      "main": "秧秧",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -9019,7 +9019,7 @@
         "露帕"
       ],
       "dps": 6.08,
-      "main": "长离",
+      "main": "维里奈",
       "source": "wuwacalc主C0+1",
       "conf": "high",
       "weak": true
@@ -9172,7 +9172,52 @@
   ],
   "default_team_score": 4000,
   "default_team_dps_wan": 7.012,
-  "min_team_score": 3500,
+    "buffs": {
+  "43": {
+    "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredattack_UI.T_Iconpropertyredattack_UI",
+    "name": "通用强化",
+    "desc": "敌人受到伤害最终提升{0}，敌人受到共鸣技能伤害最终提升{1}。",
+    "param": [
+      "20%",
+      "20%"
+    ]
+  },
+  "44": {
+    "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredcrit_UI.T_Iconpropertyredcrit_UI",
+    "name": "谐度破坏强化",
+    "desc": "角色附加谐度·偏移状态时，全队伤害最终提升{0}，持续30秒；\n角色附加恒谐·偏移状态时，全队伤害最终提升{1}，自身伤害最终提升{2}，持续{3}秒；\n角色附加震谐·偏移时，伤害最终提升{4}，持续30秒。",
+    "param": [
+      "25%",
+      "20%",
+      "30%",
+      "30",
+      "30%"
+    ]
+  },
+  "45": {
+    "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredphysics_UI.T_Iconpropertyredphysics_UI",
+    "name": "基础伤害强化",
+    "desc": "角色获得护盾时，伤害最终提升{0}，持续{1}秒；\n声骸技能伤害最终提升{2}；\n角色响应同奏时，造成伤害最终提升{3}，持续{4}秒。",
+    "param": [
+      "25%",
+      "2",
+      "65%",
+      "25%",
+      "30"
+    ]
+  },
+  "46": {
+    "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredhot_UI.T_Iconpropertyredhot_UI",
+    "name": "异常效应强化",
+    "desc": "角色附加异常效应时，使目标受到伤害最终提升{0}，持续30秒。敌人受到的聚爆效应伤害最终提升{1}。",
+    "param": [
+      "25%",
+      "80%"
+    ]
+  }
+},
+  "default_buff_id": "43",
+"min_team_score": 3500,
   "min_team_dps_wan": 6.135
 };
   return { DRAFT_STEPS, RAW };

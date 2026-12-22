@@ -29,6 +29,7 @@
     this.winProbClamp = 0.01;
     this.resNormal = 0.20;
     this.resHigh = 0.60;
+    this.currentBuff = this.raw.default_buff_id || '43';
     this.roleTagsByName = {};
     this.raw.roster.forEach(function (c) { if (c && c.name) this.roleTagsByName[c.name] = c.role_tags || ''; }, this);
     this.teamCache = new Map();
@@ -46,6 +47,12 @@
     for (let i = 0; i < members.length; i++) out += (this.roleTagsByName[members[i]] || '') + '|';
     return out;
   };
+
+  ScoreModel.prototype.setBuff = function (buffId) {
+    if (this.raw.buffs && this.raw.buffs[buffId]) this.currentBuff = buffId;
+    return this.currentBuff;
+  };
+  ScoreModel.prototype.getBuff = function () { return this.currentBuff; };
 
   // 合法配队数据库：只有数据中查到的/配队偏好里的组合才允许作为有效队伍
   ScoreModel.prototype._buildValidTeams = function (teamOverrides) {
@@ -294,13 +301,44 @@
     return 1.0;
   };
 
-  // 本期通用强化：敌人受伤 +20%，受到共鸣解放伤害额外 +20%（对带共鸣解放标签的队伍给小幅加成近似）
-  ScoreModel.prototype.genericBuffMultiplier = function (teamInfo) {
+  // 增幅回路（每支队伍四选一，自动采用对自身加成最高的那个）
+  // 43 通用强化（共鸣技能+20%）、44 谐度破坏强化、45 基础伤害强化（护盾/声骸/同奏）、46 异常效应强化（聚爆+80%）
+  ScoreModel.prototype.buffMultiplier = function (teamInfo, buffId) {
     const members = teamInfo.members;
-    for (let i = 0; i < members.length; i++) {
-      if (this.getWeight(members[i]).lib) return 1.05;
+    const id = buffId || this.currentBuff || '43';
+    const tags = this.teamRoleTags(teamInfo);
+    const anyFlag = function (self, flag) {
+      for (let i = 0; i < members.length; i++) if (self.getWeight(members[i])[flag]) return true;
+      return false;
+    };
+    if (id === '43') return tags.indexOf('共鸣技能') !== -1 ? 1.05 : 1.0;
+    if (id === '44') return (tags.indexOf('谐度') !== -1 || tags.indexOf('震谐') !== -1 || anyFlag(this, 'pojun')) ? 1.20 : 1.0;
+    if (id === '45') {
+      if (tags.indexOf('声骸') !== -1 || anyFlag(this, 'echo')) return 1.15;
+      if (anyFlag(this, 'shield') || anyFlag(this, 'unison')) return 1.08;
+      return 1.0;
+    }
+    if (id === '46') {
+      if (tags.indexOf('聚爆') !== -1) return 1.25;
+      if (anyFlag(this, 'negative') || anyFlag(this, 'frost') || anyFlag(this, 'electro')) return 1.10;
+      return 1.0;
     }
     return 1.0;
+  };
+
+  ScoreModel.prototype.bestBuffFor = function (teamInfo) {
+    const order = ['43', '46', '45', '44'];
+    let bestId = '43', bestMult = -1;
+    for (let i = 0; i < order.length; i++) {
+      const m = this.buffMultiplier(teamInfo, order[i]);
+      if (m > bestMult + 1e-12) { bestMult = m; bestId = order[i]; }
+    }
+    return { id: bestId, mult: bestMult };
+  };
+
+  // 每个队伍自动使用最优增幅回路
+  ScoreModel.prototype.genericBuffMultiplier = function (teamInfo) {
+    return this.bestBuffFor(teamInfo).mult;
   };
 
   ScoreModel.prototype.teamWaveDps = function (teamInfo, wave) {
