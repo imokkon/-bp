@@ -20,6 +20,22 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { margin: 0; padding: 0; }
+
+/* 版本更新提示条 */
+#update-banner {
+  position: sticky; top: 0; z-index: 999;
+  display: flex; align-items: center; justify-content: center; gap: .6rem;
+  padding: .5rem .9rem; font-size: .85rem;
+  background: #5b3a00; color: #ffd98a; border-bottom: 1px solid #8a5a00;
+}
+#update-banner strong { color: #fff; }
+#update-banner a { color: #9cc7ff; font-weight: 700; }
+#update-banner .update-close {
+  margin-left: .5rem; background: transparent; border: none; color: #ffd98a;
+  font-size: .9rem; cursor: pointer; padding: 0 .3rem;
+}
+#update-banner .update-close:hover { color: #fff; }
+
 body {
   background: var(--bg);
   color: var(--text);

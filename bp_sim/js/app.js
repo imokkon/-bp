@@ -6,6 +6,8 @@
   if (!W) throw new Error('WuwaBP modules failed to load');
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
+  // 当前版本号（版本检测用，发布新版本时同步更新 bp_sim/version.json）
+  const APP_VERSION = '1.1.0';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -147,6 +149,30 @@
       this.showTab('draft');
       this.autoPullCloud();
       this.autoPullRecordsCloud();
+      this.checkUpdate();
+    },
+
+    // 打开时自动检测是否有新版本（从 GitHub 拉取最新 version.json 对比）
+    checkUpdate: function () {
+      const self = this;
+      const url = 'https://raw.githubusercontent.com/imokkon/-bp/main/bp_sim/version.json?t=' + Date.now();
+      if (typeof fetch !== 'function') return;
+      fetch(url, { cache: 'no-store' }).then(function (res) {
+        if (!res.ok) return null;
+        return res.json();
+      }).then(function (data) {
+        if (!data || typeof data.version !== 'string') return;
+        if (data.version !== APP_VERSION) self._showUpdateBanner(data.version);
+      }).catch(function () { /* 网络失败（如本机 GitHub 限速）静默忽略 */ });
+    },
+
+    _showUpdateBanner: function (latestVersion) {
+      if ($('update-banner')) return;
+      const el = document.createElement('div');
+      el.id = 'update-banner';
+      el.innerHTML = '<span>检测到新版本 <strong>' + esc(latestVersion) + '</strong>（当前 ' + esc(APP_VERSION) + '），请到 <a href="https://github.com/imokkon/-bp" target="_blank" rel="noopener">GitHub</a> 下载更新。</span>' +
+        '<button type="button" class="update-close" onclick="this.parentNode.remove()" title="关闭">✕</button>';
+      document.body.insertBefore(el, document.body.firstChild);
     },
 
     _bind: function () {
