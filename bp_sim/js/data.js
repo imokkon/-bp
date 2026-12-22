@@ -7118,11 +7118,10 @@
         "相里要",
         "莫宁"
       ],
-      "dps": 7.012,
+      "dps": 7,
       "main": "相里要",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
+      "source": "人工录入 相琳莫 ~7w",
+      "conf": "high",
       "weak": false
     },
     {
@@ -7543,6 +7542,30 @@
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
+    },
+    {
+      "members": [
+        "卜灵",
+        "心",
+        "桃祈"
+      ],
+      "dps": 7.01,
+      "main": "心",
+      "source": "wuwacalc主C0+1",
+      "conf": "high",
+      "weak": false
+    },
+    {
+      "members": [
+        "卜灵",
+        "桃祈",
+        "珂莱塔"
+      ],
+      "dps": 4.63,
+      "main": "珂莱塔",
+      "source": "wuwacalc主C0+1",
+      "conf": "high",
+      "weak": true
     }
   ],
   "default_team_score": 4000,
