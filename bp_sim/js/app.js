@@ -254,11 +254,11 @@
         }
         const delBtn = ev.target.closest ? ev.target.closest('.btn-delete-team') : null;
         if (delBtn) {
-          if (delBtn.getAttribute('data-confirm') === '1') {
-            self.deleteTeamScore(delBtn.getAttribute('data-key'));
-          } else {
-            delBtn.setAttribute('data-confirm', '1');
-            delBtn.textContent = '确认删除';
+          const key = delBtn.getAttribute('data-key');
+          const entry = self.model.validTeams.get(key);
+          const members = entry ? entry.members.join(' / ') : key.split('|').join(' / ');
+          if (typeof window.confirm === 'function' && window.confirm('确定要从服务器数据表删除该队伍的人工分数吗？\n队伍：' + members + '\n删除后将恢复预设分数。')) {
+            self.deleteTeamScore(key);
           }
         }
       });
