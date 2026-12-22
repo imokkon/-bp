@@ -2841,7 +2841,7 @@
         "莫宁",
         "锁暝"
       ],
-      "dps": 11.0,
+      "dps": 11,
       "main": "心",
       "source": "猫眼石v3.8 心锁莫",
       "conf": "high",
@@ -2937,7 +2937,7 @@
         "琳奈",
         "莫宁"
       ],
-      "dps": 10.0,
+      "dps": 10,
       "main": "清宵",
       "source": "猫眼石 BV1Cd826jEAu 标题 10wdps",
       "conf": "high",
@@ -3589,7 +3589,7 @@
         "布兰特",
         "露帕"
       ],
-      "dps": 8.0,
+      "dps": 8,
       "main": "布兰特",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
@@ -3601,7 +3601,7 @@
         "布兰特",
         "露帕"
       ],
-      "dps": 8.0,
+      "dps": 8,
       "main": "嘉贝莉娜",
       "source": "猫眼石 BV1SNqnBcEH1 标题 嘉船露 8w",
       "conf": "high",
@@ -3613,7 +3613,7 @@
         "守岸人",
         "尤诺"
       ],
-      "dps": 8.0,
+      "dps": 8,
       "main": "奥古斯塔",
       "source": "猫眼石 BV1dNpszvELq 标题 dps高达8w",
       "conf": "high",
@@ -3625,7 +3625,7 @@
         "尤诺",
         "穗穗"
       ],
-      "dps": 8.0,
+      "dps": 8,
       "main": "奥古斯塔",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
@@ -3637,7 +3637,7 @@
         "尤诺",
         "莉莉"
       ],
-      "dps": 8.0,
+      "dps": 8,
       "main": "奥古斯塔",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
@@ -3649,7 +3649,7 @@
         "穗穗",
         "露帕"
       ],
-      "dps": 8.0,
+      "dps": 8,
       "main": "布兰特",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
@@ -3813,97 +3813,6 @@
     },
     {
       "members": [
-        "丹瑾",
-        "卜灵",
-        "弗洛洛"
-      ],
-      "dps": 7.012,
-      "main": "弗洛洛",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "卜灵",
-        "莫特斐"
-      ],
-      "dps": 7.012,
-      "main": "莫特斐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "坎特蕾拉",
-        "弗洛洛"
-      ],
-      "dps": 7.012,
-      "main": "弗洛洛",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "守岸人",
-        "弗洛洛"
-      ],
-      "dps": 7.012,
-      "main": "弗洛洛",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "守岸人",
-        "漂泊者"
-      ],
-      "dps": 7.012,
-      "main": "漂泊者",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "弗洛洛",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "弗洛洛",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "漂泊者",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "漂泊者",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
         "丽贝卡",
         "千咲",
         "秧秧·玄翎"
@@ -3970,19 +3879,6 @@
     {
       "members": [
         "丽贝卡",
-        "清宵",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "丽贝卡",
         "秧秧·玄翎",
         "穗穗"
       ],
@@ -4036,50 +3932,11 @@
       "members": [
         "仇远",
         "嘉贝莉娜",
-        "坎特蕾拉"
-      ],
-      "dps": 7.012,
-      "main": "嘉贝莉娜",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "仇远",
-        "嘉贝莉娜",
         "守岸人"
       ],
       "dps": 7.012,
       "main": "嘉贝莉娜",
       "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "仇远",
-        "嘉贝莉娜",
-        "布兰特"
-      ],
-      "dps": 7.012,
-      "main": "嘉贝莉娜",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "仇远",
-        "嘉贝莉娜",
-        "漂泊者"
-      ],
-      "dps": 7.012,
-      "main": "嘉贝莉娜",
-      "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T1",
       "weak": false
@@ -4134,19 +3991,6 @@
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "仇远",
-        "夏空",
-        "西格莉卡"
-      ],
-      "dps": 7.012,
-      "main": "西格莉卡",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
       "weak": false
     },
     {
@@ -4293,44 +4137,6 @@
     {
       "members": [
         "今汐",
-        "卜灵",
-        "桃祈"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "卜灵",
-        "渊武"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "卜灵",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
         "吟霖",
         "守岸人"
       ],
@@ -4471,59 +4277,7 @@
       "members": [
         "今汐",
         "守岸人",
-        "桃祈"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "守岸人",
-        "渊武"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "守岸人",
-        "灯灯"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "守岸人",
         "莫特斐"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "守岸人",
-        "长离"
       ],
       "dps": 7.012,
       "main": "今汐",
@@ -4684,295 +4438,12 @@
     {
       "members": [
         "今汐",
-        "折枝",
-        "釉瑚"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "桃祈",
-        "白芷"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "桃祈",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "渊武",
-        "白芷"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "渊武",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "渊武",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "穗穗",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
         "维里奈",
         "莫特斐"
       ],
       "dps": 7.012,
       "main": "今汐",
       "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "维里奈",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "莉莉",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "今汐",
-        "莫宁",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "今汐",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "卜灵",
-        "折枝"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "守岸人",
-        "布兰特"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "守岸人",
-        "折枝"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "守岸人",
-        "散华"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "守岸人",
-        "琳奈"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "折枝",
-        "白芷"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "折枝",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "折枝",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "散华",
-        "白芷"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "散华",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "琳奈",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "凌阳",
-        "琳奈",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "凌阳",
-      "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
       "weak": false
@@ -5197,32 +4668,6 @@
     {
       "members": [
         "卜灵",
-        "吟霖",
-        "尤诺"
-      ],
-      "dps": 7.012,
-      "main": "尤诺",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "卜灵",
-        "吟霖",
-        "相里要"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "卜灵",
         "坎特蕾拉",
         "弗洛洛"
       ],
@@ -5287,32 +4732,6 @@
     {
       "members": [
         "卜灵",
-        "安可",
-        "布兰特"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "卜灵",
-        "安可",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "卜灵",
         "尤诺",
         "忌炎"
       ],
@@ -5371,19 +4790,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "卜灵",
-        "忌炎",
-        "秋水"
-      ],
-      "dps": 7.012,
-      "main": "忌炎",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -5490,32 +4896,6 @@
     {
       "members": [
         "卜灵",
-        "漂泊者",
-        "赞妮"
-      ],
-      "dps": 7.012,
-      "main": "赞妮",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "卜灵",
-        "炽霞",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "卜灵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "卜灵",
         "爱弥斯",
         "达妮娅"
       ],
@@ -5536,31 +4916,6 @@
       "main": "珂莱塔",
       "source": "rules2默认4000分",
       "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "卜灵",
-        "相里要",
-        "秧秧"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "卜灵",
-        "相里要",
-        "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -5645,33 +5000,7 @@
       "members": [
         "卡卡罗",
         "守岸人",
-        "相里要"
-      ],
-      "dps": 7.012,
-      "main": "卡卡罗",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "卡卡罗",
-        "守岸人",
         "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "卡卡罗",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "卡卡罗",
-        "守岸人",
-        "长离"
       ],
       "dps": 7.012,
       "main": "卡卡罗",
@@ -5711,19 +5040,6 @@
         "卡卡罗",
         "白芷",
         "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "卡卡罗",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "卡卡罗",
-        "相里要",
-        "维里奈"
       ],
       "dps": 7.012,
       "main": "卡卡罗",
@@ -5824,166 +5140,12 @@
     },
     {
       "members": [
-        "卡提希娅",
-        "漂泊者",
-        "秋水"
-      ],
-      "dps": 7.012,
-      "main": "卡提希娅",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "卡提希娅",
-        "漂泊者",
-        "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "卡提希娅",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
         "吟霖",
         "奥古斯塔",
         "守岸人"
       ],
       "dps": 7.012,
       "main": "奥古斯塔",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "守岸人",
-        "相里要"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "清宵",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "白芷",
-        "相里要"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "相里要",
-        "穗穗"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "相里要",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "相里要",
-        "莉莉"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "相里要",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "相里要",
-        "釉瑚"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "嘉贝莉娜",
-        "坎特蕾拉",
-        "守岸人"
-      ],
-      "dps": 7.012,
-      "main": "嘉贝莉娜",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "嘉贝莉娜",
-        "守岸人",
-        "尤诺"
-      ],
-      "dps": 7.012,
-      "main": "嘉贝莉娜",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T1",
@@ -6199,45 +5361,6 @@
     },
     {
       "members": [
-        "坎特蕾拉",
-        "弗洛洛",
-        "西格莉卡"
-      ],
-      "dps": 7.012,
-      "main": "西格莉卡",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "坎特蕾拉",
-        "洛瑟菈",
-        "西格莉卡"
-      ],
-      "dps": 7.012,
-      "main": "西格莉卡",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "坎特蕾拉",
-        "莉莉",
-        "西格莉卡"
-      ],
-      "dps": 7.012,
-      "main": "西格莉卡",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
         "夏空",
         "奥古斯塔",
         "尤诺"
@@ -6260,45 +5383,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "夏空",
-        "守岸人",
-        "清宵"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "夏空",
-        "守岸人",
-        "西格莉卡"
-      ],
-      "dps": 7.012,
-      "main": "西格莉卡",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "夏空",
-        "守岸人",
-        "赞妮"
-      ],
-      "dps": 7.012,
-      "main": "赞妮",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
       "weak": false
     },
     {
@@ -6399,84 +5483,6 @@
       "main": "忌炎",
       "source": "rules2默认4000分",
       "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "夏空",
-        "洛瑟菈",
-        "西格莉卡"
-      ],
-      "dps": 7.012,
-      "main": "西格莉卡",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "夏空",
-        "清宵",
-        "琳奈"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0",
-      "weak": false
-    },
-    {
-      "members": [
-        "夏空",
-        "清宵",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "夏空",
-        "清宵",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0",
-      "weak": false
-    },
-    {
-      "members": [
-        "夏空",
-        "清宵",
-        "达妮娅"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "夏空",
-        "漂泊者",
-        "秋水"
-      ],
-      "dps": 7.012,
-      "main": "夏空",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -6611,46 +5617,7 @@
       "members": [
         "守岸人",
         "安可",
-        "布兰特"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "安可",
         "散华"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "安可",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "安可",
-        "露帕"
       ],
       "dps": 7.012,
       "main": "安可",
@@ -6727,19 +5694,6 @@
       "members": [
         "守岸人",
         "弗洛洛",
-        "桃祈"
-      ],
-      "dps": 7.012,
-      "main": "弗洛洛",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "弗洛洛",
         "洛可可"
       ],
       "dps": 7.012,
@@ -6780,19 +5734,6 @@
         "守岸人",
         "忌炎",
         "散华"
-      ],
-      "dps": 7.012,
-      "main": "忌炎",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "忌炎",
-        "秋水"
       ],
       "dps": 7.012,
       "main": "忌炎",
@@ -6870,32 +5811,6 @@
       "members": [
         "守岸人",
         "散华",
-        "相里要"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "散华",
-        "菲比"
-      ],
-      "dps": 7.012,
-      "main": "菲比",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "散华",
         "陆·赫斯"
       ],
       "dps": 7.012,
@@ -6915,19 +5830,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T0",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "桃祈",
-        "珂莱塔"
-      ],
-      "dps": 7.012,
-      "main": "珂莱塔",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
       "weak": false
     },
     {
@@ -6959,32 +5861,6 @@
     {
       "members": [
         "守岸人",
-        "清宵",
-        "琳奈"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "清宵",
-        "达妮娅"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
         "漂泊者",
         "秧秧"
       ],
@@ -7011,19 +5887,6 @@
     {
       "members": [
         "守岸人",
-        "漂泊者",
-        "赞妮"
-      ],
-      "dps": 7.012,
-      "main": "赞妮",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
         "灯灯",
         "珂莱塔"
       ],
@@ -7032,32 +5895,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "灯灯",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "守岸人",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "炽霞",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "守岸人",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -7154,50 +5991,11 @@
       "members": [
         "守岸人",
         "相里要",
-        "秧秧"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "相里要",
-        "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "相里要",
         "长离"
       ],
       "dps": 7.012,
       "main": "相里要",
       "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "秧秧",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "守岸人",
-      "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
       "weak": false
@@ -7213,19 +6011,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "莫特斐",
-        "菲比"
-      ],
-      "dps": 7.012,
-      "main": "菲比",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -7271,58 +6056,6 @@
       "members": [
         "安可",
         "布兰特",
-        "白芷"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "安可",
-        "布兰特",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "安可",
-        "布兰特",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "安可",
-        "布兰特",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "安可",
-        "布兰特",
         "露帕"
       ],
       "dps": 7.012,
@@ -7337,45 +6070,6 @@
         "安可",
         "散华",
         "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "安可",
-        "白芷",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "安可",
-        "维里奈",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "安可",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "安可",
-        "莫宁",
-        "长离"
       ],
       "dps": 7.012,
       "main": "安可",
@@ -7508,19 +6202,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T0",
-      "weak": false
-    },
-    {
-      "members": [
-        "尤诺",
-        "清宵",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
       "weak": false
     },
     {
@@ -7786,70 +6467,7 @@
       "members": [
         "忌炎",
         "白芷",
-        "秋水"
-      ],
-      "dps": 7.012,
-      "main": "忌炎",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "忌炎",
-        "白芷",
         "莫特斐"
-      ],
-      "dps": 7.012,
-      "main": "忌炎",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "忌炎",
-        "秋水",
-        "穗穗"
-      ],
-      "dps": 7.012,
-      "main": "忌炎",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "忌炎",
-        "秋水",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "忌炎",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "忌炎",
-        "秋水",
-        "莉莉"
-      ],
-      "dps": 7.012,
-      "main": "忌炎",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "忌炎",
-        "秋水",
-        "莫宁"
       ],
       "dps": 7.012,
       "main": "忌炎",
@@ -7903,19 +6521,6 @@
       ],
       "dps": 7.012,
       "main": "忌炎",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "折枝",
-        "漂泊者",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "漂泊者",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -8034,19 +6639,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "散华",
-        "清宵",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0",
       "weak": false
     },
     {
@@ -8165,19 +6757,6 @@
     },
     {
       "members": [
-        "桃祈",
-        "珂莱塔",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "珂莱塔",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
         "洛可可",
         "漂泊者",
         "白芷"
@@ -8305,32 +6884,6 @@
     },
     {
       "members": [
-        "清宵",
-        "莫宁",
-        "莫特斐"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "清宵",
-        "莫宁",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "清宵",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
         "漂泊者",
         "白芷",
         "菲比"
@@ -8340,19 +6893,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "漂泊者",
-        "白芷",
-        "赞妮"
-      ],
-      "dps": 7.012,
-      "main": "赞妮",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T2",
       "weak": false
     },
     {
@@ -8396,19 +6936,6 @@
     },
     {
       "members": [
-        "漂泊者",
-        "维里奈",
-        "赞妮"
-      ],
-      "dps": 7.012,
-      "main": "赞妮",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
         "灯灯",
         "珂莱塔",
         "维里奈"
@@ -8418,45 +6945,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "炽霞",
-        "白芷",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "白芷",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "炽霞",
-        "维里奈",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "维里奈",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "炽霞",
-        "莫宁",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "莫宁",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -8679,19 +7167,6 @@
     {
       "members": [
         "白芷",
-        "相里要",
-        "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "白芷",
         "秧秧",
         "长离"
       ],
@@ -8713,81 +7188,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "相里要",
-        "秧秧",
-        "穗穗"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "相里要",
-        "秧秧",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "相里要",
-        "秧秧",
-        "莉莉"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "相里要",
-        "秧秧",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "相里要",
-        "维里奈",
-        "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "秧秧",
-        "维里奈",
-        "长离"
-      ],
-      "dps": 7.012,
-      "main": "秧秧",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -8870,23 +7270,11 @@
     },
     {
       "members": [
-        "卜灵",
-        "心",
-        "桃祈"
-      ],
-      "dps": 7.01,
-      "main": "心",
-      "source": "wuwacalc主C0+1",
-      "conf": "high",
-      "weak": false
-    },
-    {
-      "members": [
         "千咲",
         "夏空",
         "尤诺"
       ],
-      "dps": 7.0,
+      "dps": 7,
       "main": "尤诺",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
@@ -8898,7 +7286,7 @@
         "守岸人",
         "尤诺"
       ],
-      "dps": 7.0,
+      "dps": 7,
       "main": "尤诺",
       "source": "猫眼石 BV1tnpszWEr6 标题 7w俱乐部",
       "conf": "high",
@@ -8910,7 +7298,7 @@
         "尤诺",
         "穗穗"
       ],
-      "dps": 7.0,
+      "dps": 7,
       "main": "尤诺",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
@@ -8922,7 +7310,7 @@
         "尤诺",
         "莉莉"
       ],
-      "dps": 7.0,
+      "dps": 7,
       "main": "尤诺",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
@@ -8934,7 +7322,7 @@
         "尤诺",
         "莫宁"
       ],
-      "dps": 7.0,
+      "dps": 7,
       "main": "尤诺",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
@@ -8946,7 +7334,7 @@
         "菲比",
         "赞妮"
       ],
-      "dps": 7.0,
+      "dps": 7,
       "main": "赞妮",
       "source": "猫眼石 BV1gKCtBNEg9 标题 7wdps",
       "conf": "high",
@@ -9030,7 +7418,7 @@
         "琳奈",
         "相里要"
       ],
-      "dps": 6.0,
+      "dps": 6,
       "main": "相里要",
       "source": "猫眼石 BV1E5BCBjE59 标题 6w主C",
       "conf": "high",
@@ -9074,18 +7462,6 @@
     },
     {
       "members": [
-        "卜灵",
-        "桃祈",
-        "珂莱塔"
-      ],
-      "dps": 4.63,
-      "main": "珂莱塔",
-      "source": "wuwacalc主C0+1",
-      "conf": "high",
-      "weak": true
-    },
-    {
-      "members": [
         "今汐",
         "心",
         "莫宁"
@@ -9095,8 +7471,7 @@
       "source": "wuwacalc主C0+1",
       "conf": "high",
       "weak": true
-    }
-  ,
+    },
     {
       "members": [
         "守岸人",
