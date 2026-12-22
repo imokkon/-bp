@@ -252,13 +252,13 @@
           self.uploadSingleTeamScore(upBtn.getAttribute('data-key'), input ? input.value : '');
           return;
         }
-        const delBtn = ev.target.closest ? ev.target.closest('.btn-delete-team') : null;
-        if (delBtn) {
-          const key = delBtn.getAttribute('data-key');
+        const weirdBtn = ev.target.closest ? ev.target.closest('.btn-weird-team') : null;
+        if (weirdBtn) {
+          const key = weirdBtn.getAttribute('data-key');
           const entry = self.model.validTeams.get(key);
           const members = entry ? entry.members.join(' / ') : key.split('|').join(' / ');
-          if (typeof window.confirm === 'function' && window.confirm('确定要从服务器数据表删除该队伍的人工分数吗？\n队伍：' + members + '\n删除后将恢复预设分数。')) {
-            self.deleteTeamScore(key);
+          if (typeof window.confirm === 'function' && window.confirm('确定将该队伍标记为猎奇并删除吗？\n队伍：' + members + '\n删除后从预设表移除，AI 不再使用。')) {
+            self.markWeirdTeam(key);
           }
         }
       });
@@ -1644,6 +1644,18 @@
       if (status) status.textContent = '已删除该队伍的人工分数（已同步云端），恢复预设值。';
     },
 
+    // 标记为猎奇并删除（加入黑名单，从预设表移除，AI 不再使用）
+    markWeirdTeam: function (key) {
+      const bl = this.storage.loadTeamBlacklist();
+      bl[key] = { reason: '猎奇', note: '预设猎奇队伍，手动删除', updatedAt: new Date().toISOString() };
+      this.storage.saveTeamBlacklist(bl);
+      this.model.setTeamBlacklist(bl);
+      this.renderScores();
+      this.renderReports();
+      const status = $('team-scores-status');
+      if (status) status.textContent = '已将该队伍标记为猎奇并删除（从预设表移除，AI 不再使用）。';
+    },
+
     // ================= 预设分数表（按主C分组，搜索/折叠/单队转录为人工录入） =================
     _sortedTeamEntries: function () {
       const arr = [];
@@ -1697,7 +1709,7 @@
             '<div class="tr-upload">' +
               '<input type="number" class="team-row-score" data-key="' + esc(key) + '" min="0" step="1" inputmode="numeric" placeholder="' + score + '" title="输入新分数后点「上传」转录为人工录入" />' +
               '<button type="button" class="btn btn-upload-single" data-key="' + esc(key) + '">上传</button>' +
-              '<button type="button" class="btn danger btn-delete-team" data-key="' + esc(key) + '" data-confirm="0" title="从服务器数据表删除该队伍的人工分数">删除</button>' +
+              '<button type="button" class="btn danger btn-weird-team" data-key="' + esc(key) + '" title="标记为猎奇并删除（从预设表移除，AI 不再使用）">猎奇</button>' +
             '</div>' +
           '</div>';
         });
