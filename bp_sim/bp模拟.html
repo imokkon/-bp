@@ -3,18 +3,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>猫娘bp</title>
+  <title>猫娘杯 BP 模拟器</title>
   <link rel="icon" type="image/png" href="assets/catgirl1.png" />
   <link rel="apple-touch-icon" href="assets/catgirl1.png" />
-  <link rel="stylesheet" href="css/style.css" />
+  <link rel="stylesheet" href="css/style.css?v=20261221g" />
 </head>
 <body>
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <img class="brand-badge brand-icon" src="assets/catgirl1.png" alt="猫娘bp图标" />
+        <img class="brand-badge brand-icon" src="assets/catgirl1.png" alt="猫娘杯图标" />
         <div>
-          <h1>猫娘bp</h1>
+          <h1>猫娘杯 BP 模拟器</h1>
           <p class="subtitle">人机对练 · AI 最高胜率禁选 · 记录与权重录入</p>
         </div>
       </div>
@@ -34,7 +34,7 @@
     <section class="tab-panel" id="tab-draft">
       <div class="card setup-panel" id="setup-panel">
         <h2>开始新的一局</h2>
-
+        <p class="muted">规则：猫娘杯 S2 单局禁选（两轮，各禁 4 名、各选 9 名；第一轮 A 先手，第二轮交换顺序 B 先禁先选；本局禁选过的角色不可再选）。</p>
         <div class="mode-choice" id="mode-choice" style="margin:.6rem 0">
           <label class="radio-card" style="display:inline-flex;margin:.2rem .6rem .2rem 0">
             <input type="radio" name="play-mode" value="human" checked />
@@ -69,7 +69,7 @@
         <div class="card status-card" id="status-card">
           <div class="status-main">
             <div class="phase-banner" id="phase-banner">A · BAN</div>
-            <div class="status-step" id="status-step">第 1/26 步</div>
+            <div class="status-step" id="status-step">第 1/18 步</div>
             <div class="status-action" id="status-action">A · BAN 1</div>
             <div class="status-turn" id="status-turn">你的回合</div>
           </div>
@@ -91,9 +91,9 @@
               <h3>选手 A <span class="tag tag-a">先手</span></h3>
               <span class="muted" id="side-a-role"></span>
             </div>
-            <div class="slot-row-label">BAN（4）</div>
+            <div class="slot-row-label">BAN（3）</div>
             <div class="slot-row" id="bans-A"></div>
-            <div class="slot-row-label">PICK（9）</div>
+            <div class="slot-row-label">PICK（10）</div>
             <div class="slot-row picks-row" id="picks-A"></div>
           </div>
           <div class="card side-board" id="board-B" data-side="B">
@@ -101,9 +101,9 @@
               <h3>选手 B <span class="tag tag-b">后手</span></h3>
               <span class="muted" id="side-b-role"></span>
             </div>
-            <div class="slot-row-label">BAN（4）</div>
+            <div class="slot-row-label">BAN（3）</div>
             <div class="slot-row" id="bans-B"></div>
-            <div class="slot-row-label">PICK（9）</div>
+            <div class="slot-row-label">PICK（10）</div>
             <div class="slot-row picks-row" id="picks-B"></div>
           </div>
         </div>
@@ -172,6 +172,7 @@
           <label class="note-label">实战 A 分：<input type="number" id="manual-score-a" placeholder="可选" style="min-width:90px" /></label>
           <label class="note-label">实战 B 分：<input type="number" id="manual-score-b" placeholder="可选" style="min-width:90px" /></label>
           <button id="btn-save-record" class="btn primary" type="button">保存 BP 记录</button>
+          <button id="btn-upload-current-scores" class="btn" type="button" title="把本局各队分数上传到「人工队分数」表并同步云端">分数上传</button>
           <button id="btn-new-game" class="btn" type="button">再来一局</button>
         </div>
         <p class="muted" id="save-status"></p>
@@ -239,41 +240,39 @@
     <section class="tab-panel" id="tab-scores" hidden>
       <div class="card">
         <div class="section-head">
-          <h2>共享文档 · 上传人工 / 实测队伍分数</h2>
-          <a class="btn" id="link-shared-csv" href="http://your.server.example:18080/team_scores.csv" target="_blank" rel="noopener">打开服务器共享 CSV</a>
+          <h2>同步与下载</h2>
         </div>
-        <p class="muted">默认从服务器共享文档拉取；这里上传的是人工队/实测分数，默认视为绝对可靠并优先覆盖内置脑测或默认 4000 分档数据（来源自动标记「人工录入（可靠）」），提交后自动写回服务器共享 CSV。</p>
-        <p class="muted">支持两种写法（下方文本框默认显示当前共享文档内容，可直接在后面追加/修改后提交）：</p>
-        <ul class="help-list">
-          <li><strong>CSV</strong>（表头：队员,分数,来源 或 队员,DPS,来源）：队员用 <code>/</code> 分隔 3 个角色名，例如 <code>爱弥斯/琳奈/莫宁,5600,实测</code> 或 <code>爱弥斯/琳奈/莫宁,9.8,实测万DPS</code>（分数列会自动识别：大于 100 视为结算分，按 分÷570.46 换算成 0+1 DPS；小于 100 视为万 DPS）。</li>
-          <li><strong>JSON</strong>：<code>[{"members":["爱弥斯","琳奈","莫宁"],"score":5600,"source":"实测"}]</code> 或把 <code>score</code> 换成 <code>dps</code>（万）。</li>
-          <li>只允许覆盖合法配队数据库里已有的队伍；不符合定位规则（双奶妈、千咲非效应队、秧秧+琳奈、椿非散华等）或不在库里的组合会被跳过并提示。</li>
-        </ul>
+        <p class="muted">「人工队分数」是人工录入的实测数据（绝对可信，录入/删除都会立即同步云端，并自动转录到预测分数）；「预测分数表」是内置脑测/默认参考值。</p>
         <div class="weight-controls">
-          <label class="btn file-btn">选择文件（.csv/.json/.txt）<input type="file" id="file-team-scores" accept=".csv,.json,.txt,text/csv,application/json,text/plain" hidden /></label>
-          <button id="btn-apply-team-scores" class="btn primary" type="button">解析并应用下方内容</button>
+          <button id="btn-download-preset-csv" class="btn" type="button">下载预测分数</button>
+          <button id="btn-download-raw-csv" class="btn" type="button">下载人工录入分数</button>
+          <span class="muted" id="cloud-status">云同步：未连接</span>
         </div>
-        <textarea id="team-scores-textarea" rows="8" placeholder="爱弥斯/琳奈/莫宁,5600,实测&#10;清宵/达妮娅/莫宁,6200,实测&#10;或粘贴 JSON 数组..."></textarea>
         <p class="muted" id="team-scores-status"></p>
       </div>
       <div class="card">
         <div class="section-head">
-          <h2>队伍分数总表（按主C分类）</h2>
+          <h2>人工队分数</h2>
           <div class="inline-actions">
-            <span class="muted" id="cloud-status">云同步：未连接</span>
-            <button id="btn-cloud-pull" class="btn" type="button">立即拉取云端</button>
-            <button id="btn-cloud-push" class="btn" type="button">上传当前分数到云端</button>
-            <button id="btn-download-team-csv" class="btn primary" type="button">下载本地总表 CSV</button>
-            <button id="btn-download-cloud-csv" class="btn" type="button">从服务器下载全部队伍分数 CSV</button>
+            <button id="btn-refresh-cloud" class="btn" type="button">刷新（拉取+同步云端）</button>
+            <span class="muted">已录入的实测队伍（绝对可信，按主C分组）</span>
           </div>
         </div>
-        <p class="muted">按主C分组展示全部合法队伍（头像+名字、副C/奶妈分类、DPS 与约合分数、来源）；修改会在下次上传/拉取时同步到云端 CSV。</p>
-        <div id="team-table-summary" class="muted"></div>
-        <div id="team-table-groups" class="team-table-groups"></div>
+        <div id="team-manual-list"></div>
       </div>
       <div class="card">
-        <h2>共享文档 · 已上传的人工 / 实测队伍分数</h2>
-        <div id="team-scores-list"></div>
+        <div class="section-head">
+          <h2>预测分数表</h2>
+          <div class="inline-actions">
+            <input type="search" id="team-search" class="pool-search" placeholder="搜索角色名 / 首字母…" autocomplete="off" />
+            <button type="button" class="filter-btn active" data-team-filter="all">全部</button>
+            <button type="button" class="filter-btn" data-team-filter="manual">仅人工录入</button>
+            <button id="btn-expand-teams" class="btn" type="button">展开全部</button>
+          </div>
+        </div>
+        <p class="muted">内置/参考的预测分数，按主C分组（默认折叠，点击展开）。在队伍右侧填分点「上传」即可转录为人工录入。</p>
+        <div id="team-table-summary" class="muted"></div>
+        <div id="team-table-groups" class="team-table-groups"></div>
       </div>
     </section>
 
@@ -296,27 +295,29 @@
     <!-- ===================== 规则说明 ===================== -->
     <section class="tab-panel" id="tab-help" hidden>
       <div class="card">
-        <h2>规则：旧雨杯 S2 / 下一期比赛（4 禁 9 选 · 共 26 步）</h2>
+        <h2>规则：猫娘杯 S2 单局禁选</h2>
         <ul class="help-list">
-          <li>双方各禁 4 名、各选 9 名，共 26 步；本局禁选过的角色不可再选。</li>
-          <li>26 步顺序：1 A禁 / 2 B禁 / 3 A禁 / 4 B禁 / 5 B选 / 6 A选 / 7 A选 / 8 B选 / 9 B选 / 10 A选 / 11 A选 / 12 B选 / 13 B禁 / 14 A禁 / 15 B禁 / 16 A禁 / 17 A选 / 18 B选 / 19 B选 / 20 A选 / 21 A选 / 22 B选 / 23 B选 / 24 A选 / 25 A选 / 26 B选。</li>
-          <li>选完后每人用自己的 9 名角色组成三队（3/3/3）；固定 2 体力通奶（白芷、维里奈、守岸人、卜灵、莫宁、穗穗）可以重复进入两支队伍，此时另 1 名角色为替补/未上场；不使用通奶重复时 9 人正好填满三队无替补。</li>
+          <li>两轮禁选：双方各禁 4 名、各选 9 名（共 26 步）；第一轮 A 先手，第二轮交换顺序由 B 先禁先选。</li>
+          <li>本局被任一方禁用或选过的角色不可再选。</li>
+          <li>26 步顺序：第一轮 A ban / B ban / A ban / B ban（4 禁）→ A、B 交替选 8 名；第二轮 B ban / A ban / B ban / A ban（4 禁）→ B、A 交替选 10 名。</li>
+          <li>选完后每人用 9 名角色组成三队（3/3/3），替补不固定（2 体力奶妈可重复上场，自由决定上几人）。</li>
+          <li>组队定位：每队 1 主C + 1 副C + 1 治疗/辅助；部分奶妈（维里奈、白芷、守岸人、莫宁、卜灵、穗穗）按游戏设定可出场 2 次（选入后可进 2 支队伍，也可不进），其余角色均只能出场 1 次。</li>
         </ul>
       </div>
       <div class="card">
-        <h2>环境：下一期矩阵 第10期 / S3 第一阶段 · 奇点扩张</h2>
-        <p class="muted">数据来源：用户提供的 矩阵怪R1.png / 矩阵怪R2.png + nanoka.cc newtower/20.json（4.0.3，cycle 10）+ 怪物详情（330000030/340000210/330000050/340000330）。三队接力从第 1 轮初始状态开始，每队 2 分钟；第 1 轮 5 个 BOSS 依次为：</p>
+        <h2>环境：终焉矩阵 第9期 / S2 第四阶段 · 奇点扩张（本期，见根目录 矩阵环境.png）</h2>
+        <p class="muted">数据来源：用户提供的 矩阵环境.png + nanoka.cc newtower/18.json + th.gl matrix_9 + 怪物详情。三队接力从第 1 轮初始状态开始，每队 2 分钟；第 1 轮 5 个 BOSS 依次为：</p>
         <table class="help-table">
           <thead><tr><th>波次</th><th>BOSS</th><th>高抗元素</th><th>特性（第 1 轮）</th><th>HP / 倍率 / 满分</th></tr></thead>
           <tbody>
-            <tr><td>B1</td><td>无常凶鹭</td><td>湮灭抗性</td><td>击败后全队免疫伤害 15 秒；攻击命中角色使其每秒损失最大生命值 3%（6 秒，仅出场时生效、不致死）；角色生命值 &gt;50% 时凶鹭受到最终伤害 +10%；第 2 轮起扣血 +1% 且后台也生效</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
-            <tr><td>B2</td><td>海维夏</td><td>衍射抗性</td><td>击败后全队免疫伤害 15 秒；受到震谐伤害最终提高 100%；处于震谐·偏移状态被谐度破坏命中时受伤 +15%（15 秒）；共振度削减 -25%（空中 +50%）；第 2 轮瘫痪时间 -20%</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
-            <tr><td>B3</td><td>飞廉之猩</td><td>气动抗性</td><td>击败后全队免疫伤害 15 秒；受到伤害降低 20%；被谐度破坏时受到伤害 +12.5%，可叠 4 层（最高 +50%，近似 0.8→1.3 倍）</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
-            <tr><td>B4</td><td>天演溯心</td><td>导电抗性</td><td>击败后全队免疫伤害 15 秒；附近角色响应同奏时获得 1 层【悖谬】（最多 2 层），每层使其受到最终伤害 +15%（最高 +30%）；2 层时全属性抗性为 0</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B1</td><td>飞廉之猩</td><td>气动抗性</td><td>受到伤害降低 20%；被谐度破坏时受到伤害 +12.5%，可叠 4 层（最高 +50%，近似 0.8→1.3 倍）</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B2</td><td>达妮娅</td><td>热熔抗性</td><td>受到所有异常效应伤害最终 +25%；受到【霜结】后最终伤害 +30%（15 秒）</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B3</td><td>无冠者</td><td>湮灭抗性</td><td>响应同奏的角色 30 秒内对其最终伤害 +40%</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B4</td><td>辛吉勒姆</td><td>衍射抗性</td><td>声骸技能附加【迷航】：每层受伤 +10%（最多 5 层），5 层额外 +30%；本体受伤 -25%（声骸队近似 5 层=1.55，普通队≈1.05）</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
             <tr><td>B5</td><td>矩阵奇藏</td><td>全属性抗性相同</td><td>造成伤害获得 1.1 倍积分（倍率 0.000918），击败额外 +1000 分</td><td>6,171,024 / 0.000918 / 6,665</td></tr>
           </tbody>
         </table>
-        <p class="muted">增幅回路（每支队伍四选一，自动采用对自身加成最高的一个，无需手动选择）：<br/>① 通用强化（43）：敌人受到伤害最终 +20%，敌人受到共鸣技能伤害最终 +20%。<br/>② 异常效应强化（46）：角色附加异常效应时使目标受到伤害最终 +25% 30 秒；敌人受到的聚爆效应伤害最终 +80%。<br/>③ 基础伤害强化（45）：角色获得护盾时伤害最终 +25% 2 秒；声骸技能伤害最终 +65%；角色响应同奏时伤害最终 +25% 30 秒。<br/>④ 谐度破坏强化（44）：附加谐度·偏移全队伤害 +25% 30 秒；附加恒谐·偏移全队伤害 +20%、自身伤害 +30% 30 秒；附加震谐·偏移时伤害 +30% 30 秒。<br/>抗性：默认 20% / 逆抗 60% → 0.5 倍伤害；自带同元素减抗/无视时取 0.85。角色强化：折枝/吟霖/菲比/洛可可 = 最终伤害 +20% 且解放时对应队伍加成 +20~30%；珂莱塔/长离/布兰特/今汐/相里要/忌炎/椿/坎特蕾拉 = 最终伤害 +25%；丽贝卡拥有额外疲劳值（限 S3 第 1 阶段）。</p>
+        <p class="muted">本期通用强化：敌人受到伤害最终 +20%，受到共鸣解放伤害最终 +20%（与上期普攻 +20% 不同）。其余增幅回路：异常效应强化（附加异常效应受伤 +25% 30s；霜渐效应伤害 +80%）、基础伤害强化（护盾时伤害 +25% 2s；声骸技能 +65%；同奏响应 +55% 30s）、谐度破坏强化（谐度·偏移全队 +25% 30s；震谐伤害后 +30% 30s）。抗性：默认 20% / 逆抗 60% → 0.5 倍伤害；自带同元素减抗/无视时取 0.85（露帕/达妮娅-热熔、洛瑟菈-冷凝、千咲/漂泊者·湮灭/穗穗-湮灭、菲比/漂泊者·衍射-衍射）。</p>
       </div>
       <div class="card">
         <h2>AI 与简化假设</h2>
@@ -324,7 +325,7 @@
           <li>AI 对每个候选动作模拟剩余禁选（贪心补完），用模型估算最终胜率并选择最高的一手。</li>
           <li>队伍 DPS 模型：只允许「合法配队数据库」里的组合（wuwawiki 3.8 的 129 支队 + 替代角色、wc-upload 70 条配队偏好、wuwacalc 主C 0+1 拉表、TEIO/猫眼石 0 链数据），直接使用查到的 DPS（万，0+1 标准面板）；不清楚分数的队伍默认按 4000 分档（等价 0+1 DPS 约 7.012 万）；未收录的拼凑组合也按默认 4000 分档，不再显示 0 分。</li>
           <li>胜率公式：P(A) = 1 / (1 + exp(-k × (SA - SB) / (SA + SB)))，k 默认 10，输出限制在 1%~99%；只用双方模拟总分的分差/总分，不在胜率层引入角色前置权重（单一全局斜率 k 后续可用真实胜负样本拟合）。</li>
-          <li>由于是粗略模型，分数与胜率只用于相对比较；你可以在「权重录入」里用靠谱 BP 记录或手动改权重来调整 AI 选人偏好（权重均为正数且有上下限，不会把某个角色的数据信息清零）。</li><li>BP 结果页与 AI 对局记录会显示双方 BAN 的 4 名角色；命令行 AI 模拟脚本也会逐局打印 A/B 的 BAN。</li>
+          <li>由于是粗略模型，分数与胜率只用于相对比较；你可以在「权重录入」里用靠谱 BP 记录或手动改权重来调整 AI 选人偏好（权重均为正数且有上下限，不会把某个角色的数据信息清零）。</li><li>BP 结果页与 AI 对局记录会显示双方 BAN 的 3 名角色；命令行 AI 模拟脚本也会逐局打印 A/B 的 BAN。</li>
         </ul>
       </div>
     </section>
@@ -353,15 +354,15 @@
   </div>
 
   <footer class="app-footer">
-    <span>猫娘bp · 本地单机运行 · 数据保存在浏览器 localStorage</span>
+    <span>猫娘杯 BP 模拟器 · 本地单机运行 · 数据保存在浏览器 localStorage</span>
   </footer>
 
-  <script src="js/data.js"></script>
-  <script src="js/rules.js"></script>
-  <script src="js/model.js"></script>
-  <script src="js/ai.js"></script>
-  <script src="js/storage.js"></script>
-  <script src="js/cloud.js"></script>
-  <script src="js/app.js"></script>
+  <script src="js/data.js?v=20261221g"></script>
+  <script src="js/rules.js?v=20261221g"></script>
+  <script src="js/model.js?v=20261221g"></script>
+  <script src="js/ai.js?v=20261221g"></script>
+  <script src="js/storage.js?v=20261221g"></script>
+  <script src="js/cloud.js?v=20261221g"></script>
+  <script src="js/app.js?v=20261221g"></script>
 </body>
 </html>

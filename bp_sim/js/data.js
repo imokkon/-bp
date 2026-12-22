@@ -1,4 +1,4 @@
-/* AUTO-GENERATED from clean/teams/bp_sim_data.json — 猫娘bp数据（环境：下一期矩阵 S3第一阶段/第10期 奇点扩张） */
+/* AUTO-GENERATED from clean/teams/bp_sim_data.json — 猫娘杯 BP 模拟器数据（环境：矩阵第9期/S2第四阶段 奇点扩张） */
 (function(root, factory){
   if (typeof module !== 'undefined' && module.exports) { module.exports = factory(); }
   else { root.WuwaBP = root.WuwaBP || {}; root.WuwaBP.Data = factory(); }
@@ -29,18 +29,6 @@
     "round": 1
   },
   {
-    "side": "B",
-    "action": "pick",
-    "count": 1,
-    "round": 1
-  },
-  {
-    "side": "A",
-    "action": "pick",
-    "count": 1,
-    "round": 1
-  },
-  {
     "side": "A",
     "action": "pick",
     "count": 1,
@@ -53,6 +41,12 @@
     "round": 1
   },
   {
+    "side": "A",
+    "action": "pick",
+    "count": 1,
+    "round": 1
+  },
+  {
     "side": "B",
     "action": "pick",
     "count": 1,
@@ -60,6 +54,12 @@
   },
   {
     "side": "A",
+    "action": "pick",
+    "count": 1,
+    "round": 1
+  },
+  {
+    "side": "B",
     "action": "pick",
     "count": 1,
     "round": 1
@@ -101,25 +101,7 @@
     "round": 2
   },
   {
-    "side": "A",
-    "action": "pick",
-    "count": 1,
-    "round": 2
-  },
-  {
     "side": "B",
-    "action": "pick",
-    "count": 1,
-    "round": 2
-  },
-  {
-    "side": "B",
-    "action": "pick",
-    "count": 1,
-    "round": 2
-  },
-  {
-    "side": "A",
     "action": "pick",
     "count": 1,
     "round": 2
@@ -137,6 +119,12 @@
     "round": 2
   },
   {
+    "side": "A",
+    "action": "pick",
+    "count": 1,
+    "round": 2
+  },
+  {
     "side": "B",
     "action": "pick",
     "count": 1,
@@ -149,6 +137,12 @@
     "round": 2
   },
   {
+    "side": "B",
+    "action": "pick",
+    "count": 1,
+    "round": 2
+  },
+  {
     "side": "A",
     "action": "pick",
     "count": 1,
@@ -156,6 +150,12 @@
   },
   {
     "side": "B",
+    "action": "pick",
+    "count": 1,
+    "round": 2
+  },
+  {
+    "side": "A",
     "action": "pick",
     "count": 1,
     "round": 2
@@ -1469,6 +1469,7 @@
       "element": "冷凝",
       "is_main": 0,
       "is_healer": 1,
+      "is_2vigor": 1,
       "shield": 0,
       "unison": 0,
       "electro": 0,
@@ -1616,6 +1617,7 @@
       "element": "冷凝",
       "is_main": 0,
       "is_healer": 1,
+      "is_2vigor": 1,
       "shield": 0,
       "unison": 0,
       "electro": 1,
@@ -1635,7 +1637,7 @@
       "f2": 1.0,
       "f3": 1.0,
       "element": "热熔",
-      "is_main": 1,
+      "is_main": 0,
       "is_healer": 0,
       "shield": 0,
       "unison": 0,
@@ -1643,7 +1645,7 @@
       "negative": 0,
       "res_element": "",
       "is_fast": 0,
-      "is_amp": 0,
+      "is_amp": 1,
       "basic_focus": 0,
       "lib": 0,
       "frost": 0,
@@ -1784,6 +1786,7 @@
       "element": "热熔",
       "is_main": 0,
       "is_healer": 1,
+      "is_2vigor": 1,
       "shield": 0,
       "unison": 0,
       "electro": 0,
@@ -1994,6 +1997,7 @@
       "element": "导电",
       "is_main": 0,
       "is_healer": 1,
+      "is_2vigor": 1,
       "shield": 0,
       "unison": 0,
       "electro": 1,
@@ -2309,6 +2313,7 @@
       "element": "衍射",
       "is_main": 0,
       "is_healer": 1,
+      "is_2vigor": 1,
       "shield": 1,
       "unison": 0,
       "electro": 0,
@@ -2328,7 +2333,7 @@
       "f2": 0.86,
       "f3": 1.0,
       "element": "导电",
-      "is_main": 1,
+      "is_main": 0,
       "is_healer": 0,
       "shield": 0,
       "unison": 0,
@@ -2351,6 +2356,7 @@
       "element": "衍射",
       "is_main": 0,
       "is_healer": 1,
+      "is_2vigor": 1,
       "shield": 0,
       "unison": 0,
       "electro": 0,
@@ -2661,111 +2667,111 @@
     }
   },
   "waves": [
-    {
-      "id": 195,
-      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_33030.T_Boss_33030",
-      "name": "无常凶鹭",
-      "desc": "",
-      "monster_id": 650000049,
-      "monster_info_id": 330000030,
-      "round": 1,
-      "wave": 1,
-      "monster_level": 100,
-      "damega_rate": 834,
-      "kill_score": 0,
-      "score_multiplier": 1,
-      "max_points": 4680,
-      "estimated_hp": 5611511,
-      "tag": "湮灭抗性",
-      "resist_element": "湮灭",
-      "trait": "击败后当前队伍免疫伤害且不被打断，持续15秒；攻击命中共鸣者时使其每秒损失最大生命值3%，持续6秒（仅出场时生效，不致死）；共鸣者生命值>50%时，无常凶鹭受到最终伤害提高10%；第2轮起每秒扣血+1%且后台也生效（2%/秒）。",
-      "base_res": "湮灭高抗 4000 / 其他 1000"
-    },
-    {
-      "id": 196,
-      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_340210.T_Boss_340210",
-      "name": "海维夏",
-      "desc": "",
-      "monster_id": 674700014,
-      "monster_info_id": 340000210,
-      "round": 1,
-      "wave": 2,
-      "monster_level": 100,
-      "damega_rate": 834,
-      "kill_score": 0,
-      "score_multiplier": 1,
-      "max_points": 4680,
-      "estimated_hp": 5611511,
-      "tag": "衍射抗性",
-      "resist_element": "衍射",
-      "trait": "击败后当前队伍免疫伤害且不被打断，持续15秒；受到的震谐伤害最终提高100%；处于震谐·偏移状态时被谐度破坏命中，受到的伤害最终提升15%，持续15秒；受到共振度削减效果-25%（空中+50%），逆势回击累积30%偏谐值，受震谐伤害扣减8%共振度；第2轮瘫痪时间-20%。",
-      "base_res": "衍射高抗 4000 / 其他 1000"
-    },
-    {
-      "id": 197,
-      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_33005.T_Boss_33005",
-      "name": "飞廉之猩",
-      "desc": "",
-      "monster_id": 607750002,
-      "monster_info_id": 330000050,
-      "round": 1,
-      "wave": 3,
-      "monster_level": 100,
-      "damega_rate": 834,
-      "kill_score": 0,
-      "score_multiplier": 1,
-      "max_points": 4680,
-      "estimated_hp": 5611511,
-      "tag": "气动抗性",
-      "resist_element": "气动",
-      "trait": "击败后当前队伍免疫伤害且不被打断，持续15秒；受到伤害降低20%；被谐度破坏时受到伤害提升12.5%，持续至战斗结束，可叠加4层（最高+50%，与-20%同区相加为1.30倍）。",
-      "base_res": "气动高抗 4000 / 其他 1000"
-    },
-    {
-      "id": 198,
-      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_340330.T_Boss_340330",
-      "name": "天演溯心",
-      "desc": "",
-      "monster_id": 947000007,
-      "monster_info_id": 340000330,
-      "round": 1,
-      "wave": 4,
-      "monster_level": 100,
-      "damega_rate": 834,
-      "kill_score": 0,
-      "score_multiplier": 1,
-      "max_points": 4680,
-      "estimated_hp": 5611511,
-      "tag": "导电抗性",
-      "resist_element": "导电",
-      "trait": "击败后当前队伍免疫伤害且不被打断，持续15秒；附近角色响应同奏时获得1层【悖谬】（最多2层），每层使其受到的最终伤害提升15%（最高+30%）；【悖谬】2层时天演溯心全属性抗性为0。",
-      "base_res": "导电高抗 4000 / 其他 1000"
-    },
-    {
-      "id": 199,
-      "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_35220.T_Boss_35220",
-      "name": "矩阵奇藏",
-      "desc": "",
-      "monster_id": 401800000,
-      "monster_info_id": null,
-      "round": 1,
-      "wave": 5,
-      "monster_level": 100,
-      "damega_rate": 918,
-      "kill_score": 1000,
-      "score_multiplier": 1,
-      "max_points": 6665,
-      "estimated_hp": 6171024,
-      "tag": "",
-      "resist_element": null,
-      "trait": "全属性抗性相同；造成伤害获得1.1倍积分（倍率918）；击败额外+1000分。",
-      "base_res": "全属性抗性相同"
-    }
-  ],
-  "buff": "敌人受到伤害最终提升20%，敌人受到共鸣技能伤害最终提升20%等四选一（43通用/44谐度破坏/45基础伤害/46异常效应）",
+  {
+    "id": 195,
+    "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_33030.T_Boss_33030",
+    "name": "无常凶鹭",
+    "desc": "",
+    "monster_id": 650000049,
+    "monster_info_id": 330000030,
+    "round": 1,
+    "wave": 1,
+    "monster_level": 100,
+    "damega_rate": 834,
+    "kill_score": 0,
+    "score_multiplier": 1,
+    "max_points": 4680,
+    "estimated_hp": 5611511,
+    "tag": "湮灭抗性",
+    "resist_element": "湮灭",
+    "trait": "击败后当前队伍免疫伤害且不被打断，持续15秒；攻击命中共鸣者时使其每秒损失最大生命值3%，持续6秒（仅出场时生效，不致死）；共鸣者生命值>50%时，无常凶鹭受到最终伤害提高10%；第2轮起每秒扣血+1%且后台也生效（2%/秒）。",
+    "base_res": "湮灭高抗 4000 / 其他 1000"
+  },
+  {
+    "id": 196,
+    "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_340210.T_Boss_340210",
+    "name": "海维夏",
+    "desc": "",
+    "monster_id": 674700014,
+    "monster_info_id": 340000210,
+    "round": 1,
+    "wave": 2,
+    "monster_level": 100,
+    "damega_rate": 834,
+    "kill_score": 0,
+    "score_multiplier": 1,
+    "max_points": 4680,
+    "estimated_hp": 5611511,
+    "tag": "衍射抗性",
+    "resist_element": "衍射",
+    "trait": "击败后当前队伍免疫伤害且不被打断，持续15秒；受到的震谐伤害最终提高100%；处于震谐·偏移状态时被谐度破坏命中，受到的伤害最终提升15%，持续15秒；受到共振度削减效果-25%（空中+50%），逆势回击累积30%偏谐值，受震谐伤害扣减8%共振度；第2轮瘫痪时间-20%。",
+    "base_res": "衍射高抗 4000 / 其他 1000"
+  },
+  {
+    "id": 197,
+    "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_33005.T_Boss_33005",
+    "name": "飞廉之猩",
+    "desc": "",
+    "monster_id": 607750002,
+    "monster_info_id": 330000050,
+    "round": 1,
+    "wave": 3,
+    "monster_level": 100,
+    "damega_rate": 834,
+    "kill_score": 0,
+    "score_multiplier": 1,
+    "max_points": 4680,
+    "estimated_hp": 5611511,
+    "tag": "气动抗性",
+    "resist_element": "气动",
+    "trait": "击败后当前队伍免疫伤害且不被打断，持续15秒；受到伤害降低20%；被谐度破坏时受到伤害提升12.5%，持续至战斗结束，可叠加4层（最高+50%，与-20%同区相加为1.30倍）。",
+    "base_res": "气动高抗 4000 / 其他 1000"
+  },
+  {
+    "id": 198,
+    "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_340330.T_Boss_340330",
+    "name": "天演溯心",
+    "desc": "",
+    "monster_id": 947000007,
+    "monster_info_id": 340000330,
+    "round": 1,
+    "wave": 4,
+    "monster_level": 100,
+    "damega_rate": 834,
+    "kill_score": 0,
+    "score_multiplier": 1,
+    "max_points": 4680,
+    "estimated_hp": 5611511,
+    "tag": "导电抗性",
+    "resist_element": "导电",
+    "trait": "击败后当前队伍免疫伤害且不被打断，持续15秒；附近角色响应同奏时获得1层【悖谬】（最多2层），每层使其受到的最终伤害提升15%（最高+30%）；【悖谬】2层时天演溯心全属性抗性为0。",
+    "base_res": "导电高抗 4000 / 其他 1000"
+  },
+  {
+    "id": 199,
+    "icon": "/Game/Aki/UI/UIResources/Common/Image/ImgBoss/T_Boss_35220.T_Boss_35220",
+    "name": "矩阵奇藏",
+    "desc": "",
+    "monster_id": 401800000,
+    "monster_info_id": null,
+    "round": 1,
+    "wave": 5,
+    "monster_level": 100,
+    "damega_rate": 918,
+    "kill_score": 1000,
+    "score_multiplier": 1,
+    "max_points": 6665,
+    "estimated_hp": 6171024,
+    "tag": "",
+    "resist_element": null,
+    "trait": "全属性抗性相同；造成伤害获得1.1倍积分（倍率918）；击败额外+1000分。",
+    "base_res": "全属性抗性相同"
+  }
+],
+  "buff": "通用强化（敌人受到伤害最终提升20%，受到共鸣解放伤害最终提升20%）",
   "k_template": 0.57,
-  "source": "下一期矩阵 S3第1阶段（nanoka newtower/20 4.0.3）+ 拉表数据 + 模板 k=0.57",
-  "season": "S3 第一阶段（第10期 / 下一期矩阵）",
+  "source": "玄方杯S1 S2P3 数据（nanoka + wuwacalc 240方案拟合）",
+  "season": "S2 第四阶段（第9期）奇点扩张",
   "win_prob_k": 4,
   "win_prob_formula": "P_A = clamp(1/(1+exp(-k*(SA-SB)/(SA+SB))), 0.01, 0.99), k=win_prob_k; relative score difference / total score",
   "valid_teams": [
@@ -3123,10 +3129,10 @@
         "卜灵",
         "西格莉卡"
       ],
-      "dps": 7.012,
+      "dps": 9.19,
       "main": "西格莉卡",
-      "source": "默认4000分（原9.19万为西仇守核心对推算，无西仇卜/西仇穗实测已修正）",
-      "conf": "default",
+      "source": "rules2_core_measured_pair",
+      "conf": "normal",
       "weak": false
     },
     {
@@ -3147,10 +3153,10 @@
         "穗穗",
         "西格莉卡"
       ],
-      "dps": 7.012,
+      "dps": 9.19,
       "main": "西格莉卡",
-      "source": "默认4000分（原9.19万为西仇守核心对推算，无西仇卜/西仇穗实测已修正）",
-      "conf": "default",
+      "source": "rules2_core_measured_pair",
+      "conf": "normal",
       "weak": false
     },
     {
@@ -3167,32 +3173,8 @@
     },
     {
       "members": [
-        "守岸人",
-        "散华",
-        "锁暝"
-      ],
-      "dps": 9.07,
-      "main": "散华",
-      "source": "wuwacalc主C0+1",
-      "conf": "high",
-      "weak": false
-    },
-    {
-      "members": [
         "散华",
         "穗穗",
-        "锁暝"
-      ],
-      "dps": 9.07,
-      "main": "锁暝",
-      "source": "rules2_core_measured_pair",
-      "conf": "normal",
-      "weak": false
-    },
-    {
-      "members": [
-        "散华",
-        "莉莉",
         "锁暝"
       ],
       "dps": 9.07,
@@ -3675,18 +3657,6 @@
     },
     {
       "members": [
-        "布兰特",
-        "莉莉",
-        "露帕"
-      ],
-      "dps": 8.0,
-      "main": "布兰特",
-      "source": "rules2_core_measured_pair",
-      "conf": "normal",
-      "weak": false
-    },
-    {
-      "members": [
         "卜灵",
         "长离",
         "露帕"
@@ -3861,7 +3831,7 @@
         "莫特斐"
       ],
       "dps": 7.012,
-      "main": "丹瑾",
+      "main": "莫特斐",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -3883,19 +3853,6 @@
     {
       "members": [
         "丹瑾",
-        "坎特蕾拉",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "丹瑾",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
         "守岸人",
         "弗洛洛"
       ],
@@ -3904,32 +3861,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "守岸人",
-        "散华"
-      ],
-      "dps": 7.012,
-      "main": "丹瑾",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "守岸人",
-        "洛可可"
-      ],
-      "dps": 7.012,
-      "main": "丹瑾",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -3941,19 +3872,6 @@
       "dps": 7.012,
       "main": "漂泊者",
       "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "守岸人",
-        "莫特斐"
-      ],
-      "dps": 7.012,
-      "main": "丹瑾",
-      "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
       "weak": false
@@ -3974,50 +3892,11 @@
     {
       "members": [
         "丹瑾",
-        "洛可可",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "丹瑾",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
         "漂泊者",
         "维里奈"
       ],
       "dps": 7.012,
       "main": "漂泊者",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "白芷",
-        "莫特斐"
-      ],
-      "dps": 7.012,
-      "main": "丹瑾",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "丹瑾",
-        "维里奈",
-        "莫特斐"
-      ],
-      "dps": 7.012,
-      "main": "丹瑾",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -4621,7 +4500,7 @@
         "灯灯"
       ],
       "dps": 7.012,
-      "main": "灯灯",
+      "main": "今汐",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -5986,102 +5865,11 @@
       "members": [
         "吟霖",
         "守岸人",
-        "尤诺"
-      ],
-      "dps": 7.012,
-      "main": "尤诺",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "守岸人",
-        "灯灯"
-      ],
-      "dps": 7.012,
-      "main": "灯灯",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "守岸人",
         "相里要"
       ],
       "dps": 7.012,
       "main": "相里要",
       "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "守岸人",
-        "釉瑚"
-      ],
-      "dps": 7.012,
-      "main": "吟霖",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "尤诺",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "尤诺",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "尤诺",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "尤诺",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "尤诺",
-        "釉瑚"
-      ],
-      "dps": 7.012,
-      "main": "尤诺",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "折枝",
-        "釉瑚"
-      ],
-      "dps": 7.012,
-      "main": "折枝",
-      "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
       "weak": false
@@ -6170,19 +5958,6 @@
       ],
       "dps": 7.012,
       "main": "相里要",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "吟霖",
-        "维里奈",
-        "釉瑚"
-      ],
-      "dps": 7.012,
-      "main": "吟霖",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -6374,19 +6149,6 @@
       "members": [
         "坎特蕾拉",
         "守岸人",
-        "散华"
-      ],
-      "dps": 7.012,
-      "main": "散华",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "坎特蕾拉",
-        "守岸人",
         "珂莱塔"
       ],
       "dps": 7.012,
@@ -6446,19 +6208,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "坎特蕾拉",
-        "散华",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "散华",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
       "weak": false
     },
     {
@@ -6926,19 +6675,6 @@
       "members": [
         "守岸人",
         "尤诺",
-        "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "尤诺",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "尤诺",
         "露西"
       ],
       "dps": 7.012,
@@ -6952,18 +6688,6 @@
       "members": [
         "守岸人",
         "布兰特",
-        "散华"
-      ],
-      "dps": 7.012,
-      "main": "布兰特",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "布兰特",
         "景燃"
       ],
       "dps": 7.012,
@@ -6971,19 +6695,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T0",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "布兰特",
-        "炽霞"
-      ],
-      "dps": 7.012,
-      "main": "炽霞",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -7010,19 +6721,6 @@
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "布兰特",
-        "露帕"
-      ],
-      "dps": 7.012,
-      "main": "布兰特",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T2",
       "weak": false
     },
     {
@@ -7159,19 +6857,6 @@
       "members": [
         "守岸人",
         "散华",
-        "灯灯"
-      ],
-      "dps": 7.012,
-      "main": "灯灯",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "散华",
         "珂莱塔"
       ],
       "dps": 7.012,
@@ -7230,19 +6915,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T0",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "桃祈",
-        "炽霞"
-      ],
-      "dps": 7.012,
-      "main": "炽霞",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -7369,33 +7041,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "灯灯",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "炽霞",
-        "秧秧"
-      ],
-      "dps": 7.012,
-      "main": "炽霞",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "守岸人",
-        "炽霞",
-        "莫特斐"
-      ],
-      "dps": 7.012,
-      "main": "炽霞",
+      "main": "长离",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -7958,44 +7604,6 @@
       "members": [
         "布兰特",
         "散华",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "布兰特",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "布兰特",
-        "散华",
-        "莉莉"
-      ],
-      "dps": 7.012,
-      "main": "布兰特",
-      "source": "rules2默认4000分",
-      "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "布兰特",
-        "散华",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "布兰特",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "布兰特",
-        "散华",
         "长离"
       ],
       "dps": 7.012,
@@ -8016,32 +7624,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T0.5",
-      "weak": false
-    },
-    {
-      "members": [
-        "布兰特",
-        "洛可可",
-        "莫宁"
-      ],
-      "dps": 7.012,
-      "main": "布兰特",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "布兰特",
-        "炽霞",
-        "露帕"
-      ],
-      "dps": 7.012,
-      "main": "炽霞",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
       "weak": false
     },
     {
@@ -8073,50 +7655,11 @@
     {
       "members": [
         "布兰特",
-        "白芷",
-        "露帕"
-      ],
-      "dps": 7.012,
-      "main": "布兰特",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "布兰特",
         "维里奈",
         "长离"
       ],
       "dps": 7.012,
       "main": "长离",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "布兰特",
-        "维里奈",
-        "露帕"
-      ],
-      "dps": 7.012,
-      "main": "布兰特",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
-      "weak": false
-    },
-    {
-      "members": [
-        "布兰特",
-        "莫宁",
-        "莫特斐"
-      ],
-      "dps": 7.012,
-      "main": "布兰特",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -8131,19 +7674,6 @@
       "dps": 7.012,
       "main": "长离",
       "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "布兰特",
-        "莫宁",
-        "露帕"
-      ],
-      "dps": 7.012,
-      "main": "布兰特",
-      "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
       "weak": false
@@ -8526,7 +8056,7 @@
         "白芷"
       ],
       "dps": 7.012,
-      "main": "散华",
+      "main": "漂泊者",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -8539,21 +8069,8 @@
         "维里奈"
       ],
       "dps": 7.012,
-      "main": "散华",
+      "main": "漂泊者",
       "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "散华",
-        "灯灯",
-        "维里奈"
-      ],
-      "dps": 7.012,
-      "main": "灯灯",
-      "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
       "weak": false
@@ -8574,19 +8091,6 @@
     {
       "members": [
         "散华",
-        "白芷",
-        "锁暝"
-      ],
-      "dps": 7.012,
-      "main": "锁暝",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
-      "weak": false
-    },
-    {
-      "members": [
-        "散华",
         "穗穗",
         "陆·赫斯"
       ],
@@ -8594,19 +8098,6 @@
       "main": "陆·赫斯",
       "source": "rules2默认4000分",
       "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "散华",
-        "维里奈",
-        "锁暝"
-      ],
-      "dps": 7.012,
-      "main": "锁暝",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T1",
       "weak": false
     },
     {
@@ -8631,19 +8122,6 @@
       "main": "陆·赫斯",
       "source": "rules2默认4000分",
       "conf": "default",
-      "weak": false
-    },
-    {
-      "members": [
-        "散华",
-        "莫宁",
-        "锁暝"
-      ],
-      "dps": 7.012,
-      "main": "锁暝",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T0.5",
       "weak": false
     },
     {
@@ -8946,23 +8424,10 @@
       "members": [
         "炽霞",
         "白芷",
-        "秧秧"
-      ],
-      "dps": 7.012,
-      "main": "炽霞",
-      "source": "wuwawiki默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "炽霞",
-        "白芷",
         "长离"
       ],
       "dps": 7.012,
-      "main": "炽霞",
+      "main": "长离",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -8988,20 +8453,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "炽霞",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "炽霞",
-        "莫宁",
-        "露帕"
-      ],
-      "dps": 7.012,
-      "main": "炽霞",
+      "main": "长离",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -9610,6 +9062,67 @@
     },
     {
       "members": [
+        "洛瑟菈",
+        "白芷",
+        "绯雪"
+      ],
+      "dps": 5.5,
+      "main": "绯雪",
+      "source": "wuwacalc主C0+1",
+      "conf": "high",
+      "weak": true
+    },
+    {
+      "members": [
+        "卜灵",
+        "桃祈",
+        "珂莱塔"
+      ],
+      "dps": 4.63,
+      "main": "珂莱塔",
+      "source": "wuwacalc主C0+1",
+      "conf": "high",
+      "weak": true
+    },
+    {
+      "members": [
+        "今汐",
+        "心",
+        "莫宁"
+      ],
+      "dps": 4.61,
+      "main": "心",
+      "source": "wuwacalc主C0+1",
+      "conf": "high",
+      "weak": true
+    }
+  ,
+    {
+      "members": [
+        "守岸人",
+        "散华",
+        "锁暝"
+      ],
+      "dps": 9.07,
+      "main": "锁暝",
+      "source": "wuwacalc主C0+1",
+      "conf": "high",
+      "weak": false
+    },
+    {
+      "members": [
+        "散华",
+        "莉莉",
+        "锁暝"
+      ],
+      "dps": 9.07,
+      "main": "锁暝",
+      "source": "rules2_core_measured_pair",
+      "conf": "normal",
+      "weak": false
+    },
+    {
+      "members": [
         "尤诺",
         "维里奈",
         "鉴心"
@@ -9646,98 +9159,21 @@
     },
     {
       "members": [
-        "洛瑟菈",
-        "白芷",
-        "绯雪"
+        "布兰特",
+        "莉莉",
+        "露帕"
       ],
-      "dps": 5.5,
-      "main": "绯雪",
-      "source": "wuwacalc主C0+1",
-      "conf": "high",
-      "weak": true
-    },
-    {
-      "members": [
-        "卜灵",
-        "桃祈",
-        "珂莱塔"
-      ],
-      "dps": 4.63,
-      "main": "珂莱塔",
-      "source": "wuwacalc主C0+1",
-      "conf": "high",
-      "weak": true
-    },
-    {
-      "members": [
-        "今汐",
-        "心",
-        "莫宁"
-      ],
-      "dps": 4.61,
-      "main": "心",
-      "source": "wuwacalc主C0+1",
-      "conf": "high",
-      "weak": true
+      "dps": 8,
+      "main": "布兰特",
+      "source": "rules2_core_measured_pair",
+      "conf": "normal",
+      "weak": false
     }
   ],
   "default_team_score": 4000,
   "default_team_dps_wan": 7.012,
   "min_team_score": 3500,
-  "min_team_dps_wan": 6.135,
-  "buffs": {
-    "43": {
-      "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredattack_UI.T_Iconpropertyredattack_UI",
-      "name": "通用强化",
-      "desc": "敌人受到伤害最终提升{0}，敌人受到共鸣技能伤害最终提升{1}。",
-      "param": [
-        "20%",
-        "20%"
-      ]
-    },
-    "46": {
-      "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredhot_UI.T_Iconpropertyredhot_UI",
-      "name": "异常效应强化",
-      "desc": "角色附加异常效应时，使目标受到伤害最终提升{0}，持续30秒。敌人受到的聚爆效应伤害最终提升{1}。",
-      "param": [
-        "25%",
-        "80%"
-      ]
-    },
-    "45": {
-      "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredphysics_UI.T_Iconpropertyredphysics_UI",
-      "name": "基础伤害强化",
-      "desc": "角色获得护盾时，伤害最终提升{0}，持续{1}秒；\n声骸技能伤害最终提升{2}；\n角色响应同奏时，造成伤害最终提升{3}，持续{4}秒。",
-      "param": [
-        "25%",
-        "2",
-        "65%",
-        "25%",
-        "30"
-      ]
-    },
-    "44": {
-      "icon": "/Game/Aki/UI/UIResources/Common/Image/IconAttribute/T_Iconpropertyredcrit_UI.T_Iconpropertyredcrit_UI",
-      "name": "谐度破坏强化",
-      "desc": "角色附加谐度·偏移状态时，全队伤害最终提升{0}，持续30秒；\n角色附加恒谐·偏移状态时，全队伤害最终提升{1}，自身伤害最终提升{2}，持续{3}秒；\n角色附加震谐·偏移时，伤害最终提升{4}，持续30秒。",
-      "param": [
-        "25%",
-        "20%",
-        "30%",
-        "30",
-        "30%"
-      ]
-    }
-  },
-  "default_buff_id": "43",
-  "double_healer_names": [
-    "白芷",
-    "维里奈",
-    "守岸人",
-    "卜灵",
-    "莫宁",
-    "穗穗"
-  ]
+  "min_team_dps_wan": 6.135
 };
   return { DRAFT_STEPS, RAW };
 });

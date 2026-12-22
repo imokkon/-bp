@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""猫娘bp — 云端队伍分数 CSV 同步服务（仅标准库）
+"""猫娘杯 BP 模拟器 — 云端队伍分数 CSV 同步服务（仅标准库）
 GET  /health            -> ok
 GET  /team_scores.csv   -> 当前 CSV（CORS: *）
 POST /api/team_scores   -> 请求体为 CSV（key,members,dps,score,source,updatedAt）；与现有数据按 key 合并（新 updatedAt 优先），返回合并后 CSV
@@ -150,9 +150,16 @@ class H(BaseHTTPRequestHandler):
                 k = (r.get('key') or '').strip()
                 try: dps = float(r.get('dps') or '')
                 except Exception: continue
-                if not k or dps <= 0: continue
-                old = rows.get(k)
+                if not k: continue
                 upd = r.get('updatedAt') or ''
+                if dps < 0:  # 墓碑：dps 为负表示删除该队伍
+                    old = rows.get(k)
+                    if old and (not old.get('updatedAt') or not upd or upd >= old['updatedAt']):
+                        del rows[k]
+                        changed += 1
+                    continue
+                if dps <= 0: continue
+                old = rows.get(k)
                 if old and old.get('updatedAt') and upd and old['updatedAt'] > upd: continue
                 rows[k] = {'key': k, 'members': r.get('members') or k.replace('|','/'), 'dps': dps,
                            'score': r.get('score') or '', 'source': r.get('source') or '', 'updatedAt': upd}

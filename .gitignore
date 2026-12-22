@@ -7,6 +7,7 @@ output/
 !猫娘bp.zip
 *.log
 # 依赖与缓存
+node_modules/
 bp_sim/node_modules/
 __pycache__/
 *.pyc
@@ -15,3 +16,4 @@ __pycache__/
 # 本地解压目录（不重复提交）
 猫娘bp/
 猫娘杯BP模拟器/
+分数表留档/

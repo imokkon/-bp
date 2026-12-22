@@ -1,4 +1,4 @@
-/* 猫娘bp单局禁选规则引擎（纯逻辑，无 DOM 依赖） */
+/* 猫娘杯单局禁选规则引擎（纯逻辑，无 DOM 依赖） */
 (function (root, factory) {
   if (typeof module !== 'undefined' && module.exports) {
     module.exports = factory(require('./data.js'));
@@ -9,7 +9,7 @@
 })(typeof globalThis !== 'undefined' ? globalThis : this, function (Data) {
   'use strict';
 
-  // 把 18 个官方步骤展开成 26 个单人决策（例如 B PICK 2 -> 连续两次 B 选人）
+  // 把官方步骤展开成 26 个单人决策（每步 1 禁或 1 选；各禁 4 选 9）
   const DRAFT_ACTIONS = [];
   Data.DRAFT_STEPS.forEach(function (step, stepIndex) {
     for (let k = 0; k < step.count; k++) {

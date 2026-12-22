@@ -12,6 +12,7 @@
   const KEY_RECORDS = 'wuwa_bp_records_v1';
   const KEY_OVERRIDES = 'wuwa_bp_weight_overrides_v1';
   const KEY_TEAM_SCORES = 'wuwa_bp_team_score_overrides_v1';
+  const KEY_DELETED_TEAM_SCORES = 'wuwa_bp_deleted_team_scores_v1';
   const KEY_BLACKLIST = 'wuwa_bp_team_blacklist_v1';
   const KEY_REPORTS = 'wuwa_bp_team_reports_v1';
   const KEY_DELETED_RECORDS = 'wuwa_bp_deleted_records_v1';
@@ -48,7 +49,7 @@
     if (!isPlainObject(r.picks)) return null;
     const picksA = stringArray(r.picks.A);
     const picksB = stringArray(r.picks.B);
-    if (!picksA || !picksB || picksA.length !== 9 || picksB.length !== 9) return null;
+    if (!picksA || !picksB || picksA.length !== 10 || picksB.length !== 10) return null;
     const bansA = (isPlainObject(r.bans) && stringArray(r.bans.A)) || [];
     const bansB = (isPlainObject(r.bans) && stringArray(r.bans.B)) || [];
     const scores = (isPlainObject(r.scores) && typeof r.scores.A === 'number' && isFinite(r.scores.A) &&
@@ -217,6 +218,13 @@
       },
       clearTeamScoreOverrides: function () {
         backend.removeItem(KEY_TEAM_SCORES);
+      },
+      loadDeletedTeamScores: function () {
+        const o = readJson(KEY_DELETED_TEAM_SCORES, {});
+        return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+      },
+      saveDeletedTeamScores: function (obj) {
+        writeJson(KEY_DELETED_TEAM_SCORES, obj || {});
       },
       loadTeamBlacklist: function () {
         const o = readJson(KEY_BLACKLIST, {});

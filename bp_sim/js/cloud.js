@@ -24,11 +24,15 @@
     out.push(cur);
     return out;
   }
-  function overridesToCsv(overrides) {
+  function overridesToCsv(overrides, deleted) {
     const lines = ['key,members,dps,score,source,updatedAt'];
     Object.keys(overrides || {}).forEach(function (k) {
       const o = overrides[k] || {};
       lines.push([csvEscape(k), csvEscape(k.split('|').join('/')), o.dps, o.score == null ? '' : o.score, csvEscape(o.source || ''), csvEscape(o.updatedAt || '')].join(','));
+    });
+    // 墓碑：已删除的队伍用 dps = -1 标记
+    Object.keys(deleted || {}).forEach(function (k) {
+      lines.push([csvEscape(k), csvEscape(k.split('|').join('/')), -1, '', csvEscape('删除'), csvEscape(deleted[k] || '')].join(','));
     });
     return lines.join('\n') + '\n';
   }
@@ -120,8 +124,8 @@
           };
         });
       },
-      push: function (overrides) {
-        const csv = overridesToCsv(overrides);
+      push: function (overrides, deleted) {
+        const csv = overridesToCsv(overrides, deleted);
         return fetchWithTimeout(this.apiUrl, {
           method: 'POST',
           headers: { 'Content-Type': 'text/csv; charset=utf-8' },
