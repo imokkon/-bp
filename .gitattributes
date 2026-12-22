@@ -1,0 +1,16 @@
+# 文本文件统一使用 LF 换行，避免 Windows 上 git 检出/暂存时转成 CRLF
+# 破坏按行匹配的脚本（如 data.js 的多行匹配）。
+*.js      text eol=lf
+*.html    text eol=lf
+*.css     text eol=lf
+*.json    text eol=lf
+*.md      text eol=lf
+*.py      text eol=lf
+*.txt     text eol=lf
+*.csv     text eol=lf
+.gitignore text eol=lf
+
+# 二进制文件，禁止任何换行转换
+*.png     binary
+*.webp    binary
+*.zip     binary
