@@ -37,6 +37,8 @@
 - **删除用墓碑而非直接删**：服务端按 key + updatedAt 合并（较新优先），删除用 `dps<0`（队伍分数）或 `deleted` 墓碑（BP 记录），避免多设备互相覆盖。
 - **胜率斜率 k 从 10 改成 4**：跟远程 S3P1 版一致（远程 commit「胜率斜率 k 调为 4」）。
 - **2 体力实现用 `is_2vigor` 标记**（本地的做法），远程旧版用的是 `double_healer_names` 列表——两套不要混用，本项目统一用 `is_2vigor`。
+- **不能当主C（`is_main` 必须为 0）的角色清单**：秋水、灯灯、炽霞、散华、丹瑾、长离。这些是副C/辅助，用户逐个纠正过。改数据时别把它们 `is_main` 设回 1，也别在 `valid_teams` 的 `main` 字段里写它们（`main` 要指向真正的主C，或按「is_main=1 成员 → 否则最高 base 副C」规则来定）。
+- **四增幅回路 buff**：`data.js` 的 `buffs`（43通用/44谐度破坏/45基础伤害/46异常效应）+ `model.js` 的 `buffMultiplier`/`bestBuffFor`/`genericBuffMultiplier`。计分 = `DPS × buff × 抗性 × BOSS特性`。改 BOSS 特性/抗性/buff 时要联动改 `traitMultiplier`/`resMultiplier`/`buffMultiplier`。
 
 ## 5. 下次从哪里继续
 
