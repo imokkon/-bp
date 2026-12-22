@@ -222,6 +222,10 @@
       $('btn-expand-teams').addEventListener('click', function () {
         document.querySelectorAll('#team-table-groups .team-main-rows').forEach(function (r) { r.hidden = false; });
       });
+      $('btn-batch-weird').addEventListener('click', function () { self.batchMarkWeird(); });
+      $('team-table-groups').addEventListener('change', function (ev) {
+        if (ev.target && ev.target.classList && ev.target.classList.contains('team-select')) self._updateWeirdCount();
+      });
       $('team-manual-list').addEventListener('click', function (ev) {
         const upBtn = ev.target.closest ? ev.target.closest('.btn-upload-single') : null;
         if (upBtn) {
@@ -1656,6 +1660,37 @@
       if (status) status.textContent = '已将该队伍标记为猎奇并删除（从预设表移除，AI 不再使用）。';
     },
 
+    _updateWeirdCount: function () {
+      const n = document.querySelectorAll('#team-table-groups .team-select:checked').length;
+      const el = $('weird-count');
+      if (el) el.textContent = n;
+    },
+
+    // 批量把勾选的队伍标记为猎奇并删除
+    batchMarkWeird: function () {
+      const checked = document.querySelectorAll('#team-table-groups .team-select:checked');
+      const keys = [];
+      checked.forEach(function (cb) { keys.push(cb.getAttribute('data-key')); });
+      if (!keys.length) {
+        const status = $('team-scores-status');
+        if (status) status.textContent = '请先勾选要删除的队伍（队伍前的复选框）。';
+        return;
+      }
+      const self = this;
+      const names = keys.map(function (k) { const e = self.model.validTeams.get(k); return e ? e.members.join('/') : k.split('|').join('/'); });
+      if (!(typeof window.confirm === 'function' && window.confirm('确定把下面 ' + keys.length + ' 支队伍标记为猎奇并删除吗？\n\n' + names.join('\n') + '\n\n删除后从预设表移除，AI 不再使用。'))) return;
+      const bl = this.storage.loadTeamBlacklist();
+      const now = new Date().toISOString();
+      keys.forEach(function (k) { bl[k] = { reason: '猎奇', note: '预设猎奇队伍，手动删除', updatedAt: now }; });
+      this.storage.saveTeamBlacklist(bl);
+      this.model.setTeamBlacklist(bl);
+      this.renderScores();
+      this.renderReports();
+      this._updateWeirdCount();
+      const status = $('team-scores-status');
+      if (status) status.textContent = '已批量标记 ' + keys.length + ' 支队伍为猎奇并删除（从预设表移除）。';
+    },
+
     // ================= 预设分数表（按主C分组，搜索/折叠/单队转录为人工录入） =================
     _sortedTeamEntries: function () {
       const arr = [];
@@ -1702,6 +1737,7 @@
           const key = e.members.slice().sort().join('|');
           const isManual = e.conf === 'manual';
           html += '<div class="team-row' + (e.weak ? ' weak-row' : '') + (isManual ? ' manual-row' : '') + '" data-key="' + esc(key) + '">' +
+            '<input type="checkbox" class="team-select" data-key="' + esc(key) + '" title="勾选以批量标记猎奇" />' +
             '<span class="tr-name">' + chips + '</span>' +
             '<span class="tr-score">' + score + ' 分</span>' +
             '<span class="tr-meta" title="' + esc(e.source || jsSourceShort(e)) + '">' + r1(e.dps) + '万 · ' + esc(jsSourceShort(e)) +

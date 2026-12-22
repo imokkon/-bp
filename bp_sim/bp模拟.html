@@ -268,9 +268,10 @@
             <button type="button" class="filter-btn active" data-team-filter="all">全部</button>
             <button type="button" class="filter-btn" data-team-filter="manual">仅人工录入</button>
             <button id="btn-expand-teams" class="btn" type="button">展开全部</button>
+            <button id="btn-batch-weird" class="btn danger" type="button" title="把勾选的队伍批量标记为猎奇并删除">批量标记猎奇（已选 <span id="weird-count">0</span>）</button>
           </div>
         </div>
-        <p class="muted">内置/参考的预测分数，按主C分组（默认折叠，点击展开）。在队伍右侧填分点「上传」即可转录为人工录入。</p>
+        <p class="muted">内置/参考的预测分数，按主C分组（默认折叠，点击展开）。勾选队伍前的复选框，再点「批量标记猎奇」即可把它们从预设表移除。</p>
         <div id="team-table-summary" class="muted"></div>
         <div id="team-table-groups" class="team-table-groups"></div>
       </div>

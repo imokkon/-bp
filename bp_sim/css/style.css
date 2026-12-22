@@ -372,6 +372,7 @@ p { margin: .4rem 0; }
 .team-row .tr-score { font-weight: 700; color: #a9c6ff; white-space: nowrap; flex: 0 0 auto; }
 .team-row .tr-meta { color: var(--muted); font-size: .74rem; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team-row img { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; }
+.team-row .team-select { flex: 0 0 auto; width: 15px; height: 15px; cursor: pointer; accent-color: var(--danger); }
 .team-row .tr-upload { display: flex; align-items: center; gap: .3rem; flex: 0 0 auto; }
 .team-row-score { width: 78px; background: var(--bg-soft); border: 1px solid var(--border); color: var(--text); border-radius: 6px; padding: .22rem .35rem; font-size: .8rem; }
 .team-row-score:focus { border-color: var(--accent); outline: none; }
