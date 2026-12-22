@@ -390,6 +390,7 @@
         self.renderReports();
         self.renderScores();
       });
+      $('btn-export-blacklist').addEventListener('click', function () { self.exportBlacklist(); });
       $('pool').addEventListener('click', function (ev) {
         const btn = ev.target.closest ? ev.target.closest('.char-btn') : null;
         if (!btn) return;
@@ -1658,6 +1659,29 @@
       this.renderReports();
       const status = $('team-scores-status');
       if (status) status.textContent = '已将该队伍标记为猎奇并删除（从预设表移除，AI 不再使用）。';
+    },
+
+    // 导出黑名单为 JSON（交给开发者永久删除）
+    exportBlacklist: function () {
+      const bl = this.storage.loadTeamBlacklist();
+      const keys = Object.keys(bl);
+      if (!keys.length) {
+        const status = $('team-scores-status');
+        if (status) status.textContent = '黑名单为空，没有要导出的队伍。';
+        return;
+      }
+      const data = keys.map(function (k) {
+        return { key: k, members: k.split('|'), reason: (bl[k] && bl[k].reason) || '' };
+      });
+      const json = JSON.stringify({ exportedAt: new Date().toISOString(), count: keys.length, blacklist: data }, null, 2);
+      const blob = new Blob([json], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url; a.download = 'blacklist.json';
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      setTimeout(function () { URL.revokeObjectURL(url); }, 1000);
+      const status = $('team-scores-status');
+      if (status) status.textContent = '已导出黑名单（' + keys.length + ' 支）为 blacklist.json，请保存后把文件路径告诉开发者永久删除。';
     },
 
     _updateWeirdCount: function () {
