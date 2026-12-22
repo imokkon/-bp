@@ -14,6 +14,7 @@
   const KEY_TEAM_SCORES = 'wuwa_bp_team_score_overrides_v1';
   const KEY_DELETED_TEAM_SCORES = 'wuwa_bp_deleted_team_scores_v1';
   const KEY_BLACKLIST = 'wuwa_bp_team_blacklist_v1';
+  const KEY_DELETED_BLACKLIST = 'wuwa_bp_deleted_team_blacklist_v1';
   const KEY_REPORTS = 'wuwa_bp_team_reports_v1';
   const KEY_DELETED_RECORDS = 'wuwa_bp_deleted_records_v1';
 
@@ -232,6 +233,13 @@
       },
       saveTeamBlacklist: function (obj) {
         writeJson(KEY_BLACKLIST, obj || {});
+      },
+      loadDeletedBlacklist: function () {
+        const o = readJson(KEY_DELETED_BLACKLIST, {});
+        return (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+      },
+      saveDeletedBlacklist: function (obj) {
+        writeJson(KEY_DELETED_BLACKLIST, obj || {});
       },
       loadReports: function () {
         const arr = readJson(KEY_REPORTS, []);

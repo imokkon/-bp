@@ -124,6 +124,38 @@
           };
         });
       },
+      pullBlacklist: function () {
+        const url = base + '/team_blacklist.json?t=' + Date.now();
+        return fetchWithTimeout(url, { method: 'GET', cache: 'no-store' }).then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.text();
+        }).then(function (txt) {
+          let o = null;
+          try { o = JSON.parse(txt || '{}'); } catch (e) { throw new Error('云端黑名单不是合法 JSON'); }
+          return {
+            blacklist: (o && o.blacklist && typeof o.blacklist === 'object' && !Array.isArray(o.blacklist)) ? o.blacklist : {},
+            deleted: (o && o.deleted && typeof o.deleted === 'object' && !Array.isArray(o.deleted)) ? o.deleted : {}
+          };
+        });
+      },
+      pushBlacklist: function (blacklist, deleted) {
+        const url = base + '/api/team_blacklist';
+        const body = JSON.stringify({
+          blacklist: (blacklist && typeof blacklist === 'object') ? blacklist : {},
+          deleted: (deleted && typeof deleted === 'object') ? deleted : {}
+        });
+        return fetchWithTimeout(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body }).then(function (res) {
+          if (!res.ok) throw new Error('HTTP ' + res.status);
+          return res.text();
+        }).then(function (txt) {
+          let o = null;
+          try { o = JSON.parse(txt || '{}'); } catch (e) { throw new Error('云端黑名单返回不是合法 JSON'); }
+          return {
+            blacklist: (o && o.blacklist && typeof o.blacklist === 'object' && !Array.isArray(o.blacklist)) ? o.blacklist : {},
+            deleted: (o && o.deleted && typeof o.deleted === 'object' && !Array.isArray(o.deleted)) ? o.deleted : {}
+          };
+        });
+      },
       push: function (overrides, deleted) {
         const csv = overridesToCsv(overrides, deleted);
         return fetchWithTimeout(this.apiUrl, {

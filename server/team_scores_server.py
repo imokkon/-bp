@@ -11,6 +11,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 DATA_DIR = os.environ.get('BP_DATA_DIR', '/opt/your_app/data')
 CSV_PATH = os.path.join(DATA_DIR, 'team_scores.csv')
 RECORDS_PATH = os.path.join(DATA_DIR, 'bp_records.json')
+BLACKLIST_PATH = os.path.join(DATA_DIR, 'team_blacklist.json')
 PORT = int(os.environ.get('BP_PORT', '18080'))
 HEADER = ['key', 'members', 'dps', 'score', 'source', 'updatedAt']
 
@@ -102,6 +103,64 @@ def merge_records(payload):
     save_records(result)
     return result
 
+def load_blacklist():
+    if os.path.exists(BLACKLIST_PATH):
+        try:
+            with open(BLACKLIST_PATH, encoding='utf-8') as f:
+                o = json.load(f)
+            if isinstance(o, dict):
+                bl = o.get('blacklist') if isinstance(o.get('blacklist'), dict) else {}
+                deleted = o.get('deleted') if isinstance(o.get('deleted'), dict) else {}
+                return {'blacklist': bl, 'deleted': deleted}
+        except Exception:
+            pass
+    return {'blacklist': {}, 'deleted': {}}
+
+def save_blacklist(obj):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = BLACKLIST_PATH + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(obj, f, ensure_ascii=False)
+    os.replace(tmp, BLACKLIST_PATH)
+
+def bl_ts(entry):
+    return str((entry or {}).get('updatedAt') or '')
+
+def merge_blacklist(payload):
+    cur = load_blacklist()
+    bl = dict(cur.get('blacklist') or {})
+    deleted = dict(cur.get('deleted') or {})
+    # 1) 合并删除墓碑（较新优先）
+    if isinstance(payload.get('deleted'), dict):
+        for k, v in payload['deleted'].items():
+            v = str(v or '')
+            if v and (k not in deleted or deleted[k] < v):
+                deleted[k] = v
+    # 2) 合并活跃黑名单条目
+    incoming = payload.get('blacklist') if isinstance(payload.get('blacklist'), dict) else {}
+    for k, entry in incoming.items():
+        if not isinstance(entry, dict):
+            continue
+        ts = bl_ts(entry)
+        if k in deleted and (not ts or ts <= deleted[k]):
+            continue
+        if k in deleted and ts > deleted[k]:
+            deleted.pop(k, None)
+        old = bl.get(k)
+        if not old or ts >= bl_ts(old):
+            bl[k] = entry
+    # 3) 用墓碑清掉已覆盖的条目
+    for k in list(bl.keys()):
+        if k in deleted:
+            ts = bl_ts(bl[k])
+            if ts and ts > deleted[k]:
+                deleted.pop(k, None)
+            else:
+                bl.pop(k, None)
+    result = {'blacklist': bl, 'deleted': deleted}
+    save_blacklist(result)
+    return result
+
 def rows_to_bytes(rows):
     s = io.StringIO()
     w = csv.DictWriter(s, fieldnames=HEADER)
@@ -126,9 +185,23 @@ class H(BaseHTTPRequestHandler):
         elif path == '/bp_records.json':
             obj = load_records()
             self._send(200, json.dumps(obj, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+        elif path == '/team_blacklist.json':
+            obj = load_blacklist()
+            self._send(200, json.dumps(obj, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
         else: self._send(404, b'not found')
     def do_POST(self):
         path = self.path.split('?')[0]
+        if path == '/api/team_blacklist':
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): raise ValueError('payload must be object')
+                merged = merge_blacklist(payload)
+                self._send(200, json.dumps(merged, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
         if path == '/api/bp_records':
             try:
                 n = int(self.headers.get('Content-Length') or '0')

@@ -4785,11 +4785,11 @@
         "散华",
         "椿"
       ],
-      "dps": 7.012,
+      "dps": 6.135,
       "main": "椿",
       "source": "rules2默认4000分",
       "conf": "default",
-      "weak": false
+      "weak": true
     },
     {
       "members": [
@@ -5709,12 +5709,12 @@
         "散华",
         "椿"
       ],
-      "dps": 7.012,
+      "dps": 6.135,
       "main": "椿",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
-      "weak": false
+      "weak": true
     },
     {
       "members": [
@@ -6506,12 +6506,12 @@
         "椿",
         "白芷"
       ],
-      "dps": 7.012,
+      "dps": 6.135,
       "main": "椿",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
-      "weak": false
+      "weak": true
     },
     {
       "members": [
@@ -6519,11 +6519,11 @@
         "椿",
         "穗穗"
       ],
-      "dps": 7.012,
+      "dps": 6.135,
       "main": "椿",
       "source": "rules2默认4000分",
       "conf": "default",
-      "weak": false
+      "weak": true
     },
     {
       "members": [
@@ -6531,12 +6531,12 @@
         "椿",
         "维里奈"
       ],
-      "dps": 7.012,
+      "dps": 6.135,
       "main": "椿",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
-      "weak": false
+      "weak": true
     },
     {
       "members": [
@@ -6544,11 +6544,11 @@
         "椿",
         "莉莉"
       ],
-      "dps": 7.012,
+      "dps": 6.135,
       "main": "椿",
       "source": "rules2默认4000分",
       "conf": "default",
-      "weak": false
+      "weak": true
     },
     {
       "members": [
@@ -6556,12 +6556,12 @@
         "椿",
         "莫宁"
       ],
-      "dps": 7.012,
+      "dps": 6.135,
       "main": "椿",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
-      "weak": false
+      "weak": true
     },
     {
       "members": [

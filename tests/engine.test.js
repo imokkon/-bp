@@ -215,7 +215,7 @@ test('Model：胜率公式（分差/总分相对优势 logistic，k=4，对称�
   assert.ok(pm > 0.5 && pm < 0.6, 'match1 win prob should be modest: ' + pm);
 });
 
-test('Model：合法配队白名单（定位规则：1主C+1副C+1奶/辅、千咲仅效应队、无椿非散华、3500分下限、默认4000分）', () => {
+test('Model：合法配队白名单（定位规则：1主C+1副C+1奶/辅、千咲仅效应队、无椿非散华、3500分下限、默认4000分、椿默认3500分）', () => {
   const model = ModelNS.create();
   const sx = model.teamPower(['锁暝', '散华', '守岸人']);
   assert.strictEqual(sx.valid, true);
@@ -231,11 +231,17 @@ test('Model：合法配队白名单（定位规则：1主C+1副C+1奶/辅、千�
   assert.strictEqual(model.teamPower(['椿', '散华', '千咲']).valid, false);
   assert.strictEqual(model.teamPower(['爱弥斯', '达妮娅', '千咲']).valid, true);
   // 合法但未知分数：默认 4000 分档（DST 约 7.012 万）
-  const cs = model.teamPower(['椿', '散华', '守岸人']);
+  const cs = model.teamPower(['卜灵', '漂泊者', '菲比']);
   assert.strictEqual(cs.valid, true);
   assert.ok(Math.abs(cs.dps - model.raw.default_team_dps_wan) < 0.05, '未知分数默认档 DPS: ' + cs.dps);
   const neutralScore = cs.dps * 10000 * model.k * 0.000834 * 120;
   assert.ok(Math.abs(neutralScore - 4000) < 2, 'default should map to 4000 score, got ' + neutralScore);
+  // 椿队伍默认 3500 分档（约 6.135 万），标记 weak
+  const chun = model.teamPower(['椿', '散华', '守岸人']);
+  assert.strictEqual(chun.valid, true);
+  assert.strictEqual(chun.weak, true);
+  const chunScore = chun.dps * 10000 * model.k * 0.000834 * 120;
+  assert.ok(Math.abs(chunScore - 3500) < 2, '椿 should default to 3500 score, got ' + chunScore);
   // 低于 3500 分档的合法队标记 weak，仍保留候选但优先级降权（极端情况可选用）
   const weak = model.teamPower(['相里要', '琳奈', '守岸人']);
   assert.strictEqual(weak.valid, true);

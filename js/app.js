@@ -149,6 +149,7 @@
       this.showTab('draft');
       this.autoPullCloud();
       this.autoPullRecordsCloud();
+      this.autoPullBlacklistCloud();
       this.checkUpdate();
     },
 
@@ -242,6 +243,10 @@
         if (!inp) return;
         ev.preventDefault();
         self.uploadSingleTeamScore(inp.getAttribute('data-key'), inp.value);
+      });
+      $('btn-manual-add-team').addEventListener('click', function () { self.submitManualTeam(); });
+      $('manual-team-score').addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter') { ev.preventDefault(); self.submitManualTeam(); }
       });
       $('team-table-groups').addEventListener('click', function (ev) {
         const head = ev.target.closest ? ev.target.closest('.team-main-head') : null;
@@ -385,10 +390,14 @@
         const bl = self.storage.loadTeamBlacklist();
         delete bl[key];
         self.storage.saveTeamBlacklist(bl);
+        const deleted = self.storage.loadDeletedBlacklist();
+        deleted[key] = new Date().toISOString();
+        self.storage.saveDeletedBlacklist(deleted);
         self.model.setTeamBlacklist(bl);
         self.refreshResultAfterCorrection();
         self.renderReports();
         self.renderScores();
+        self.pushBlacklistCloud();
       });
       $('btn-export-blacklist').addEventListener('click', function () { self.exportBlacklist(); });
       $('pool').addEventListener('click', function (ev) {
@@ -1429,6 +1438,30 @@
       return { key: key, members: entry.members.slice(), score: score, dps: dpsRounded };
     },
 
+    // 自由录入单支队伍分数（3 名队员 + 分数/DPS）
+    submitManualTeam: function () {
+      const status = $('team-scores-status');
+      const membersInput = $('manual-team-members');
+      const scoreInput = $('manual-team-score');
+      const raw = (membersInput && membersInput.value || '').trim();
+      const rawScore = (scoreInput && scoreInput.value || '').trim();
+      if (!raw || !rawScore) { if (status) status.textContent = '请填写 3 名队员和分数/DPS。'; return; }
+      const members = raw.split(/[\/|+、\s,，]+/).map(function (s) { return s.trim(); }).filter(Boolean);
+      if (members.length !== 3) { if (status) status.textContent = '需要正好 3 名队员（用 / 或空格分隔），当前解析到 ' + members.length + ' 名：' + members.join('、'); return; }
+      const roster = {};
+      Data.RAW.roster.forEach(function (c) { roster[c.name] = true; });
+      for (let i = 0; i < members.length; i++) {
+        if (!roster[members[i]]) { if (status) status.textContent = '角色名「' + members[i] + '」不在 58 名角色表内。'; return; }
+      }
+      if (members[0] === members[1] || members[1] === members[2] || members[0] === members[2]) { if (status) status.textContent = '3 名队员不能重复。'; return; }
+      const key = members.slice().sort().join('|');
+      const entry = this.model.validTeams.get(key);
+      if (!entry) { if (status) status.textContent = '该队伍不在合法配队库内（需满足 1主C + 1副C + 1奶/辅），无法上传。'; return; }
+      const res = this.uploadSingleTeamScore(key, rawScore);
+      if (res && membersInput) membersInput.value = '';
+      if (res && scoreInput) scoreInput.value = '';
+    },
+
     // ================= 举报与矫正 =================
     openReportModal: function (side, idx) {
       const a = (this.manualResults && this.manualResults[side]) || (this.result && this.result[side]);
@@ -1469,6 +1502,7 @@
         bl[key] = { reason: 'impossible', note: note, updatedAt: now };
         this.storage.saveTeamBlacklist(bl);
         this.model.setTeamBlacklist(bl);
+        this.pushBlacklistCloud();
         report.action = 'blacklist';
       } else if (reason === 'weird') {
         // 队伍很猎奇：默认按 3000 分处理（低于 3500 分档会标记并降权，极端情况仍可选用）
@@ -1655,6 +1689,7 @@
       bl[key] = { reason: '猎奇', note: '预设猎奇队伍，手动删除', updatedAt: new Date().toISOString() };
       this.storage.saveTeamBlacklist(bl);
       this.model.setTeamBlacklist(bl);
+      this.pushBlacklistCloud();
       this.renderScores();
       this.renderReports();
       const status = $('team-scores-status');
@@ -1708,6 +1743,7 @@
       keys.forEach(function (k) { bl[k] = { reason: '猎奇', note: '预设猎奇队伍，手动删除', updatedAt: now }; });
       this.storage.saveTeamBlacklist(bl);
       this.model.setTeamBlacklist(bl);
+      this.pushBlacklistCloud();
       this.renderScores();
       this.renderReports();
       this._updateWeirdCount();
@@ -1932,6 +1968,59 @@
       return this.pullCloud(false).then(function () {
         return self.pushCloud();
       });
+    },
+
+    // ================= 黑名单云同步（举报「不可能」/「猎奇」/移除 都同步） =================
+    autoPullBlacklistCloud: function () {
+      return this.pullBlacklistCloud();
+    },
+
+    pullBlacklistCloud: function () {
+      const self = this;
+      if (!this.cloud) return Promise.resolve(0);
+      return this.cloud.pullBlacklist().then(function (remote) {
+        if (!self._alive()) return 0;
+        const local = self.storage.loadTeamBlacklist();
+        const deleted = self.storage.loadDeletedBlacklist();
+        let changed = 0;
+        Object.keys(remote.deleted || {}).forEach(function (k) {
+          const ts = remote.deleted[k];
+          const entry = local[k];
+          if (entry && entry.updatedAt && ts < entry.updatedAt) return;
+          if (local[k]) { delete local[k]; changed++; }
+          if (!deleted[k] || deleted[k] < ts) deleted[k] = ts;
+        });
+        Object.keys(remote.blacklist || {}).forEach(function (k) {
+          const r = remote.blacklist[k];
+          const rTs = (r && r.updatedAt) || '';
+          if (!rTs) return;
+          if (deleted[k] && rTs <= deleted[k]) return;
+          const l = local[k];
+          if (!l || rTs >= (l.updatedAt || '')) { local[k] = r; changed++; }
+        });
+        self.storage.saveTeamBlacklist(local);
+        self.storage.saveDeletedBlacklist(deleted);
+        self.model.setTeamBlacklist(local);
+        self.renderScores();
+        self.renderReports();
+        return changed;
+      }).catch(function () { return 0; });
+    },
+
+    pushBlacklistCloud: function () {
+      const self = this;
+      if (!this.cloud) return Promise.resolve(0);
+      const bl = this.storage.loadTeamBlacklist();
+      const deleted = this.storage.loadDeletedBlacklist();
+      return this.cloud.pushBlacklist(bl, deleted).then(function (merged) {
+        if (!self._alive()) return 0;
+        self.storage.saveTeamBlacklist(merged.blacklist || {});
+        self.storage.saveDeletedBlacklist(merged.deleted || {});
+        self.model.setTeamBlacklist(merged.blacklist || {});
+        self.renderScores();
+        self.renderReports();
+        return Object.keys(bl).length;
+      }).catch(function () { return 0; });
     },
 
     _renderWeightsStatus: function () {
