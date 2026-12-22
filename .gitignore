@@ -8,7 +8,6 @@ output/
 *.log
 # 依赖与缓存
 node_modules/
-bp_sim/node_modules/
 __pycache__/
 *.pyc
 .claude/
@@ -17,6 +16,9 @@ __pycache__/
 猫娘bp/
 猫娘杯BP模拟器/
 分数表留档/
+
+# 黑名单交接文件（本地导出，交给开发者删除，不上传）
+黑名单/
 
 # 内部开发数据/工具（仅本地保留，不上传）
 clean/

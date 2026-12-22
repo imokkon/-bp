@@ -15,7 +15,7 @@ function createApp() {
   vc.on('jsdomError', function (e) { errors.push('jsdomError: ' + e.message); });
   vc.on('error', function (msg) { errors.push('console.error: ' + msg); });
   const dom = new JSDOM(html, {
-    url: 'http://localhost/bp_sim/bp模拟.html',
+    url: 'http://localhost/bp模拟.html',
     runScripts: 'dangerously',
     pretendToBeVisual: true,
     virtualConsole: vc

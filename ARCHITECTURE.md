@@ -16,7 +16,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - `RAW.roster`：58 名角色（name/avatar/element/role_tags 等）
 - `RAW.weights`：角色权重 `base/f2/f3` + 定位标签 `is_main/is_healer/is_fast/is_amp` + 特性标签 `negative/electro/frost/pojun/unison/echo/shield` + **`is_2vigor`**（2 体力奶妈=1）
 - `RAW.waves`：S3P1 五个 BOSS（无常凶鹭/海维夏/飞廉之猩/天演溯心/矩阵奇藏），含 `resist_element`/`trait`/`estimated_hp`/`damega_rate`
-- `RAW.valid_teams`：505 支合法队伍（members/dps/main/source/conf/weak）
+- `RAW.valid_teams`：372 支合法队伍（members/dps/main/source/conf/weak）
 - `DRAFT_STEPS`：26 步禁选序列（各禁 4 选 9）
 - 常量：`win_prob_k=4`、`k_template=0.57`、`min_team_score=3500`
 
@@ -64,15 +64,14 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - **2 体力奶妈**：6 个（维里奈/白芷/守岸人/莫宁/卜灵/穗穗），`is_2vigor=1`，可进两支队伍。组队时 `evaluateAssignment` 会枚举「0/1/2 个奶妈重复」的情况。
 - **人工录入分数 = 绝对可信**：录入后立即 `pushCloud` 同步，并自动转录到预测分数表（`setTeamOverrides` 覆盖 valid_teams）。
 - **删除墓碑**：队伍分数删除用 `dps<0` 标记，BP 记录删除用 `deleted` 墓碑。服务端按 updatedAt 合并，较新优先。
-- **版本检测**：`app.js` 里 `APP_VERSION` 对比 GitHub 上 `bp_sim/version.json`，不一致弹提示条。
+- **版本检测**：`app.js` 里 `APP_VERSION` 对比 GitHub 上 `version.json`，不一致弹提示条。
 
 ## 3. 发版流程（重要）
 
 1. 改完代码后，**同时改两处版本号**（保持一致）：
-   - `bp_sim/js/app.js` 里 `const APP_VERSION = 'x.y.z';`
-   - `bp_sim/version.json` 里 `{"version": "x.y.z"}`
-2. 本地项目在**根目录**（`<local_path>`、`js/` 等），但 GitHub 上项目在 `bp_sim/` 子目录。推代码时要**先把本地根目录文件拷到 `bp_sim/` 再 commit**。
-3. `git add -A && git commit && git push origin main`。
+   - `js/app.js` 里 `const APP_VERSION = 'x.y.z';`
+   - `version.json` 里 `{"version": "x.y.z"}`
+2. `git add -A && git commit && git push origin main`。
 
 ## 4. 常见坑（都踩过）
 
@@ -80,7 +79,6 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - **`cp -rf 源 目标` 会嵌套**：当目标目录已存在时，`cp -rf src dest` 会把 src 塞进 `dest/src` 而不是覆盖。要先 `rm -rf dest` 再 cp，或用 `cp -rf src/. dest/`。
 - **server 是英文名**（不是「服务器」），云端服务端在 `server/`。
 - **data.js 里 `\uFEFF` 是字面转义序列**（BOM），改文件时别把它当成真实 BOM 字符去匹配，容易导致 Edit 失败。
-- 本地项目在根目录，别在根目录和 bp_sim/ 两边各改一份造成不一致。
 
 ## 5. 服务器
 

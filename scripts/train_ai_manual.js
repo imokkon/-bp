@@ -172,7 +172,7 @@ function main() {
   const teams = parseManualData(text);
   if (!teams.length) { console.error('没有解析到有效的人工队伍（每队需要 3 名角色 + dps/score）。'); process.exit(1); }
   const model = buildManualModel(teams);
-  console.log('人工队伍库：' + teams.length + ' 支（只用这些队伍，忽略内置 505 支预测队伍）');
+  console.log('人工队伍库：' + teams.length + ' 支（只用这些队伍，忽略内置 372 支预测队伍）');
   const stats = runTraining(model, N);
   console.log(formatReport(stats));
 }

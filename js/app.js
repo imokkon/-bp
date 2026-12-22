@@ -6,7 +6,7 @@
   if (!W) throw new Error('WuwaBP modules failed to load');
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
-  // 当前版本号（版本检测用，发布新版本时同步更新 bp_sim/version.json）
+  // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
   const APP_VERSION = '1.1.0';
 
   function $(id) { return document.getElementById(id); }
@@ -155,7 +155,7 @@
     // 打开时自动检测是否有新版本（从 GitHub 拉取最新 version.json 对比）
     checkUpdate: function () {
       const self = this;
-      const url = 'https://raw.githubusercontent.com/imokkon/-bp/main/bp_sim/version.json?t=' + Date.now();
+      const url = 'https://raw.githubusercontent.com/imokkon/-bp/main/version.json?t=' + Date.now();
       if (typeof fetch !== 'function') return;
       fetch(url, { cache: 'no-store' }).then(function (res) {
         if (!res.ok) return null;

@@ -4,10 +4,9 @@
 
 ## 快速开始
 
-直接双击打开 `bp_sim/bp模拟.html` 就能用（无需安装、无需服务器、无外部依赖）。也可以：
+直接双击打开 `bp模拟.html` 就能用（无需安装、无需服务器、无外部依赖）。也可以：
 
 ```bash
-cd bp_sim
 python -m http.server 8000   # 然后浏览器打开 http://localhost:8000/
 ```
 
@@ -36,34 +35,32 @@ python -m http.server 8000   # 然后浏览器打开 http://localhost:8000/
 ## 目录结构
 
 ```
-bp_sim/             ← 本体：页面 + 前端代码（核心，见下）
+bp模拟.html          ← 启动器（双击即用）
+css/ js/ assets/    ← 前端代码 + 资源
+scripts/ tests/     ← 命令行脚本 + 测试
+version.json        ← 版本号（发版时和 app.js 里的 APP_VERSION 保持一致）
 server/             ← 云端同步服务（Python，仅标准库）
 猫娘bp.zip          ← 打包好的最新版（下载解压即可用）
 README.md           ← 本文件（使用引导）
 ARCHITECTURE.md     ← 开发者模块说明（改代码前先读这个）
+HANDOFF.md          ← 交接说明（接手/新会话先读这个）
 ```
 
-`bp_sim/` 内部：
+`js/` 内部：
 
 ```
-bp_sim/
-├─ bp模拟.html      页面结构（6 个页签的 HTML）
-├─ css/style.css    样式
-├─ js/data.js       静态数据：58 角色、权重、S3P1 BOSS、26 步禁选、505 支合法队伍
-├─ js/rules.js      BP 规则引擎（DraftState）
-├─ js/model.js      强度/计分/胜率模型（含 2 体力奶妈组队、S3P1 特性）
-├─ js/ai.js         AI 决策（选最高胜率动作）
-├─ js/storage.js    本地存储（localStorage）
-├─ js/cloud.js      云端同步（拉取/上传 CSV）
-├─ js/app.js        UI 控制器（DOM 渲染、事件、组队面板、版本检测）
-├─ scripts/         命令行脚本（纯 AI 模拟、只用人工数据的训练）
-├─ tests/           测试（engine / train_manual / ui）
-└─ version.json     版本号（发版时和 app.js 里的 APP_VERSION 保持一致）
+js/data.js       静态数据：58 角色、权重、S3P1 BOSS、26 步禁选、372 支合法队伍
+js/rules.js      BP 规则引擎（DraftState）
+js/model.js      强度/计分/胜率模型（含 2 体力奶妈组队、S3P1 特性）
+js/ai.js         AI 决策（选最高胜率动作）
+js/storage.js    本地存储（localStorage）
+js/cloud.js      云端同步（拉取/上传 CSV）
+js/app.js        UI 控制器（DOM 渲染、事件、组队面板、版本检测）
 ```
 
 ## 云端同步
 
-默认服务器 `http://your.server.example:18080`（改 `bp_sim/js/cloud.js` 里的 `DEFAULT_BASE`）。
+默认服务器 `http://your.server.example:18080`（改 `js/cloud.js` 里的 `DEFAULT_BASE`）。
 
 - 队伍分数：`GET /team_scores.csv` 拉取，`POST /api/team_scores` 上传（按队伍 key 合并，`dps<0` 表示删除）。
 - BP 记录：`GET /bp_records.json` / `POST /api/bp_records`。
