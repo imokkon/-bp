@@ -252,8 +252,15 @@
           self.uploadSingleTeamScore(upBtn.getAttribute('data-key'), input ? input.value : '');
           return;
         }
-        const delBtn = ev.target.closest ? ev.target.closest('.btn-delete-manual') : null;
-        if (delBtn) self.deleteTeamScore(delBtn.getAttribute('data-key'));
+        const delBtn = ev.target.closest ? ev.target.closest('.btn-delete-team') : null;
+        if (delBtn) {
+          if (delBtn.getAttribute('data-confirm') === '1') {
+            self.deleteTeamScore(delBtn.getAttribute('data-key'));
+          } else {
+            delBtn.setAttribute('data-confirm', '1');
+            delBtn.textContent = '确认删除';
+          }
+        }
       });
       $('team-table-groups').addEventListener('keydown', function (ev) {
         if (ev.key !== 'Enter') return;
@@ -1620,7 +1627,11 @@
 
     deleteTeamScore: function (key) {
       const overrides = this.storage.loadTeamScoreOverrides();
-      if (!overrides[key]) return;
+      if (!overrides[key]) {
+        const status = $('team-scores-status');
+        if (status) status.textContent = '该队伍在服务器上没有人工分数，无需删除。';
+        return;
+      }
       delete overrides[key];
       this.storage.saveTeamScoreOverrides(overrides);
       const deleted = this.storage.loadDeletedTeamScores();
@@ -1686,7 +1697,7 @@
             '<div class="tr-upload">' +
               '<input type="number" class="team-row-score" data-key="' + esc(key) + '" min="0" step="1" inputmode="numeric" placeholder="' + score + '" title="输入新分数后点「上传」转录为人工录入" />' +
               '<button type="button" class="btn btn-upload-single" data-key="' + esc(key) + '">上传</button>' +
-              (isManual ? '<button type="button" class="btn danger btn-delete-manual" data-key="' + esc(key) + '">还原</button>' : '') +
+              '<button type="button" class="btn danger btn-delete-team" data-key="' + esc(key) + '" data-confirm="0" title="从服务器数据表删除该队伍的人工分数">删除</button>' +
             '</div>' +
           '</div>';
         });

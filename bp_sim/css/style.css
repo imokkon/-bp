@@ -386,6 +386,7 @@ p { margin: .4rem 0; }
 .manual-main-head .muted { font-weight: 400; }
 .manual-team-list .team-row { border: 1px solid rgba(63,185,80,.35); border-radius: 10px; padding: .5rem .65rem; background: rgba(63,185,80,.05); }
 .btn-delete-manual { padding: .2rem .5rem; font-size: .76rem; white-space: nowrap; }
+.btn-delete-team { padding: .2rem .5rem; font-size: .76rem; white-space: nowrap; }
 @media (max-width: 900px) {
   .team-row { flex-wrap: wrap; }
   .team-row .tr-meta { flex: 1 1 100%; order: 3; }
