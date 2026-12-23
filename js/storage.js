@@ -50,7 +50,8 @@
     if (!isPlainObject(r.picks)) return null;
     const picksA = stringArray(r.picks.A);
     const picksB = stringArray(r.picks.B);
-    if (!picksA || !picksB || picksA.length !== 10 || picksB.length !== 10) return null;
+    // 当前规则各选 9 名（旧版 10 选记录也允许导入兼容）
+    if (!picksA || !picksB || (picksA.length !== 9 && picksA.length !== 10) || (picksB.length !== 9 && picksB.length !== 10)) return null;
     const bansA = (isPlainObject(r.bans) && stringArray(r.bans.A)) || [];
     const bansB = (isPlainObject(r.bans) && stringArray(r.bans.B)) || [];
     const scores = (isPlainObject(r.scores) && typeof r.scores.A === 'number' && isFinite(r.scores.A) &&
@@ -61,7 +62,9 @@
       id: r.id,
       createdAt: createdAt,
       updatedAt: (typeof r.updatedAt === 'string' && r.updatedAt) ? r.updatedAt : createdAt,
-      mode: (r.mode === 'aivai' || r.mode === 'pvp') ? r.mode : 'human',
+      mode: (r.mode === 'aivai' || r.mode === 'pvp' || r.mode === 'online') ? r.mode : 'human',
+      playerA: typeof r.playerA === 'string' ? r.playerA : undefined,
+      playerB: typeof r.playerB === 'string' ? r.playerB : undefined,
       humanSide: (r.humanSide === 'A' || r.humanSide === 'B') ? r.humanSide : null,
       aiSide: (r.aiSide === 'A' || r.aiSide === 'B') ? r.aiSide : null,
       bans: { A: bansA, B: bansB },

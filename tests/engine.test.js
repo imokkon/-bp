@@ -29,10 +29,14 @@ test('规则序列：26 步单人禁选，各禁 4 选 9，数量与顺序正确
   assert.strictEqual(cnt('A', 'pick'), 9);
   assert.strictEqual(cnt('B', 'pick'), 9);
   assert.strictEqual(Data.DRAFT_STEPS.length, 26);
-  // 第 13/14 步第二轮 B 先 ban，A 后 ban；第 26 步 B PICK
-  assert.deepStrictEqual(Data.DRAFT_STEPS[12], { side: 'B', action: 'ban', count: 1, round: 2 });
-  assert.deepStrictEqual(Data.DRAFT_STEPS[13], { side: 'A', action: 'ban', count: 1, round: 2 });
+  // 新版蛇形 26 步：第 5 步 A 先 pick；第 13/14 A/B pick；第 15 B ban；第 26 B pick
+  assert.deepStrictEqual(Data.DRAFT_STEPS[4], { side: 'A', action: 'pick', count: 1, round: 1 });
+  assert.deepStrictEqual(Data.DRAFT_STEPS[12], { side: 'A', action: 'pick', count: 1, round: 1 });
+  assert.deepStrictEqual(Data.DRAFT_STEPS[13], { side: 'B', action: 'pick', count: 1, round: 1 });
+  assert.deepStrictEqual(Data.DRAFT_STEPS[14], { side: 'B', action: 'ban', count: 1, round: 2 });
   assert.deepStrictEqual(Data.DRAFT_STEPS[25], { side: 'B', action: 'pick', count: 1, round: 2 });
+  assert.strictEqual(Data.DRAFT_STEPS.map(function (s) { return s.side + s.action[0]; }).join(' '),
+    'Ab Bb Ab Bb Ap Bp Bp Ap Ap Bp Bp Ap Ap Bp Bb Ab Ab Bb Bp Ap Ap Bp Bp Ap Ap Bp');
   // 每个 step 的子动作数量等于 count
   Data.DRAFT_STEPS.forEach((st, i) => {
     const sub = acts.filter(a => a.stepIndex === i);

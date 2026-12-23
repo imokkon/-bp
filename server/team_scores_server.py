@@ -5,7 +5,7 @@ GET  /health            -> ok
 GET  /team_scores.csv   -> 当前 CSV（CORS: *）
 POST /api/team_scores   -> 请求体为 CSV（key,members,dps,score,source,updatedAt）；与现有数据按 key 合并（新 updatedAt 优先），返回合并后 CSV
 """
-import os, csv, io, time, json, uuid, threading, secrets, zipfile
+import os, csv, io, time, json, uuid, threading, secrets, zipfile, hashlib
 from urllib.parse import unquote, parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -17,35 +17,90 @@ ZIP_PATH = os.path.join(os.path.dirname(DATA_DIR), 'bp.zip')
 VERSION_PATH = os.path.join(os.path.dirname(DATA_DIR), 'version.json')
 
 # 更新包文件缓存：读取 bp.zip 内所有文件，供逐个文件下载（避免大文件跨域 fetch 被浏览器拦截）
+# 缓存按 bp.zip 的 (mtime_ns, size, ino) 失效：上传新 zip 后无需重启服务即可生效
 _zip_entries = None
+_zip_cache_meta = None
+_zip_manifest = None
 _zip_lock = threading.Lock()
 
 
+def _zip_stat_key():
+    try:
+        st = os.stat(ZIP_PATH)
+        return (st.st_mtime_ns, st.st_size, st.st_ino)
+    except OSError:
+        return None
+
+
 def get_zip_entries():
-    global _zip_entries
+    global _zip_entries, _zip_cache_meta, _zip_manifest
+    key = _zip_stat_key()
     with _zip_lock:
-        if _zip_entries is None:
-            _zip_entries = {}
-            if os.path.exists(ZIP_PATH):
-                try:
-                    with zipfile.ZipFile(ZIP_PATH) as z:
-                        for n in z.namelist():
-                            _zip_entries[n.replace('\\', '/')] = z.read(n)
-                except Exception:
-                    _zip_entries = {}
+        if _zip_entries is not None and key == _zip_cache_meta:
+            return _zip_entries
+        entries = {}
+        if key is not None:
+            try:
+                with zipfile.ZipFile(ZIP_PATH) as z:
+                    for n in z.namelist():
+                        norm = n.replace('\\', '/')
+                        if norm.endswith('/'):
+                            continue  # 跳过目录条目，否则客户端会把它当文件覆盖目录
+                        entries[norm] = z.read(n)
+            except Exception:
+                # 上传中途的半个 zip：保留旧缓存并下次重试，不要缓存坏数据
+                return _zip_entries if _zip_entries is not None else {}
+        _zip_entries = entries
+        _zip_cache_meta = key
+        _zip_manifest = {
+            'files': list(entries.keys()),
+            'sizes': {n: len(b) for n, b in entries.items()},
+            'sha256': {n: hashlib.sha256(b).hexdigest() for n, b in entries.items()},
+        }
         return _zip_entries
+
+
+def get_update_manifest():
+    get_zip_entries()  # bp.zip 变化时自动刷新缓存
+    with _zip_lock:
+        man = _zip_manifest or {'files': [], 'sizes': {}, 'sha256': {}}
+        out = {  # 拷贝一份，避免序列化时与刷缓存竞争
+            'files': list(man.get('files') or []),
+            'sizes': dict(man.get('sizes') or {}),
+            'sha256': dict(man.get('sha256') or {}),
+        }
+    try:
+        with open(VERSION_PATH, encoding='utf-8') as f:
+            v = json.load(f)
+        if isinstance(v, dict) and isinstance(v.get('version'), str):
+            out['version'] = v['version']
+    except Exception:
+        pass
+    return out
 
 # ---------- 线上双人 BP 对战（自动匹配 + 轮询） ----------
 MATCHES = {}
 MATCH_LOCK = threading.Lock()
+# 数据文件（users / records / blacklist / team_scores）读-改-写互斥锁（ThreadingHTTPServer 多线程并发）
+DATA_LOCK = threading.RLock()
+# 与 js/data.js 的 DRAFT_STEPS 保持一致（新版 26 步蛇形：A禁/B禁/A禁/B禁 → A选/B选/B选/A选/A选/B选/B选/A选/A选/B选 → B禁/A禁/A禁/B禁 → B选/A选/A选/B选/B选/A选/A选/B选）
 DRAFT_STEPS = [
     ('A', 'ban'), ('B', 'ban'), ('A', 'ban'), ('B', 'ban'),
-    ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'),
-    ('B', 'ban'), ('A', 'ban'), ('B', 'ban'), ('A', 'ban'),
     ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'),
+    ('B', 'ban'), ('A', 'ban'), ('A', 'ban'), ('B', 'ban'),
+    ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'),
 ]
 MATCH_TTL_SEC = 60  # 60 秒没心跳才判定掉线（给刷新/断线重连留时间）
 USERS_PATH = os.path.join(DATA_DIR, 'users.json')
+# 角色名白名单（与 js/data.js 的 RAW.roster 保持一致；防止非法角色名写入对局导致双方重建 draft 时抛错卡死）
+ROSTER_NAMES = {
+    '散华', '白芷', '凌阳', '折枝', '釉瑚', '珂莱塔', '绯雪', '洛瑟菈', '穗穗', '炽霞',
+    '安可', '莫特斐', '长离', '布兰特', '露帕', '嘉贝莉娜', '莫宁', '爱弥斯', '达妮娅', '景燃',
+    '卡卡罗', '吟霖', '渊武', '今汐', '相里要', '奥古斯塔', '卜灵', '丽贝卡', '漂泊者', '心',
+    '锁暝', '秧秧', '秋水', '忌炎', '鉴心', '夏空', '卡提希娅', '尤诺', '仇远', '西格莉卡',
+    '清宵', '维里奈', '灯灯', '守岸人', '菲比', '赞妮', '千咲', '琳奈', '陆·赫斯', '露西',
+    '莉莉', '桃祈', '丹瑾', '椿', '洛可可', '坎特蕾拉', '弗洛洛', '秧秧·玄翎', '安娜',
+}
 
 
 def _now_ms():
@@ -53,13 +108,14 @@ def _now_ms():
 
 
 def load_users():
-    if os.path.exists(USERS_PATH):
-        try:
-            with open(USERS_PATH, encoding='utf-8') as f:
-                return json.load(f)
-        except Exception:
-            pass
-    return {}
+    with DATA_LOCK:
+        if os.path.exists(USERS_PATH):
+            try:
+                with open(USERS_PATH, encoding='utf-8') as f:
+                    return json.load(f)
+            except Exception:
+                pass
+        return {}
 
 
 def save_users(users):
@@ -87,32 +143,34 @@ def get_user(cid):
 def update_user(cid, name, avatar):
     if not cid:
         return get_user(cid)
-    users = load_users()
-    u = users.get(cid) or {'name': '玩家', 'avatar': '', 'wins': 0, 'losses': 0}
-    u.setdefault('wins', 0)
-    u.setdefault('losses', 0)
-    if name:
-        u['name'] = name[:20]
-    if avatar:
-        u['avatar'] = avatar
-    users[cid] = u
-    save_users(users)
-    return u
-
-
-def record_result(winner_cid, loser_cid):
-    users = load_users()
-    def inc(cid, field):
-        if not cid:
-            return
+    with DATA_LOCK:
+        users = load_users()
         u = users.get(cid) or {'name': '玩家', 'avatar': '', 'wins': 0, 'losses': 0}
         u.setdefault('wins', 0)
         u.setdefault('losses', 0)
-        u[field] = u[field] + 1
+        if name:
+            u['name'] = name[:20]
+        if avatar:
+            u['avatar'] = avatar
         users[cid] = u
-    inc(winner_cid, 'wins')
-    inc(loser_cid, 'losses')
-    save_users(users)
+        save_users(users)
+        return u
+
+
+def record_result(winner_cid, loser_cid):
+    with DATA_LOCK:
+        users = load_users()
+        def inc(cid, field):
+            if not cid:
+                return
+            u = users.get(cid) or {'name': '玩家', 'avatar': '', 'wins': 0, 'losses': 0}
+            u.setdefault('wins', 0)
+            u.setdefault('losses', 0)
+            u[field] = u[field] + 1
+            users[cid] = u
+        inc(winner_cid, 'wins')
+        inc(loser_cid, 'losses')
+        save_users(users)
 
 
 def match_public(m, viewer_client_id=None):
@@ -216,6 +274,8 @@ def match_move(mid, side, name):
             raise ValueError('还没轮到你')
         if not name:
             raise ValueError('角色名为空')
+        if not isinstance(name, str) or name not in ROSTER_NAMES:
+            raise ValueError('角色不存在')
         if name in m['used']:
             raise ValueError('该角色已被禁选')
         m['moves'].append({'step': idx, 'side': side, 'action': exp_action, 'name': name})
@@ -233,6 +293,8 @@ def match_undo(mid, side):
         m = MATCHES.get(mid)
         if not m:
             raise ValueError('对局不存在')
+        if m.get('scored'):
+            raise ValueError('对局已结算，无法撤回')
         if not m['moves']:
             raise ValueError('没有可撤回的')
         # 找到自己最后一手的位置
@@ -246,6 +308,7 @@ def match_undo(mid, side):
         m['moves'] = m['moves'][:idx]
         m['used'] = [mv['name'] for mv in m['moves']]
         m['finished'] = False
+        m['winner'] = None
         m['updatedAt'] = _now_ms()
         _touch_side(m, side)
     return m
@@ -257,23 +320,32 @@ def match_restart(mid, side):
         m = MATCHES.get(mid)
         if not m:
             raise ValueError('对局不存在')
+        if m.get('scored'):
+            raise ValueError('对局已结算，无法重开')
         m['moves'] = []
         m['used'] = []
         m['finished'] = False
+        m['winner'] = None
         m['updatedAt'] = _now_ms()
         _touch_side(m, side)
     return m
 
 
 def match_finish(mid, winner_side):
-    """对局结束：记录胜负，给双方累计胜场/负场。"""
+    """对局结束：记录胜负，给双方累计胜场/负场。重复上报同一胜方幂等返回 200，不同胜方拒绝。"""
     if winner_side not in ('A', 'B'):
         raise ValueError('winner 必须是 A 或 B')
     with MATCH_LOCK:
         m = MATCHES.get(mid)
         if not m:
             raise ValueError('对局不存在')
+        if not m['players'].get('B'):
+            raise ValueError('对手尚未加入，无法结算')
+        if len(m['moves']) < len(DRAFT_STEPS):
+            raise ValueError('对局尚未结束，无法结算')
         if m.get('scored'):
+            if m.get('winner') == winner_side:
+                return m  # 幂等：双方几乎同时点结算 / 轮询重复触发，直接返回已结算结果，不重复记分
             raise ValueError('已结算过')
         m['finished'] = True
         m['winner'] = winner_side
@@ -293,23 +365,51 @@ def match_close(mid):
         return MATCHES.pop(mid, None)
 
 
+def match_cancel(mid=None, client_id=None):
+    """离开匹配队列：移除仍在等待（无 B 方、未结束）的房间；重复调用安全，已匹配的对局不受影响。
+    带 mid 时校验房间归属（clientId 必须是 A 方）；只带 clientId 时移除该 clientId 的所有等待房间。"""
+    mid = (mid or '').strip()
+    client_id = (client_id or '').strip()
+    with MATCH_LOCK:
+        if mid:
+            m = MATCHES.get(mid)
+            if not m:
+                return False
+            if m.get('finished') or m['players'].get('B'):
+                return False
+            if client_id and m.get('clientA') != client_id:
+                return False
+            MATCHES.pop(mid, None)
+            return True
+        if not client_id:
+            return False
+        removed = False
+        targets = [k for k, m in MATCHES.items()
+                   if not m.get('finished') and not m['players'].get('B') and m.get('clientA') == client_id]
+        for k in targets:
+            MATCHES.pop(k, None)
+            removed = True
+        return removed
+
+
 PORT = int(os.environ.get('BP_PORT', '18080'))
 HEADER = ['key', 'members', 'dps', 'score', 'source', 'updatedAt']
 
 def load_rows():
     rows = {}
-    if os.path.exists(CSV_PATH):
-        try:
-            with open(CSV_PATH, encoding='utf-8-sig', newline='') as f:
-                for r in csv.DictReader(f):
-                    k = (r.get('key') or '').strip()
-                    try: dps = float(r.get('dps') or '')
-                    except Exception: continue
-                    if k and dps > 0:
-                        rows[k] = {'key': k, 'members': r.get('members') or k.replace('|','/'), 'dps': dps,
-                                   'score': r.get('score') or '', 'source': r.get('source') or '', 'updatedAt': r.get('updatedAt') or ''}
-        except Exception:
-            pass
+    with DATA_LOCK:
+        if os.path.exists(CSV_PATH):
+            try:
+                with open(CSV_PATH, encoding='utf-8-sig', newline='') as f:
+                    for r in csv.DictReader(f):
+                        k = (r.get('key') or '').strip()
+                        try: dps = float(r.get('dps') or '')
+                        except Exception: continue
+                        if k and dps > 0:
+                            rows[k] = {'key': k, 'members': r.get('members') or k.replace('|','/'), 'dps': dps,
+                                       'score': r.get('score') or '', 'source': r.get('source') or '', 'updatedAt': r.get('updatedAt') or ''}
+            except Exception:
+                pass
     return rows
 
 def save_rows(rows):
@@ -322,17 +422,18 @@ def save_rows(rows):
     os.replace(tmp, CSV_PATH)
 
 def load_records():
-    if os.path.exists(RECORDS_PATH):
-        try:
-            with open(RECORDS_PATH, encoding='utf-8') as f:
-                o = json.load(f)
-            if isinstance(o, dict):
-                recs = o.get('records') if isinstance(o.get('records'), list) else []
-                deleted = o.get('deleted') if isinstance(o.get('deleted'), dict) else {}
-                return {'records': recs, 'deleted': deleted}
-        except Exception:
-            pass
-    return {'records': [], 'deleted': {}}
+    with DATA_LOCK:
+        if os.path.exists(RECORDS_PATH):
+            try:
+                with open(RECORDS_PATH, encoding='utf-8') as f:
+                    o = json.load(f)
+                if isinstance(o, dict):
+                    recs = o.get('records') if isinstance(o.get('records'), list) else []
+                    deleted = o.get('deleted') if isinstance(o.get('deleted'), dict) else {}
+                    return {'records': recs, 'deleted': deleted}
+            except Exception:
+                pass
+        return {'records': [], 'deleted': {}}
 
 def save_records(obj):
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -345,57 +446,59 @@ def rec_ts(rec):
     return str((rec or {}).get('updatedAt') or (rec or {}).get('createdAt') or '')
 
 def merge_records(payload):
-    cur = load_records()
-    deleted = dict(cur.get('deleted') or {})
-    if isinstance(payload.get('deleted'), dict):
-        for k, v in payload['deleted'].items():
-            v = str(v or '')
-            if v and (k not in deleted or deleted[k] < v):
-                deleted[k] = v
-    by_id = {}
-    for r in cur.get('records') or []:
-        if isinstance(r, dict) and r.get('id'):
-            by_id[r['id']] = r
-    incoming = payload.get('records') if isinstance(payload.get('records'), list) else []
-    for r in incoming:
-        if not isinstance(r, dict) or not r.get('id'):
-            continue
-        rid = r['id']
-        ts_rec = rec_ts(r)
-        if rid in deleted and ts_rec and ts_rec <= deleted[rid]:
-            continue
-        if rid in deleted and (not ts_rec or ts_rec > deleted[rid]):
-            deleted.pop(rid, None)
-        old = by_id.get(rid)
-        if not old or rec_ts(r) >= rec_ts(old):
-            by_id[rid] = r
-    # remove records covered by tombstones
-    out_records = []
-    for rid, r in by_id.items():
-        if rid in deleted:
-            ts_rec = rec_ts(r)
-            if ts_rec and ts_rec > deleted[rid]:
-                deleted.pop(rid, None)
-            else:
+    with DATA_LOCK:
+        cur = load_records()
+        deleted = dict(cur.get('deleted') or {})
+        if isinstance(payload.get('deleted'), dict):
+            for k, v in payload['deleted'].items():
+                v = str(v or '')
+                if v and (k not in deleted or deleted[k] < v):
+                    deleted[k] = v
+        by_id = {}
+        for r in cur.get('records') or []:
+            if isinstance(r, dict) and r.get('id'):
+                by_id[r['id']] = r
+        incoming = payload.get('records') if isinstance(payload.get('records'), list) else []
+        for r in incoming:
+            if not isinstance(r, dict) or not r.get('id'):
                 continue
-        out_records.append(r)
-    out_records.sort(key=lambda r: rec_ts(r), reverse=True)
-    result = {'records': out_records, 'deleted': deleted}
-    save_records(result)
-    return result
+            rid = r['id']
+            ts_rec = rec_ts(r)
+            if rid in deleted and ts_rec and ts_rec <= deleted[rid]:
+                continue
+            if rid in deleted and (not ts_rec or ts_rec > deleted[rid]):
+                deleted.pop(rid, None)
+            old = by_id.get(rid)
+            if not old or rec_ts(r) >= rec_ts(old):
+                by_id[rid] = r
+        # remove records covered by tombstones
+        out_records = []
+        for rid, r in by_id.items():
+            if rid in deleted:
+                ts_rec = rec_ts(r)
+                if ts_rec and ts_rec > deleted[rid]:
+                    deleted.pop(rid, None)
+                else:
+                    continue
+            out_records.append(r)
+        out_records.sort(key=lambda r: rec_ts(r), reverse=True)
+        result = {'records': out_records, 'deleted': deleted}
+        save_records(result)
+        return result
 
 def load_blacklist():
-    if os.path.exists(BLACKLIST_PATH):
-        try:
-            with open(BLACKLIST_PATH, encoding='utf-8') as f:
-                o = json.load(f)
-            if isinstance(o, dict):
-                bl = o.get('blacklist') if isinstance(o.get('blacklist'), dict) else {}
-                deleted = o.get('deleted') if isinstance(o.get('deleted'), dict) else {}
-                return {'blacklist': bl, 'deleted': deleted}
-        except Exception:
-            pass
-    return {'blacklist': {}, 'deleted': {}}
+    with DATA_LOCK:
+        if os.path.exists(BLACKLIST_PATH):
+            try:
+                with open(BLACKLIST_PATH, encoding='utf-8') as f:
+                    o = json.load(f)
+                if isinstance(o, dict):
+                    bl = o.get('blacklist') if isinstance(o.get('blacklist'), dict) else {}
+                    deleted = o.get('deleted') if isinstance(o.get('deleted'), dict) else {}
+                    return {'blacklist': bl, 'deleted': deleted}
+            except Exception:
+                pass
+        return {'blacklist': {}, 'deleted': {}}
 
 def save_blacklist(obj):
     os.makedirs(DATA_DIR, exist_ok=True)
@@ -408,39 +511,40 @@ def bl_ts(entry):
     return str((entry or {}).get('updatedAt') or '')
 
 def merge_blacklist(payload):
-    cur = load_blacklist()
-    bl = dict(cur.get('blacklist') or {})
-    deleted = dict(cur.get('deleted') or {})
-    # 1) 合并删除墓碑（较新优先）
-    if isinstance(payload.get('deleted'), dict):
-        for k, v in payload['deleted'].items():
-            v = str(v or '')
-            if v and (k not in deleted or deleted[k] < v):
-                deleted[k] = v
-    # 2) 合并活跃黑名单条目
-    incoming = payload.get('blacklist') if isinstance(payload.get('blacklist'), dict) else {}
-    for k, entry in incoming.items():
-        if not isinstance(entry, dict):
-            continue
-        ts = bl_ts(entry)
-        if k in deleted and (not ts or ts <= deleted[k]):
-            continue
-        if k in deleted and ts > deleted[k]:
-            deleted.pop(k, None)
-        old = bl.get(k)
-        if not old or ts >= bl_ts(old):
-            bl[k] = entry
-    # 3) 用墓碑清掉已覆盖的条目
-    for k in list(bl.keys()):
-        if k in deleted:
-            ts = bl_ts(bl[k])
-            if ts and ts > deleted[k]:
+    with DATA_LOCK:
+        cur = load_blacklist()
+        bl = dict(cur.get('blacklist') or {})
+        deleted = dict(cur.get('deleted') or {})
+        # 1) 合并删除墓碑（较新优先）
+        if isinstance(payload.get('deleted'), dict):
+            for k, v in payload['deleted'].items():
+                v = str(v or '')
+                if v and (k not in deleted or deleted[k] < v):
+                    deleted[k] = v
+        # 2) 合并活跃黑名单条目
+        incoming = payload.get('blacklist') if isinstance(payload.get('blacklist'), dict) else {}
+        for k, entry in incoming.items():
+            if not isinstance(entry, dict):
+                continue
+            ts = bl_ts(entry)
+            if k in deleted and (not ts or ts <= deleted[k]):
+                continue
+            if k in deleted and ts > deleted[k]:
                 deleted.pop(k, None)
-            else:
-                bl.pop(k, None)
-    result = {'blacklist': bl, 'deleted': deleted}
-    save_blacklist(result)
-    return result
+            old = bl.get(k)
+            if not old or ts >= bl_ts(old):
+                bl[k] = entry
+        # 3) 用墓碑清掉已覆盖的条目
+        for k in list(bl.keys()):
+            if k in deleted:
+                ts = bl_ts(bl[k])
+                if ts and ts > deleted[k]:
+                    deleted.pop(k, None)
+                else:
+                    bl.pop(k, None)
+        result = {'blacklist': bl, 'deleted': deleted}
+        save_blacklist(result)
+        return result
 
 def rows_to_bytes(rows):
     s = io.StringIO()
@@ -487,8 +591,8 @@ class H(BaseHTTPRequestHandler):
             else:
                 self._send(404, b'not found')
         elif path == '/update/manifest.json':
-            entries = get_zip_entries()
-            self._send(200, json.dumps({'files': list(entries.keys())}, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            man = get_update_manifest()
+            self._send(200, json.dumps(man, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
         elif path.startswith('/update/'):
             name = unquote(path[len('/update/'):])
             entries = get_zip_entries()
@@ -535,6 +639,17 @@ class H(BaseHTTPRequestHandler):
                 out = match_public(m)
                 out['side'] = side
                 self._send(200, json.dumps(out, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
+        if path == '/api/match/cancel':
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): payload = {}
+                cancelled = match_cancel(payload.get('id'), payload.get('clientId'))
+                self._send(200, json.dumps({'cancelled': bool(cancelled)}, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             except Exception as e:
                 self._send(400, ('error: ' + str(e)).encode('utf-8'))
             return
@@ -620,32 +735,42 @@ class H(BaseHTTPRequestHandler):
             except Exception as e:
                 self._send(400, ('error: ' + str(e)).encode('utf-8'))
             return
-        if path != '/api/team_scores': return self._send(404, b'not found')
+        if path != '/api/team_scores':
+            # 未知 POST 路径也要把请求体读完，否则 HTTP/1.1 keep-alive 下残留的 body 会被当成下一个请求行（导致 501 / 连接错乱）
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                if n > 0:
+                    self.rfile.read(n)
+            except Exception:
+                pass
+            return self._send(404, b'not found')
         try:
             n = int(self.headers.get('Content-Length') or '0')
             text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
-            rows = load_rows()
-            changed = 0
-            for r in csv.DictReader(io.StringIO(text)):
-                k = (r.get('key') or '').strip()
-                try: dps = float(r.get('dps') or '')
-                except Exception: continue
-                if not k: continue
-                upd = r.get('updatedAt') or ''
-                if dps < 0:  # 墓碑：dps 为负表示删除该队伍
+            with DATA_LOCK:
+                rows = load_rows()
+                changed = 0
+                for r in csv.DictReader(io.StringIO(text)):
+                    k = (r.get('key') or '').strip()
+                    try: dps = float(r.get('dps') or '')
+                    except Exception: continue
+                    if not k: continue
+                    upd = r.get('updatedAt') or ''
+                    if dps < 0:  # 墓碑：dps 为负表示删除该队伍
+                        old = rows.get(k)
+                        if old and (not old.get('updatedAt') or not upd or upd >= old['updatedAt']):
+                            del rows[k]
+                            changed += 1
+                        continue
+                    if dps <= 0: continue
                     old = rows.get(k)
-                    if old and (not old.get('updatedAt') or not upd or upd >= old['updatedAt']):
-                        del rows[k]
-                        changed += 1
-                    continue
-                if dps <= 0: continue
-                old = rows.get(k)
-                if old and old.get('updatedAt') and upd and old['updatedAt'] > upd: continue
-                rows[k] = {'key': k, 'members': r.get('members') or k.replace('|','/'), 'dps': dps,
-                           'score': r.get('score') or '', 'source': r.get('source') or '', 'updatedAt': upd}
-                changed += 1
-            save_rows(rows)
-            self._send(200, rows_to_bytes(rows), 'text/csv; charset=utf-8')
+                    if old and old.get('updatedAt') and upd and old['updatedAt'] > upd: continue
+                    rows[k] = {'key': k, 'members': r.get('members') or k.replace('|','/'), 'dps': dps,
+                               'score': r.get('score') or '', 'source': r.get('source') or '', 'updatedAt': upd}
+                    changed += 1
+                save_rows(rows)
+                snapshot = rows_to_bytes(rows)
+            self._send(200, snapshot, 'text/csv; charset=utf-8')
         except Exception as e:
             self._send(500, ('error: ' + str(e)).encode('utf-8'))
     def log_message(self, *a): pass
@@ -663,4 +788,9 @@ if __name__ == '__main__':
 
     threading.Thread(target=_cleanup_loop, daemon=True).start()
     print('serving on 0.0.0.0:%d, data=%s' % (PORT, CSV_PATH))
-    ThreadingHTTPServer(('0.0.0.0', PORT), H).serve_forever()
+
+    class BPServer(ThreadingHTTPServer):
+        daemon_threads = True
+        request_queue_size = 128  # 默认 5 在并发连接（如多人同时匹配）时会 ECONNREFUSED
+
+    BPServer(('0.0.0.0', PORT), H).serve_forever()

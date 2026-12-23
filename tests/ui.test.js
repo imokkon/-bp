@@ -1,4 +1,6 @@
-/* UI 冒烟与端到端测试（jsdom）：真实点击 DOM 走完整人机 BP 流程 12 局 + 记录/权重/导入导出 */
+/* UI 冒烟与端到端测试（jsdom）：
+ * 真实点击 DOM 走完整 BP 流程 / 记录 / 权重 / 导入导出 / 人工队分数 / 举报黑名单 / 云端同步 / 线上双人 BP。
+ * 测试内所有网络请求都被离线 mock 拦截，不会连接或污染真实服务器。 */
 'use strict';
 const fs = require('fs');
 const path = require('path');
@@ -6,6 +8,25 @@ const assert = require('assert');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
+const API_HOST = 'http://your.server.example:18080';
+
+function tick(ms) {
+  return new Promise(function (resolve) { setTimeout(resolve, ms == null ? 0 : ms); });
+}
+
+function mockResponse(body, status) {
+  const code = status == null ? 200 : status;
+  const isStr = typeof body === 'string';
+  const text = isStr ? body : JSON.stringify(body == null ? {} : body);
+  return Promise.resolve({
+    ok: code >= 200 && code < 300,
+    status: code,
+    text: function () { return Promise.resolve(text); },
+    json: function () { return Promise.resolve(isStr ? JSON.parse(text) : body); }
+  });
+}
+
+const openCtxs = [];
 
 function createApp() {
   const html = fs.readFileSync(path.join(ROOT, 'bp模拟.html'), 'utf8')
@@ -21,27 +42,53 @@ function createApp() {
     virtualConsole: vc
   });
   const window = dom.window;
+  const networkCalls = [];
+  // 默认全局 fetch 离线拦截：启动时的自动云拉取 / 版本检测都会立即失败并被应用优雅处理
+  window.fetch = function (url) {
+    networkCalls.push(String(url));
+    return Promise.reject(new Error('测试离线拦截：' + url));
+  };
   window.addEventListener('error', function (ev) { errors.push('window.error: ' + (ev.message || ev.error)); });
   const scripts = ['data.js', 'rules.js', 'model.js', 'ai.js', 'storage.js', 'cloud.js', 'app.js'];
   scripts.forEach(function (f) {
-    const code = fs.readFileSync(path.join(ROOT, 'js', f), 'utf8');
-    window.eval(code);
+    window.eval(fs.readFileSync(path.join(ROOT, 'js', f), 'utf8'));
   });
   window.document.dispatchEvent(new window.Event('DOMContentLoaded', { bubbles: true }));
   assert.ok(window.BPApp, 'BPApp should be exposed');
-  return { dom: dom, window: window, document: window.document, App: window.BPApp, errors: errors };
+  const ctx = {
+    dom: dom, window: window, document: window.document,
+    App: window.BPApp, errors: errors, networkCalls: networkCalls
+  };
+  openCtxs.push(ctx);
+  return ctx;
+}
+
+function cleanupApps() {
+  while (openCtxs.length) {
+    const ctx = openCtxs.pop();
+    try { if (ctx.App && ctx.App._stopOnlinePolling) ctx.App._stopOnlinePolling(); } catch (e) {}
+    try { ctx.dom.window.close(); } catch (e) {}
+  }
+}
+
+function assertNoErrors(ctx) {
+  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
 }
 
 let passed = 0;
 const tests = [];
 function test(name, fn) { tests.push({ name: name, fn: fn }); }
 
-function autoFillBuilders(ctx) {
-  ['A', 'B'].forEach(function (side) {
-    const btn = ctx.document.querySelector('#result-teams .btn-autofill[data-side="' + side + '"]');
-    assert.ok(btn, 'autofill button should exist for ' + side);
-    btn.click();
-  });
+function setMode(ctx, mode) {
+  const radio = ctx.document.querySelector('input[name="play-mode"][value="' + mode + '"]');
+  assert.ok(radio, 'play mode radio should exist: ' + mode);
+  radio.checked = true;
+  radio.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
+}
+
+function startHuman(ctx, side) {
+  ctx.document.querySelector('input[name="human-side"][value="' + side + '"]').checked = true;
+  ctx.document.getElementById('btn-start').click();
 }
 
 function clickHumanAvailable(ctx, stepIndex) {
@@ -55,42 +102,267 @@ function clickHumanAvailable(ctx, stepIndex) {
   return name;
 }
 
-test('初始化：默认界面与静态区块完整', () => {
+function playHumanToEnd(ctx, seed) {
+  let clicks = 0, guard = 0;
+  while (!ctx.App.draft.finished && guard < 40) {
+    guard++;
+    const act = ctx.App.draft.getNextAction();
+    assert.ok(act, 'action should exist while not finished');
+    if (act.side !== ctx.App.humanSide) {
+      throw new Error('Stopped on AI turn: ' + JSON.stringify(act));
+    }
+    clickHumanAvailable(ctx, clicks + (seed || 0));
+    clicks++;
+  }
+  assert.ok(ctx.App.draft.finished, 'draft should finish');
+  return clicks;
+}
+
+function autoFillBuilders(ctx) {
+  ['A', 'B'].forEach(function (side) {
+    const btn = ctx.document.querySelector('#result-teams .btn-autofill[data-side="' + side + '"]');
+    assert.ok(btn, 'autofill button should exist for ' + side);
+    btn.click();
+  });
+}
+
+// 双人 BP 计划：两组 9 选（含 2 体力奶妈）+ 8 禁，组成的 6 支队伍均为合法配队库队伍
+const PICKS_PLAN = {
+  A: ['千咲', '秧秧·玄翎', '穗穗', '心', '莉莉', '锁暝', '清宵', '莫宁', '达妮娅'],
+  B: ['卜灵', '尤诺', '景燃', '仇远', '守岸人', '西格莉卡', '漂泊者', '菲比', '赞妮']
+};
+const BAN_PLAN = {
+  A: ['丹瑾', '桃祈', '椿', '散华'],
+  B: ['灯灯', '釉瑚', '珂莱塔', '折枝']
+};
+
+function activeLegalMoves(ctx) {
+  // 规则合法且当前角色池可见（排除已删除角色）的候选角色名
+  const poolNames = new Set(Array.from(ctx.document.querySelectorAll('#pool .char-btn')).map(function (b) { return b.dataset.name; }));
+  return ctx.App.draft.legalMoves().filter(function (n) { return poolNames.has(n); });
+}
+
+function playPlannedPvp(ctx) {
+  setMode(ctx, 'pvp');
+  ctx.document.getElementById('btn-start').click();
+  const pi = { A: 0, B: 0 }, bi = { A: 0, B: 0 };
+  let guard = 0;
+  while (!ctx.App.draft.finished && guard < 60) {
+    guard++;
+    const act = ctx.App.draft.getNextAction();
+    assert.ok(act, 'pvp action should exist');
+    const nm = act.action === 'ban' ? BAN_PLAN[act.side][bi[act.side]++] : PICKS_PLAN[act.side][pi[act.side]++];
+    assert.ok(nm, 'missing planned move for ' + act.side + ' ' + act.action);
+    assert.strictEqual(ctx.App.humanMove(nm), true, 'planned pvp move rejected: ' + nm);
+  }
+  assert.strictEqual(ctx.App.draft.finished, true, 'planned pvp should finish');
+}
+
+function setTeamScore(ctx, side, idx, val) {
+  const inp = ctx.document.querySelector('#builder-' + side + ' .team-score-input[data-tidx="' + idx + '"]');
+  assert.ok(inp, 'team score input missing: ' + side + ' T' + (idx + 1));
+  inp.value = String(val);
+  inp.dispatchEvent(new ctx.window.Event('input', { bubbles: true }));
+  inp.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
+}
+
+function stubDownloads(ctx) {
+  const downloads = [];
+  ctx.window.URL.createObjectURL = function () { return 'blob:mock'; };
+  ctx.window.URL.revokeObjectURL = function () {};
+  ctx.window.HTMLAnchorElement.prototype.click = function () { downloads.push(this.download || ''); };
+  return downloads;
+}
+
+function installCloudMock(ctx) {
+  const state = {
+    records: [], deleted: {},
+    teamCsv: 'key,members,dps,score,source,updatedAt\n',
+    blacklist: {}, blDeleted: {},
+    calls: [], teamPosts: [], recordPosts: [], blPosts: []
+  };
+  function handler(url, opts) {
+    url = String(url);
+    const method = (opts && opts.method) || 'GET';
+    state.calls.push({ url: url, method: method });
+    if (url.indexOf('/team_scores.csv') !== -1) return mockResponse(state.teamCsv);
+    if (url.indexOf('/api/team_scores') !== -1) {
+      state.teamPosts.push(opts && opts.body);
+      state.teamCsv = (opts && opts.body) || state.teamCsv;
+      return mockResponse(state.teamCsv);
+    }
+    if (url.indexOf('/bp_records.json') !== -1) {
+      return mockResponse({ records: state.records, deleted: state.deleted });
+    }
+    if (url.indexOf('/api/bp_records') !== -1) {
+      const body = JSON.parse((opts && opts.body) || '{}');
+      state.recordPosts.push(body);
+      state.records = body.records || [];
+      state.deleted = Object.assign({}, state.deleted, body.deleted || {});
+      return mockResponse({ records: state.records, deleted: state.deleted });
+    }
+    if (url.indexOf('/team_blacklist.json') !== -1) {
+      return mockResponse({ blacklist: state.blacklist, deleted: state.blDeleted });
+    }
+    if (url.indexOf('/api/team_blacklist') !== -1) {
+      const body = JSON.parse((opts && opts.body) || '{}');
+      state.blPosts.push(body);
+      state.blacklist = body.blacklist || {};
+      state.blDeleted = Object.assign({}, state.blDeleted, body.deleted || {});
+      return mockResponse({ blacklist: state.blacklist, deleted: state.blDeleted });
+    }
+    return Promise.reject(new Error('unexpected cloud url: ' + url));
+  }
+  ctx.App.cloud = ctx.window.WuwaBP.Cloud.create({ baseUrl: 'http://mock', fetchFn: handler });
+  return state;
+}
+
+function makeOnlineServer(id, side, bothJoined) {
+  return {
+    id: id,
+    side: side,
+    players: { A: true, B: !!bothJoined },
+    moves: [], used: [],
+    finished: false, winner: null,
+    profileA: { name: '甲', avatar: '', wins: 3, losses: 1 },
+    profileB: { name: bothJoined ? '乙' : '玩家', avatar: '', wins: 1, losses: 2 }
+  };
+}
+
+function installOnlineMock(ctx, state) {
+  const calls = [];
+  ctx.window.fetch = function (url, opts) {
+    url = String(url);
+    calls.push(url);
+    if (url.indexOf('/api/match/join') !== -1) {
+      if (state.joinError) return mockResponse({ error: '服务器繁忙' }, 500);
+      return mockResponse(state.server);
+    }
+    if (url.indexOf('/api/match/cancel') !== -1) return mockResponse({ ok: true });
+    const m = url.match(/\/api\/match\/([^\/?]+)(?:\/([a-z]+))?/);
+    if (m) {
+      const id = m[1], act = m[2];
+      if (state.deletedIds && state.deletedIds[id]) return mockResponse({ error: '对局不存在' }, 404);
+      if (act === 'move') {
+        const b = JSON.parse((opts && opts.body) || '{}');
+        state.server.moves.push({ step: state.server.moves.length, side: b.side, name: b.name });
+        state.server.used.push(b.name);
+        if (state.server.moves.length >= 26) state.server.finished = true;
+        return mockResponse(state.server);
+      }
+      if (act === 'undo') {
+        const b = JSON.parse((opts && opts.body) || '{}');
+        let idx = state.server.moves.length - 1;
+        while (idx >= 0 && state.server.moves[idx].side !== b.side) idx--;
+        if (idx >= 0) state.server.moves = state.server.moves.slice(0, idx);
+        state.server.used = state.server.moves.map(function (x) { return x.name; });
+        return mockResponse(state.server);
+      }
+      if (act === 'restart') {
+        state.server.moves = []; state.server.used = []; state.server.finished = false;
+        return mockResponse(state.server);
+      }
+      if (act === 'close') return mockResponse({ ok: true });
+      if (act === 'finish') {
+        const b = JSON.parse((opts && opts.body) || '{}');
+        state.server.finished = true; state.server.winner = b.winner;
+        state.finishCalls = (state.finishCalls || 0) + 1;
+        return mockResponse(state.server);
+      }
+      if (!act) return mockResponse(state.server);
+    }
+    return Promise.reject(new Error('unexpected online url: ' + url));
+  };
+  return calls;
+}
+
+test('初始化：默认界面、4 种模式、6 个标签页、共享文档/人工队分数文本与静态区块完整', async () => {
   const ctx = createApp();
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  assert.strictEqual(ctx.document.getElementById('setup-panel').hidden, false);
-  assert.strictEqual(ctx.document.getElementById('draft-panel').hidden, true);
-  assert.strictEqual(ctx.document.querySelectorAll('#main-tabs .tab-btn').length, 6);
+  const doc = ctx.document, App = ctx.App;
+  assertNoErrors(ctx);
+  // 版本文件与前端版本一致
+  const versionFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
+  assert.strictEqual(versionFile.version, '0.09');
+  // 启动时的自动云拉取/版本检测走离线 mock，被拦截且不影响界面
+  assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/team_scores.csv') !== -1; }), 'cloud pull should be attempted at init');
+  assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/version.json') !== -1; }), 'update check should be attempted at init');
+  assert.strictEqual(ctx.networkCalls.every(function (u) { return u.indexOf(API_HOST) === 0; }), true, 'all init requests should target cloud base and be intercepted');
+  assert.strictEqual(doc.getElementById('update-banner'), null, 'no update banner when version check fails');
+  // 默认面板
+  assert.strictEqual(doc.getElementById('setup-panel').hidden, false);
+  assert.strictEqual(doc.getElementById('draft-panel').hidden, true);
+  assert.strictEqual(doc.getElementById('result-panel').hidden, true);
+  assert.strictEqual(doc.querySelectorAll('#main-tabs .tab-btn').length, 6);
+  const activeTab = doc.querySelector('#main-tabs .tab-btn.active');
+  assert.ok(activeTab && activeTab.dataset.tab === 'draft');
   // 猫娘杯图标：favicon 与页头图标都使用本地 猫娘.png（assets/catgirl1.png）
-  const iconLink = ctx.document.querySelector('link[rel="icon"]');
+  const iconLink = doc.querySelector('link[rel="icon"]');
   assert.ok(iconLink && iconLink.getAttribute('href') === 'assets/catgirl1.png');
-  const brandIcon = ctx.document.querySelector('.brand-icon');
+  const brandIcon = doc.querySelector('.brand-icon');
   assert.ok(brandIcon && brandIcon.getAttribute('src') === 'assets/catgirl1.png');
-  assert.ok(fs.existsSync(path.join(ROOT, 'assets', 'catgirl1.png')) && fs.statSync(path.join(ROOT, 'assets', 'catgirl1.png')).size > 10000);
-  assert.ok(ctx.document.querySelectorAll('#pool .char-btn').length === 0); // 未开局不渲染池
-  // 切换所有 tab 无报错
+  const iconFile = path.join(ROOT, 'assets', 'catgirl1.png');
+  assert.ok(fs.existsSync(iconFile) && fs.statSync(iconFile).size > 10000);
+  // 4 种模式与默认侧栏
+  const modeValues = Array.from(doc.querySelectorAll('input[name="play-mode"]')).map(function (r) { return r.value; });
+  assert.deepStrictEqual(modeValues, ['human', 'aivai', 'pvp', 'online']);
+  assert.strictEqual(doc.querySelector('input[name="play-mode"][value="human"]').checked, true);
+  assert.notStrictEqual(doc.getElementById('side-choice').style.display, 'none');
+  assert.strictEqual(doc.getElementById('online-choice').hidden, true);
+  assert.strictEqual(doc.getElementById('btn-cancel-match').hidden, true);
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始 BP');
+  // 未开局不渲染角色池
+  assert.strictEqual(doc.querySelectorAll('#pool .char-btn').length, 0);
+  assert.strictEqual(App.model.validTeams.size > 300, true, 'preset valid teams should be loaded');
+  // 所有 tab 可切换且显示对应面板
   ['records', 'weights', 'scores', 'reports', 'help', 'draft'].forEach(function (tab) {
-    const btn = ctx.document.querySelector('#main-tabs .tab-btn[data-tab="' + tab + '"]');
+    const btn = doc.querySelector('#main-tabs .tab-btn[data-tab="' + tab + '"]');
     btn.click();
     assert.ok(btn.classList.contains('active'));
+    assert.strictEqual(doc.getElementById('tab-' + tab).hidden, false);
   });
-  ctx.dom.window.close();
+  // 规则/说明文本（4 禁 9 选、26 步蛇形、BOSS 与环境说明）
+  const helpText = doc.getElementById('tab-help').textContent;
+  assert.ok(/各禁 4 名、各选 9 名/.test(helpText), 'help should state 4 bans / 9 picks');
+  assert.ok(/26 步/.test(helpText));
+  assert.ok(/飞廉之猩/.test(helpText) && /矩阵奇藏/.test(helpText));
+  assert.ok(doc.getElementById('tab-help').querySelectorAll('table.help-table tbody tr').length >= 5);
+  // 共享文档/人工队分数页文案与空状态
+  const scoresText = doc.getElementById('tab-scores').textContent;
+  assert.ok(/人工队分数/.test(scoresText) && /实测队伍（绝对可信）/.test(scoresText));
+  assert.ok(/上传单队分数/.test(scoresText) && /预测分数表/.test(scoresText));
+  assert.ok(/分数 ≥100 按结算分/.test(scoresText));
+  assert.strictEqual(doc.getElementById('btn-reset-team-scores'), null, 'clear-all button should be removed');
+  assert.strictEqual(doc.getElementById('team-scores-textarea'), null, 'old textarea upload UI should be removed');
+  assert.ok(/还没有人工录入的队伍/.test(doc.getElementById('team-manual-list').textContent));
+  // 记录/举报初始空状态
+  assert.ok(/还没有保存的 BP 记录/.test(doc.getElementById('records-list').textContent));
+  assert.ok(/还没有举报记录/.test(doc.getElementById('reports-list').textContent));
+  assert.ok(/暂无拉黑队伍/.test(doc.getElementById('blacklist-list').textContent));
+  // 人工队分数页：默认收起 22 个头像、展开全部 52 个
+  doc.querySelector('#main-tabs .tab-btn[data-tab="scores"]').click();
+  assert.strictEqual(doc.querySelectorAll('#manual-team-pool .manual-pool-char').length, 22);
+  assert.ok(/展开全部（\d+）/.test(doc.getElementById('btn-manual-pool-toggle').textContent));
+  doc.getElementById('btn-manual-pool-toggle').click();
+  const activeCount = App.model.raw.roster.filter(function (c) { return !c.removed; }).length;
+  assert.strictEqual(doc.querySelectorAll('#manual-team-pool .manual-pool-char').length, activeCount);
+  assert.strictEqual(doc.getElementById('btn-manual-pool-toggle').textContent, '收起');
+  // 权重表包含全部角色
+  doc.querySelector('#main-tabs .tab-btn[data-tab="weights"]').click();
+  assert.strictEqual(doc.querySelectorAll('#weight-table-body tr').length, App.model.raw.roster.length);
+  assertNoErrors(ctx);
 });
 
-test('人机对局 12 局完整流程：选先后手、点击选人、AI 自动应对、保存记录、标记靠谱', () => {
+test('人机对局 12 局完整流程：选先后手、点击选人、AI 自动应对、自动组队、保存记录、标记靠谱', async () => {
   const ctx = createApp();
-  const App = ctx.App;
+  const App = ctx.App, doc = ctx.document;
   const totalGames = 12;
   for (let g = 0; g < totalGames; g++) {
     const humanSide = g % 2 === 0 ? 'A' : 'B';
-    // 通过真实界面选择先后手并开局
-    const radio = ctx.document.querySelector('input[name="human-side"][value="' + humanSide + '"]');
-    radio.checked = true;
-    ctx.document.getElementById('btn-start').click();
+    startHuman(ctx, humanSide);
     assert.strictEqual(App.humanSide, humanSide);
     assert.strictEqual(App.aiSide, humanSide === 'A' ? 'B' : 'A');
-    assert.strictEqual(ctx.document.getElementById('setup-panel').hidden, true);
-    assert.strictEqual(ctx.document.getElementById('draft-panel').hidden, false);
+    assert.strictEqual(doc.getElementById('setup-panel').hidden, true);
+    assert.strictEqual(doc.getElementById('draft-panel').hidden, false);
 
     let humanClicks = 0, guard = 0;
     while (!App.draft.finished && guard < 40) {
@@ -98,16 +370,15 @@ test('人机对局 12 局完整流程：选先后手、点击选人、AI 自动�
       const act = App.draft.getNextAction();
       assert.ok(act, 'action should exist while not finished');
       if (act.side === App.humanSide) {
-        // 若当前轮到人类，界面应显示你的回合且池按钮可用
-        assert.ok(ctx.document.getElementById('status-turn').textContent.indexOf('你的回合') !== -1);
+        assert.ok(doc.getElementById('status-turn').textContent.indexOf('你的回合') !== -1);
         clickHumanAvailable(ctx, humanClicks + g);
         humanClicks++;
       } else {
-        // 正常情况下 AI 应该在点击后同步完成自己的所有回合，不应该停在这里
         throw new Error('Stopped on AI turn: ' + JSON.stringify(act));
       }
     }
     assert.ok(App.draft.finished, 'draft should finish');
+    // 显式点击「AI推荐一键填入」按钮，验证按钮可用并保持双方组队完整
     autoFillBuilders(ctx);
     assert.strictEqual(App.draft.picks.A.length, 9);
     assert.strictEqual(App.draft.picks.B.length, 9);
@@ -115,193 +386,205 @@ test('人机对局 12 局完整流程：选先后手、点击选人、AI 自动�
     assert.strictEqual(App.draft.bans.B.length, 4);
     const all = App.draft.bans.A.concat(App.draft.bans.B, App.draft.picks.A, App.draft.picks.B);
     assert.strictEqual(new Set(all).size, 26, '26 unique used chars');
-    // 人类实际点击次数 = 人类侧 ban4 + pick9 = 13（每次点击经过 AI 响应后到下一次）
     assert.strictEqual(humanClicks, 13, 'human should make 13 ban/pick clicks');
     // 结果面板
-    assert.strictEqual(ctx.document.getElementById('result-panel').hidden, false);
-    const summary = ctx.document.getElementById('result-summary').textContent;
-    assert.ok(/分/.test(summary));
-    const bansText = ctx.document.getElementById('result-bans').textContent;
-    App.draft.bans.A.concat(App.draft.bans.B).forEach(function (n) { assert.ok(bansText.indexOf(n) !== -1, 'bans shown in result: ' + n); });
-    assert.ok(ctx.document.querySelectorAll('#result-teams .build-char').length >= 20);
+    assert.strictEqual(doc.getElementById('result-panel').hidden, false);
+    assert.ok(/分/.test(doc.getElementById('result-summary').textContent));
+    const bansText = doc.getElementById('result-bans').textContent;
+    App.draft.bans.A.concat(App.draft.bans.B).forEach(function (n) {
+      assert.ok(bansText.indexOf(n) !== -1, 'bans shown in result: ' + n);
+    });
+    assert.strictEqual(doc.querySelectorAll('#result-bans .result-ban-chip').length, 8);
+    // 默认自动组队：双方各有 3 支队伍 × 3 人（+ 2 体力奶妈重复头像），至少 18 个角色块
+    assert.ok(doc.querySelectorAll('#result-teams .build-char').length >= 18);
+    ['A', 'B'].forEach(function (side) {
+      assert.ok(App.builders[side].teams.every(function (t) { return t.length === 3; }), side + ' should be auto-filled');
+      assert.strictEqual(doc.querySelectorAll('#builder-' + side + ' .team-slot .build-char').length, 9);
+      assert.strictEqual(doc.querySelectorAll('#builder-' + side + ' .team-box.tier-row').length, 3);
+      assert.ok(doc.querySelectorAll('#builder-' + side + ' .team-score-input').length === 3);
+    });
     assert.ok(isFinite(App.result.A.totalScore) && isFinite(App.result.B.totalScore));
     assert.ok(App.result.winProbA > 0 && App.result.winProbA < 1);
     // 保存记录
     const before = App.storage.loadRecords().length;
-    ctx.document.getElementById('record-note').value = '自动测试第 ' + (g + 1) + ' 局';
-    ctx.document.getElementById('btn-save-record').click();
+    doc.getElementById('record-note').value = '自动测试第 ' + (g + 1) + ' 局';
+    doc.getElementById('btn-save-record').click();
     const after = App.storage.loadRecords().length;
     assert.strictEqual(after, before + 1);
-    assert.strictEqual(ctx.document.getElementById('btn-save-record').disabled, true);
+    assert.strictEqual(doc.getElementById('btn-save-record').disabled, true);
     const saved = App.storage.loadRecords()[0];
     assert.strictEqual(saved.note, '自动测试第 ' + (g + 1) + ' 局');
     assert.strictEqual(saved.humanSide, humanSide);
     assert.strictEqual(saved.picks.A.length, 9);
     assert.strictEqual(saved.picks.B.length, 9);
+    assert.strictEqual(saved.bans.A.length, 4);
     assert.strictEqual(saved.history.length, 26);
+    assert.strictEqual(saved.assignmentA.orderedTeams.length, 3);
     // 再次点击已禁用按钮不会重复保存
-    ctx.document.getElementById('btn-save-record').click();
+    doc.getElementById('btn-save-record').click();
     assert.strictEqual(App.storage.loadRecords().length, after);
     // 通过「再来一局」回到初始面板
-    ctx.document.getElementById('btn-new-game').click();
-    assert.strictEqual(ctx.document.getElementById('setup-panel').hidden, false);
+    doc.getElementById('btn-new-game').click();
+    assert.strictEqual(doc.getElementById('setup-panel').hidden, false);
+    assert.strictEqual(doc.getElementById('result-panel').hidden, true);
   }
   // 记录列表 DOM 与存储一致
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  assert.strictEqual(ctx.document.querySelectorAll('#records-list .record-item').length, totalGames);
-  // 标记前 3 条靠谱并改备注
-  const cbs = ctx.document.querySelectorAll('#records-list .rec-trusted');
-  cbs[0].checked = true; cbs[0].dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  cbs[1].checked = true; cbs[1].dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  cbs[2].checked = true; cbs[2].dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  const trustedCount = App.storage.loadRecords().filter(r => r.trusted).length;
+  doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  assert.strictEqual(doc.querySelectorAll('#records-list .record-item').length, totalGames);
+  // 标记前 3 条靠谱
+  const cbs = doc.querySelectorAll('#records-list .rec-trusted');
+  assert.strictEqual(cbs.length, totalGames);
+  for (let i = 0; i < 3; i++) {
+    cbs[i].checked = true;
+    cbs[i].dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
+  }
+  const trustedCount = App.storage.loadRecords().filter(function (r) { return r.trusted; }).length;
   assert.strictEqual(trustedCount, 3);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  assertNoErrors(ctx);
 });
 
-test('权重录入：靠谱 BP 微调、手动编辑、重置、持久化', () => {
+test('权重录入：靠谱 BP 微调、手动编辑、重置、持久化', async () => {
   const ctx = createApp();
-  const App = ctx.App;
+  const App = ctx.App, doc = ctx.document;
   // 先制造 4 局记录并保存
   for (let g = 0; g < 4; g++) {
-    ctx.document.querySelector('input[name="human-side"][value="' + (g % 2 ? 'B' : 'A') + '"]').checked = true;
-    ctx.document.getElementById('btn-start').click();
-    let guard = 0, clicks = 0;
-    while (!App.draft.finished && guard < 40) {
-      guard++;
-      const act = App.draft.getNextAction();
-      if (act.side === App.humanSide) { clickHumanAvailable(ctx, g + clicks); clicks++; }
-      else throw new Error('unexpected AI stop');
-    }
-    autoFillBuilders(ctx);
-    ctx.document.getElementById('btn-save-record').click();
-    ctx.document.getElementById('btn-new-game').click();
+    startHuman(ctx, g % 2 ? 'B' : 'A');
+    playHumanToEnd(ctx, g);
+    doc.getElementById('btn-save-record').click();
+    doc.getElementById('btn-new-game').click();
   }
   // 切到权重页
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="weights"]').click();
-  const pickerBoxes = ctx.document.querySelectorAll('.trusted-pick');
+  doc.querySelector('#main-tabs .tab-btn[data-tab="weights"]').click();
+  const pickerBoxes = doc.querySelectorAll('.trusted-pick');
   assert.strictEqual(pickerBoxes.length, 4);
   // 勾选 2 条记录
   pickerBoxes[0].checked = true; pickerBoxes[1].checked = true;
   const before = JSON.stringify(App.model.weights);
-  ctx.document.getElementById('btn-apply-trusted').click();
+  doc.getElementById('btn-apply-trusted').click();
   const after = JSON.stringify(App.model.weights);
   assert.notStrictEqual(before, after, 'weights should change after applying trusted records');
-  assert.ok(/已根据 2 条记录调整/.test(ctx.document.getElementById('weight-status').textContent));
+  assert.ok(/已根据 2 条记录调整/.test(doc.getElementById('weight-status').textContent));
   const ov = App.storage.loadOverrides();
   assert.ok(Object.keys(ov).length > 0);
   // 权重表 input 值应与 model 一致
-  const firstInput = ctx.document.querySelector('.weight-input[data-name][data-field="base"]');
+  const firstInput = doc.querySelector('.weight-input[data-name][data-field="base"]');
   assert.ok(firstInput);
   assert.ok(Math.abs(parseFloat(firstInput.value) - App.model.weights[firstInput.dataset.name].base) < 1e-6);
   // 手动修改一个角色并保存
   const targetName = firstInput.dataset.name;
   firstInput.value = '12.34';
-  ctx.document.getElementById('btn-save-manual-weights').click();
+  doc.getElementById('btn-save-manual-weights').click();
   assert.ok(Math.abs(App.model.weights[targetName].base - 12.34) < 1e-6, 'manual weight should apply');
-  assert.ok(ctx.storage === undefined || true);
+  assert.ok(Math.abs(App.storage.loadOverrides()[targetName].base - 12.34) < 1e-6, 'manual weight should persist');
+  assert.ok(/已保存手动权重/.test(doc.getElementById('weight-status').textContent));
   // 重置
-  ctx.document.getElementById('btn-reset-weights').click();
+  doc.getElementById('btn-reset-weights').click();
   assert.strictEqual(App.model.weights[targetName].base, ctx.window.WuwaBP.Data.RAW.weights[targetName].base);
   assert.strictEqual(Object.keys(App.storage.loadOverrides()).length, 0);
+  assert.ok(/已重置为默认权重/.test(doc.getElementById('weight-status').textContent));
   // 新建一局时 AI 不报错
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="draft"]').click();
-  ctx.document.getElementById('btn-start').click();
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  doc.querySelector('#main-tabs .tab-btn[data-tab="draft"]').click();
+  startHuman(ctx, 'A');
+  playHumanToEnd(ctx, 0);
+  assertNoErrors(ctx);
 });
 
-test('导入导出：导出内容可在新实例中导入并还原记录与权重', () => {
+test('导入导出（文本）：记录、权重、人工队分数、黑名单、举报在新实例完整还原', async () => {
   const ctx = createApp();
-  const App = ctx.App;
-  ctx.document.getElementById('btn-start').click();
-  let guard = 0, clicks = 0;
-  while (!App.draft.finished && guard < 40) {
-    guard++;
-    const act = App.draft.getNextAction();
-    if (act.side === App.humanSide) { clickHumanAvailable(ctx, clicks); clicks++; }
-  }
-  autoFillBuilders(ctx);
-  ctx.document.getElementById('btn-save-record').click();
-  // 导出（写入文本域）
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  ctx.document.getElementById('btn-export-records').click();
-  const exported = ctx.document.getElementById('import-textarea').value;
-  assert.ok(exported.length > 50);
-  // 修改权重并导出全部
+  const App = ctx.App, doc = ctx.document;
+  setMode(ctx, 'aivai');
+  doc.getElementById('btn-start').click();
+  assert.strictEqual(App.draft.finished, true);
+  doc.getElementById('record-note').value = '文本导出测试';
+  doc.getElementById('btn-save-record').click();
+  assert.strictEqual(App.storage.loadRecords().length, 1);
+  // 写入权重、人工队分数、黑名单、举报（取合法库里的两支不同队伍）
+  const entries = Array.from(App.model.validTeams.values());
+  assert.ok(entries.length > 2);
+  const teamKeep = entries[0].members.slice();
+  const teamBan = entries[1].members.slice();
+  const keyKeep = teamKeep.slice().sort().join('|');
+  const keyBan = teamBan.slice().sort().join('|');
   App.model.setOverrides({ '景燃': { base: 9.99 } });
   App.storage.saveOverrides({ '景燃': { base: 9.99, f2: 1, f3: 1 } });
-  ctx.document.getElementById('btn-export-records').click();
-  const exported2 = ctx.document.getElementById('import-textarea').value;
+  App.storage.saveTeamScoreOverrides({ [keyKeep]: { dps: 9.9, score: 5648, source: '导入测试', updatedAt: '2026-02-01T00:00:00.000Z' } });
+  App.storage.saveTeamBlacklist({ [keyBan]: { reason: 'impossible', note: '导入拉黑', updatedAt: '2026-02-01T00:00:00.000Z' } });
+  App.storage.addReport({ team: teamBan, teamKey: keyBan, side: 'A', idx: 0, reason: 'impossible', note: '导入举报', action: 'blacklist' });
+  // 导出（写入文本域）
+  doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  doc.getElementById('btn-export-records').click();
+  const exported = doc.getElementById('import-textarea').value;
+  assert.ok(exported.length > 100);
+  const parsed = JSON.parse(exported);
+  assert.strictEqual(parsed.records.length, 1);
+  assert.ok(parsed.weightOverrides['景燃']);
+  assert.ok(parsed.teamScoreOverrides[keyKeep]);
+  assert.ok(parsed.teamBlacklist[keyBan]);
+  assert.strictEqual(parsed.teamReports.length, 1);
   // 在原实例中先删记录，再导入文本
   const rid = App.storage.loadRecords()[0].id;
   App.storage.deleteRecord(rid);
   assert.strictEqual(App.storage.loadRecords().length, 0);
-  ctx.document.getElementById('import-textarea').value = exported2;
-  ctx.document.getElementById('btn-import-text').click();
+  doc.getElementById('import-textarea').value = exported;
+  doc.getElementById('btn-import-text').click();
+  assert.ok(/导入成功：新增 1 条记录/.test(doc.getElementById('import-status').textContent), doc.getElementById('import-status').textContent);
   assert.strictEqual(App.storage.loadRecords().length, 1);
-  assert.ok(/导入成功/.test(ctx.document.getElementById('import-status').textContent));
   assert.ok(Math.abs(App.model.getWeight('景燃').base - 9.99) < 1e-6);
-  // 重启新实例模拟换设备：localStorage 不共享，但用文本可导入
+  // 重启新实例模拟换设备：用文本可完整导入
   const ctx2 = createApp();
-  ctx2.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  ctx2.document.getElementById('import-textarea').value = exported2;
-  ctx2.document.getElementById('btn-import-text').click();
-  assert.strictEqual(ctx2.App.storage.loadRecords().length, 1);
-  assert.ok(Math.abs(ctx2.App.model.getWeight('景燃').base - 9.99) < 1e-6);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  assert.strictEqual(ctx2.errors.length, 0, ctx2.errors.join('\n'));
-  ctx.dom.window.close();
-  ctx2.dom.window.close();
+  const App2 = ctx2.App, doc2 = ctx2.document;
+  doc2.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  doc2.getElementById('import-textarea').value = exported;
+  doc2.getElementById('btn-import-text').click();
+  assert.strictEqual(App2.storage.loadRecords().length, 1);
+  assert.strictEqual(App2.storage.loadRecords()[0].note, '文本导出测试');
+  assert.ok(Math.abs(App2.model.getWeight('景燃').base - 9.99) < 1e-6);
+  assert.ok(Math.abs(App2.model.teamPower(teamKeep).dps - 9.9) < 1e-6, 'team score override should restore');
+  assert.strictEqual(App2.model.teamPower(teamBan).valid, false, 'blacklist should restore');
+  doc2.querySelector('#main-tabs .tab-btn[data-tab="reports"]').click();
+  assert.strictEqual(doc2.querySelectorAll('#reports-list .record-item').length, 1);
+  assert.ok(doc2.getElementById('reports-list').textContent.indexOf('导入举报') !== -1);
+  assert.ok(doc2.getElementById('blacklist-list').textContent.indexOf(teamBan.join(' / ')) !== -1);
+  assertNoErrors(ctx);
+  assertNoErrors(ctx2);
 });
 
-test('边界情况：非人类回合/已用角色/重复点击无效操作不改变状态', () => {
+test('边界情况：非人类回合/已用角色/重复点击无效操作不改变状态', async () => {
   const ctx = createApp();
   const App = ctx.App;
-  ctx.document.querySelector('input[name="human-side"][value="B"]').checked = true; // 人类 B，AI A 先动
-  ctx.document.getElementById('btn-start').click();
-  // AI 作为 A 应该已经完成第 1 步（A ban），当前应轮到人类 B 的第 2 步
+  startHuman(ctx, 'B'); // 人类 B，AI A 先动
+  // AI 作为 A 应该已经完成第 1 步（A ban），当前应轮到人类 B
   assert.strictEqual(App.draft.history.length, 1);
   assert.strictEqual(App.draft.history[0].side, 'A');
-  // 人类非法点击已用角色
   const usedName = App.draft.history[0].name;
   assert.strictEqual(App.humanMove(usedName), false);
   assert.strictEqual(App.draft.history.length, 1);
-  // 人类合法点击
   const legalName = App.draft.legalMoves()[0];
   assert.strictEqual(App.humanMove(legalName), true);
-  // 现在若 AI 回合不应被人类接口抢占（通常 AI 已连续行动到人类回合）
   const act = App.draft.getNextAction();
   if (act && act.side !== App.humanSide) {
     assert.strictEqual(App.humanMove(App.draft.legalMoves()[0]), false);
   }
-  // 不存在的角色
   assert.strictEqual(App.humanMove('不存在的角色'), false);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  assertNoErrors(ctx);
 });
 
-test('头像资源：角色池与禁选板/结果面板均渲染本地头像，文件存在', () => {
+test('头像资源：角色池 52 人、禁选板与结果组队均渲染本地头像，文件存在', async () => {
   const ctx = createApp();
-  const App = ctx.App;
-  ctx.document.querySelector('input[name="human-side"][value="A"]').checked = true;
-  ctx.document.getElementById('btn-start').click();
-  // 默认收起，展开后看全部非已删角色
-  ctx.document.getElementById('btn-pool-toggle').click();
-  const poolButtons = Array.from(ctx.document.querySelectorAll('#pool .char-btn'));
+  const App = ctx.App, doc = ctx.document;
+  startHuman(ctx, 'A');
+  const activeCount = App.model.raw.roster.filter(function (c) { return !c.removed; }).length;
+  assert.strictEqual(activeCount, 52);
+  const poolButtons = Array.from(doc.querySelectorAll('#pool .char-btn'));
   assert.strictEqual(poolButtons.length, 52);
-  let avatarCount = 0;
   poolButtons.forEach(function (btn) {
     const img = btn.querySelector('img.char-avatar');
     assert.ok(img, 'pool button should have avatar img: ' + btn.dataset.name);
     assert.ok(/^assets\/avatars\/\d+\.webp$/.test(img.getAttribute('src')), 'bad avatar src: ' + img.getAttribute('src'));
     const filePath = path.join(ROOT, img.getAttribute('src'));
     assert.ok(fs.existsSync(filePath) && fs.statSync(filePath).size > 2000, 'avatar file missing/empty: ' + filePath);
-    avatarCount++;
   });
-  assert.strictEqual(avatarCount, 52);
-  // 走几步后禁选板应出现头像
+  // 走 4 步后禁选板应出现头像
   let clicks = 0, guard = 0;
   while (!App.draft.finished && guard < 40 && clicks < 4) {
     guard++;
@@ -309,9 +592,9 @@ test('头像资源：角色池与禁选板/结果面板均渲染本地头像，�
     if (act.side === App.humanSide) { clickHumanAvailable(ctx, clicks); clicks++; }
     else throw new Error('unexpected AI stop');
   }
-  const slotImgs = ctx.document.querySelectorAll('#boards .slot-avatar');
+  const slotImgs = doc.querySelectorAll('#boards .slot-avatar');
   assert.ok(slotImgs.length >= 2, 'board slots should show avatars, got ' + slotImgs.length);
-  // 完成整局，结果面板分队成员应有头像
+  // 完成整局，结果面板组队成员应有头像
   guard = 0;
   while (!App.draft.finished && guard < 40) {
     guard++;
@@ -320,18 +603,27 @@ test('头像资源：角色池与禁选板/结果面板均渲染本地头像，�
   }
   assert.ok(App.draft.finished);
   autoFillBuilders(ctx);
-  const resultImgs = ctx.document.querySelectorAll('#result-teams .build-char img');
-  assert.ok(resultImgs.length >= 20, 'result panel should show member avatars, got ' + resultImgs.length);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  const resultImgs = doc.querySelectorAll('#result-teams .build-char img');
+  assert.ok(resultImgs.length >= 18, 'result panel should show member avatars, got ' + resultImgs.length);
+  resultImgs.forEach(function (img) {
+    const src = img.getAttribute('src');
+    assert.ok(/^assets\/avatars\/\d+\.webp$/.test(src), 'result avatar src invalid: ' + src);
+    assert.ok(fs.existsSync(path.join(ROOT, src)), 'result avatar file missing: ' + src);
+  });
+  assertNoErrors(ctx);
 });
 
-test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框/大头像、角色池阶段反馈与结算禁用大头像', () => {
+test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框、棋盘 BAN(4)/PICK(9) 标签与角色池反馈', async () => {
   const ctx = createApp();
-  const App = ctx.App;
-  const doc = ctx.document;
-  ctx.document.querySelector('input[name="human-side"][value="A"]').checked = true;
-  doc.getElementById('btn-start').click();
+  const App = ctx.App, doc = ctx.document;
+  startHuman(ctx, 'A');
+  // 0.08 棋盘标签：4 禁 9 选
+  ['A', 'B'].forEach(function (side) {
+    const labels = Array.from(doc.querySelectorAll('#board-' + side + ' .slot-row-label')).map(function (el) { return el.textContent; });
+    assert.deepStrictEqual(labels, ['BAN（4）', 'PICK（9）'], side + ' board labels should be BAN(4)/PICK(9)');
+    assert.strictEqual(doc.querySelectorAll('#bans-' + side + ' .slot.ban-slot').length, 4);
+    assert.strictEqual(doc.querySelectorAll('#picks-' + side + ' .slot.pick-slot').length, 9);
+  });
   let clicks = 0, guard = 0, sawBanPhase = false, sawPickPhase = false, filledBanSeen = false;
   while (!App.draft.finished && guard < 60) {
     guard++;
@@ -353,7 +645,10 @@ test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框/大头像、角
       const banSlots = doc.querySelectorAll('#bans-A .slot.ban-slot');
       assert.strictEqual(banSlots.length, 4);
       assert.ok(doc.getElementById('bans-A').querySelectorAll('.slot.ban-slot.filled img.slot-avatar.ban-avatar').length >= 1 || App.draft.bans.A.length === 0);
-      if (doc.getElementById('bans-A').querySelectorAll('.slot.ban-slot.filled img.slot-avatar.ban-avatar').length > 0) { filledBanSeen = true; assert.ok(doc.querySelector('#bans-A .ban-x')); }
+      if (doc.getElementById('bans-A').querySelectorAll('.slot.ban-slot.filled img.slot-avatar.ban-avatar').length > 0) {
+        filledBanSeen = true;
+        assert.ok(doc.querySelector('#bans-A .ban-x'));
+      }
     } else {
       sawPickPhase = true;
       assert.strictEqual(act.action, 'pick');
@@ -369,7 +664,6 @@ test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框/大头像、角
     }
     clickHumanAvailable(ctx, clicks);
     clicks++;
-    // 如果刚完成一次 BAN，下一步可能已经切回人类或切到 PICK
     if (App.draft.bans.A.length > 0 && !App.draft.finished) {
       const imgs = doc.querySelectorAll('#bans-A .slot.ban-slot.filled img.slot-avatar.ban-avatar');
       if (imgs.length > 0) filledBanSeen = true;
@@ -377,6 +671,7 @@ test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框/大头像、角
   }
   assert.ok(App.draft.finished, 'draft should finish');
   assert.ok(sawBanPhase && sawPickPhase, 'should see both ban and pick phases');
+  assert.ok(filledBanSeen, 'should see filled ban avatar');
   // 结算页禁用区：8 个大头像红框 + 角色名
   const chips = doc.querySelectorAll('#result-bans .result-ban-chip');
   assert.strictEqual(chips.length, 8, 'result should show 8 big ban avatars');
@@ -386,16 +681,13 @@ test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框/大头像、角
   // 样式表确认：禁用栏红框 + 大头像规则存在
   const css = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
   assert.ok(css.indexOf('.ban-row-active') !== -1 && /\.slot\.ban-slot \.slot-avatar[^}]*width:\s*64px/.test(css), 'big ban avatar CSS should exist');
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  assertNoErrors(ctx);
 });
 
-test('撤回与重开：侧栏按钮、人机撤回最近人类决策及 AI 应对、双人撤回一步、重开重置、AI 对局禁用撤回', () => {
+test('撤回与重开：人机撤回、双人撤回一步、重开确认、AI 对局禁用撤回', async () => {
   const ctx = createApp();
-  const App = ctx.App, doc = ctx.document;
-  doc.querySelector('input[name="human-side"][value="A"]').checked = true;
-  doc.getElementById('btn-start').click();
-  // 按钮在右侧 AI 前五选侧栏内
+  const App = ctx.App, doc = ctx.document, win = ctx.window;
+  startHuman(ctx, 'A');
   const aside = doc.getElementById('ai-top5-card');
   const undoBtn = doc.getElementById('btn-undo-draft');
   const restartBtn = doc.getElementById('btn-restart-draft');
@@ -408,7 +700,6 @@ test('撤回与重开：侧栏按钮、人机撤回最近人类决策及 AI 应�
   firstBtn.click();
   assert.ok(App.draft.history.length >= 1);
   assert.strictEqual(undoBtn.disabled, false);
-  const afterFirstHist = App.draft.history.length;
   // 撤回：回到第一步之前（人类 BAN 与 AI 应对一起撤销）
   undoBtn.click();
   assert.strictEqual(App.draft.history.length, 0);
@@ -417,13 +708,13 @@ test('撤回与重开：侧栏按钮、人机撤回最近人类决策及 AI 应�
   assert.strictEqual(App.draft.getNextAction().action, 'ban');
   assert.strictEqual(undoBtn.disabled, true);
   assert.ok(!App.draft.used.has(firstName), 'undone character should be usable again');
-  assert.ok(doc.querySelector('#pool .char-btn[data-name="' + firstName + '"]:not([disabled])'), 'pool button should be enabled after undo');
+  assert.ok(doc.querySelector('#pool .char-btn[data-name="' + firstName + '"]:not([disabled])'));
   assert.strictEqual(App.top5Log.length, 0);
   // 连走两次人类操作，再撤回只撤到上一次人类回合之前
   clickHumanAvailable(ctx, 0);
-  const btn2 = doc.querySelector('#pool .char-btn:not([disabled])');
-  const secondName = btn2.dataset.name;
-  btn2.click();
+  const secondBtn = doc.querySelector('#pool .char-btn:not([disabled])');
+  const secondName = secondBtn.dataset.name;
+  secondBtn.click();
   const hist2 = App.draft.history.length;
   assert.ok(hist2 >= 2);
   assert.strictEqual(App.top5Log.length, hist2);
@@ -442,10 +733,9 @@ test('撤回与重开：侧栏按钮、人机撤回最近人类决策及 AI 应�
   assert.strictEqual(doc.getElementById('draft-panel').hidden, false);
   assert.strictEqual(doc.getElementById('result-panel').hidden, true);
   assert.strictEqual(undoBtn.disabled, true);
-  // 双人 BP：撤回只撤一步，重开保持双人模式
+  // 双人 BP：撤回只撤一步；重开需确认（取消则不重置）
   App.showSetup();
-  const pvpRadio = doc.querySelector('input[name="play-mode"][value="pvp"]');
-  pvpRadio.checked = true; pvpRadio.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
+  setMode(ctx, 'pvp');
   doc.getElementById('btn-start').click();
   assert.strictEqual(App.mode, 'pvp');
   doc.querySelector('#pool .char-btn:not([disabled])').click();
@@ -454,213 +744,202 @@ test('撤回与重开：侧栏按钮、人机撤回最近人类决策及 AI 应�
   doc.getElementById('btn-undo-draft').click();
   assert.strictEqual(App.draft.history.length, 1);
   assert.strictEqual(App.draft.getNextAction().actionIndex, 1);
+  const confirms = [];
+  let confirmAnswer = false;
+  win.confirm = function (msg) { confirms.push(msg); return confirmAnswer; };
   doc.getElementById('btn-restart-draft').click();
+  assert.strictEqual(confirms.length, 1, 'pvp restart should ask confirm');
+  assert.ok(/确定要重开吗/.test(confirms[0]), confirms[0]);
+  assert.strictEqual(App.draft.history.length, 1, 'declined restart keeps draft');
+  confirmAnswer = true;
+  doc.getElementById('btn-restart-draft').click();
+  assert.strictEqual(confirms.length, 2);
   assert.strictEqual(App.mode, 'pvp');
   assert.strictEqual(App.draft.history.length, 0);
   // AI vs AI：自动完成，不支持撤回
   App.showSetup();
-  const aiRadio = doc.querySelector('input[name="play-mode"][value="aivai"]');
-  aiRadio.checked = true; aiRadio.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
+  setMode(ctx, 'aivai');
   doc.getElementById('btn-start').click();
   assert.strictEqual(App.draft.finished, true);
   assert.strictEqual(App.undoLastMove(), false, 'aivai should not allow undo');
   assert.strictEqual(App.draft.finished, true);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  assertNoErrors(ctx);
 });
 
-test('AI vs AI 模式：双方自动禁选、自动出结果并可保存记录', () => {
+test('AI vs AI 模式：双方自动禁选、自动出结果并可保存记录、录入权重', async () => {
   const ctx = createApp();
-  const App = ctx.App;
-  const modeRadio = ctx.document.querySelector('input[name="play-mode"][value="aivai"]');
-  assert.ok(modeRadio, 'AI vs AI mode radio should exist');
-  modeRadio.checked = true;
-  modeRadio.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  ctx.document.getElementById('btn-start').click();
+  const App = ctx.App, doc = ctx.document;
+  setMode(ctx, 'aivai');
+  doc.getElementById('btn-start').click();
   assert.strictEqual(App.mode, 'aivai');
   assert.strictEqual(App.humanSide, null);
   assert.strictEqual(App.draft.finished, true);
   assert.strictEqual(App.draft.history.length, 26);
   assert.strictEqual(App.draft.picks.A.length, 9);
   assert.strictEqual(App.draft.picks.B.length, 9);
-  assert.strictEqual(ctx.document.getElementById('result-panel').hidden, false);
-  assert.ok(ctx.document.getElementById('result-sub').textContent.indexOf('AI vs AI') !== -1);
-  const bansText = ctx.document.getElementById('result-bans').textContent;
+  assert.strictEqual(App.draft.bans.A.length, 4);
+  assert.strictEqual(App.draft.bans.B.length, 4);
+  assert.strictEqual(doc.getElementById('result-panel').hidden, false);
+  assert.ok(doc.getElementById('result-sub').textContent.indexOf('AI vs AI') !== -1);
+  const bansText = doc.getElementById('result-bans').textContent;
   App.draft.bans.A.concat(App.draft.bans.B).forEach(function (n) { assert.ok(bansText.indexOf(n) !== -1, 'bans should be shown: ' + n); });
+  assert.ok(doc.querySelectorAll('#result-teams .build-char').length >= 18);
   // 人类接口在 AI vs AI 模式下不可操作
   assert.strictEqual(App.humanMove(App.draft.legalMoves()[0]), false);
-  // 保存记录
-  ctx.document.getElementById('record-note').value = 'AI 对局记录';
-  ctx.document.getElementById('btn-save-record').click();
+  // 保存记录（默认自动组队可直接保存）
+  doc.getElementById('record-note').value = 'AI 对局记录';
+  doc.getElementById('btn-save-record').click();
   const rec = App.storage.loadRecords()[0];
   assert.ok(rec && rec.humanSide === null && rec.picks.A.length === 9 && rec.picks.B.length === 9);
   // 记录页正常显示
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  assert.ok(/AI vs AI/.test(ctx.document.getElementById('records-list').textContent));
+  doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  assert.ok(/AI vs AI/.test(doc.getElementById('records-list').textContent));
   // 权重录入正常（胜者使用 record.winnerSide，不依赖 humanSide）
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="weights"]').click();
-  assert.strictEqual(ctx.document.querySelectorAll('.trusted-pick').length, 1);
-  ctx.document.querySelector('.trusted-pick').checked = true;
-  ctx.document.getElementById('btn-apply-trusted').click();
+  doc.querySelector('#main-tabs .tab-btn[data-tab="weights"]').click();
+  assert.strictEqual(doc.querySelectorAll('.trusted-pick').length, 1);
+  doc.querySelector('.trusted-pick').checked = true;
+  doc.getElementById('btn-apply-trusted').click();
   assert.ok(Object.keys(App.storage.loadOverrides()).length > 0);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  assertNoErrors(ctx);
 });
 
-test('导入导出 UI：下载触发、文件导入(FileReader)、非法内容提示、重复/坏记录、完整还原', async () => {
+test('导入导出 UI：下载触发、文件导入(FileReader)、非法内容提示、重复导入与完整还原', async () => {
   const ctx = createApp();
-  const App = ctx.App;
-  // 先玩一局并保存，写备注 + 标靠谱
-  ctx.document.querySelector('input[name="human-side"][value="A"]').checked = true;
-  ctx.document.getElementById('btn-start').click();
-  let guard = 0, clicks = 0;
-  while (!App.draft.finished && guard < 40) {
-    guard++;
-    const act = App.draft.getNextAction();
-    if (act.side === App.humanSide) { clickHumanAvailable(ctx, clicks); clicks++; }
-    else throw new Error('unexpected AI stop');
-  }
-  autoFillBuilders(ctx);
-  ctx.document.getElementById('record-note').value = '导出测试备注';
-  ctx.document.getElementById('btn-save-record').click();
+  const App = ctx.App, doc = ctx.document;
+  setMode(ctx, 'aivai');
+  doc.getElementById('btn-start').click();
+  doc.getElementById('record-note').value = '导出测试备注';
+  doc.getElementById('btn-save-record').click();
+  assert.strictEqual(App.storage.loadRecords().length, 1);
   // 标靠谱 + 手动改权重
   App.storage.updateRecord(App.storage.loadRecords()[0].id, { trusted: true });
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="weights"]').click();
-  const inp = ctx.document.querySelector('.weight-input[data-field="base"]');
+  doc.querySelector('#main-tabs .tab-btn[data-tab="weights"]').click();
+  const inp = doc.querySelector('.weight-input[data-field="base"]');
   const targetName = inp.dataset.name;
   inp.value = '9.87';
-  ctx.document.getElementById('btn-save-manual-weights').click();
+  doc.getElementById('btn-save-manual-weights').click();
   // 导出：验证文本域内容 + 下载路径（stub Blob URL 与 a.click）
-  let downloaded = 0;
-  ctx.window.URL.createObjectURL = function () { return 'blob:mock'; };
-  ctx.window.URL.revokeObjectURL = function () {};
-  ctx.window.HTMLAnchorElement.prototype.click = function () { downloaded++; };
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  ctx.document.getElementById('btn-export-records').click();
-  assert.strictEqual(downloaded, 1, 'download anchor should be clicked once');
-  const exported = ctx.document.getElementById('import-textarea').value;
+  const downloads = stubDownloads(ctx);
+  doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  doc.getElementById('btn-export-records').click();
+  assert.strictEqual(downloads.length, 1, 'download anchor should be clicked once');
+  assert.ok(/^wuwa_bp_records_\d+\.json$/.test(downloads[0]), downloads[0]);
+  const exported = doc.getElementById('import-textarea').value;
   const parsed = JSON.parse(exported);
   assert.strictEqual(parsed.records.length, 1);
   assert.strictEqual(parsed.records[0].note, '导出测试备注');
   assert.strictEqual(parsed.records[0].trusted, true);
+  assert.strictEqual(parsed.records[0].picks.A.length, 9);
   assert.ok(Math.abs(parsed.weightOverrides[targetName].base - 9.87) < 1e-6);
   // 非法 JSON 导入：提示错误，不改变记录/权重
-  ctx.document.getElementById('import-textarea').value = '{bad json';
-  ctx.document.getElementById('btn-import-text').click();
-  assert.ok(/导入失败/.test(ctx.document.getElementById('import-status').textContent));
+  doc.getElementById('import-textarea').value = '{bad json';
+  doc.getElementById('btn-import-text').click();
+  assert.ok(/导入失败/.test(doc.getElementById('import-status').textContent));
   assert.strictEqual(App.storage.loadRecords().length, 1);
   assert.ok(Math.abs(App.model.getWeight(targetName).base - 9.87) < 1e-6);
   // 非法结构
-  ctx.document.getElementById('import-textarea').value = '[]';
-  ctx.document.getElementById('btn-import-text').click();
-  assert.ok(/导入失败/.test(ctx.document.getElementById('import-status').textContent));
+  doc.getElementById('import-textarea').value = '[]';
+  doc.getElementById('btn-import-text').click();
+  assert.ok(/导入失败/.test(doc.getElementById('import-status').textContent));
   assert.strictEqual(App.storage.loadRecords().length, 1);
   // 重复导入：不新增
-  ctx.document.getElementById('import-textarea').value = exported;
-  ctx.document.getElementById('btn-import-text').click();
-  assert.ok(/新增 0 条/.test(ctx.document.getElementById('import-status').textContent));
+  doc.getElementById('import-textarea').value = exported;
+  doc.getElementById('btn-import-text').click();
+  assert.ok(/新增 0 条/.test(doc.getElementById('import-status').textContent), doc.getElementById('import-status').textContent);
+  assert.ok(/1 条重复记录/.test(doc.getElementById('import-status').textContent));
   assert.strictEqual(App.storage.loadRecords().length, 1);
   // 清空记录后通过文件输入导入（FileReader 异步）
-  const rid = App.storage.loadRecords()[0].id;
-  App.storage.deleteRecord(rid);
+  App.storage.deleteRecord(App.storage.loadRecords()[0].id);
   App.renderRecords();
-  const fileInput = ctx.document.getElementById('file-import-records');
+  const fileInput = doc.getElementById('file-import-records');
   const file = new ctx.window.File([exported], 'bp_records.json', { type: 'application/json' });
   Object.defineProperty(fileInput, 'files', { value: [file], configurable: true });
   fileInput.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  await new Promise(function (resolve) { setTimeout(resolve, 80); });
+  await tick(100);
   assert.strictEqual(App.storage.loadRecords().length, 1, 'file import should restore record');
-  assert.ok(/导入成功/.test(ctx.document.getElementById('import-status').textContent));
+  assert.ok(/导入成功/.test(doc.getElementById('import-status').textContent));
   assert.strictEqual(App.storage.loadRecords()[0].note, '导出测试备注');
   assert.strictEqual(App.storage.loadRecords()[0].trusted, true);
   assert.ok(Math.abs(App.model.getWeight(targetName).base - 9.87) < 1e-6);
   // 新建实例导入同一份导出：记录、备注、靠谱、权重完整还原
   const ctx2 = createApp();
-  ctx2.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  ctx2.document.getElementById('import-textarea').value = exported;
-  ctx2.document.getElementById('btn-import-text').click();
-  assert.strictEqual(ctx2.App.storage.loadRecords().length, 1);
-  const rec2 = ctx2.App.storage.loadRecords()[0];
+  const App2 = ctx2.App, doc2 = ctx2.document;
+  doc2.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  doc2.getElementById('import-textarea').value = exported;
+  doc2.getElementById('btn-import-text').click();
+  assert.strictEqual(App2.storage.loadRecords().length, 1);
+  const rec2 = App2.storage.loadRecords()[0];
   assert.strictEqual(rec2.note, '导出测试备注');
   assert.strictEqual(rec2.trusted, true);
-  assert.ok(Math.abs(ctx2.App.model.getWeight(targetName).base - 9.87) < 1e-6);
-  // 记录 UI 显示备注与靠谱状态
-  const noteInput = ctx2.document.querySelector('.rec-note');
-  const trustedCb = ctx2.document.querySelector('.rec-trusted');
-  assert.strictEqual(noteInput.value, '导出测试备注');
-  assert.strictEqual(trustedCb.checked, true);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  assert.strictEqual(ctx2.errors.length, 0, ctx2.errors.join('\n'));
-  ctx.dom.window.close();
-  ctx2.dom.window.close();
+  assert.ok(Math.abs(App2.model.getWeight(targetName).base - 9.87) < 1e-6);
+  assert.strictEqual(doc2.querySelector('.rec-note').value, '导出测试备注');
+  assert.strictEqual(doc2.querySelector('.rec-trusted').checked, true);
+  assertNoErrors(ctx);
+  assertNoErrors(ctx2);
 });
 
-test('AI 胜率前五选：人机每步与 AI vs AI 全程都展示前五名及胜率，结果页可查看每步记录', () => {
+test('AI 胜率前五选：人机每步与 AI vs AI 全程都展示前五名及胜率，结果页可查看每步记录', async () => {
   const ctx = createApp();
-  const App = ctx.App;
-  ctx.document.querySelector('input[name="human-side"][value="A"]').checked = true;
-  ctx.document.getElementById('btn-start').click();
+  const App = ctx.App, doc = ctx.document;
+  startHuman(ctx, 'A');
   // 布局：AI 前五选竖排放在角色池右侧（同一 play-row 内）
-  const playRow = ctx.document.getElementById('play-row');
+  const playRow = doc.getElementById('play-row');
   assert.ok(playRow, 'play-row wrapper should exist');
-  assert.ok(playRow.contains(ctx.document.getElementById('pool-card')), 'pool should be inside play-row');
-  assert.ok(playRow.contains(ctx.document.getElementById('ai-top5-card')), 'top5 should be inside play-row');
-  assert.strictEqual(ctx.document.getElementById('ai-top5-card').tagName, 'ASIDE');
-  assert.strictEqual(ctx.document.getElementById('ai-top5-card').parentElement, playRow);
+  assert.ok(playRow.contains(doc.getElementById('pool-card')), 'pool should be inside play-row');
+  assert.ok(playRow.contains(doc.getElementById('ai-top5-card')), 'top5 should be inside play-row');
+  assert.strictEqual(doc.getElementById('ai-top5-card').tagName, 'ASIDE');
+  assert.strictEqual(doc.getElementById('ai-top5-card').parentElement, playRow);
   const draftCss = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
   assert.ok(/\.play-row\s*\{[^}]*grid-template-columns:\s*minmax\(0,\s*1fr\)\s+320px/.test(draftCss), 'pool and top5 should sit side-by-side');
   assert.ok(/\.top5-list\s*\{[^}]*flex-direction:\s*column/.test(draftCss), 'top5 list should be vertical');
-  // 开局人类回合：面板直接显示 5 个候选
-  let items = Array.from(ctx.document.querySelectorAll('#ai-top5 .top5-item'));
-  assert.strictEqual(items.length, 5);
-  items.forEach(function (li) {
+  // 前五选异步渲染（setTimeout 0）：等一拍再检查
+  await tick(20);
+  function top5Items() { return Array.from(doc.querySelectorAll('#ai-top5 .top5-item')); }
+  assert.strictEqual(top5Items().length, 5, 'human turn should render 5 top picks');
+  top5Items().forEach(function (li) {
     assert.ok(/\d+\.\d+%/.test(li.textContent), 'should show win prob: ' + li.textContent);
     assert.ok(li.querySelector('img.member-avatar'), 'should show avatar');
   });
-  // 前五胜率降序
-  const probs = items.map(function (li) { return parseFloat(li.querySelector('.top5-prob').textContent); });
+  const probs = top5Items().map(function (li) { return parseFloat(li.querySelector('.top5-prob').textContent); });
   for (let i = 1; i < probs.length; i++) assert.ok(probs[i - 1] >= probs[i] - 1e-9);
-  // 走完整局，日志里每一步（人+AI）都出现 AI前五
+  // 走完整局，每步人类回合都展示 5 个候选
   let clicks = 0, guard = 0;
   while (!App.draft.finished && guard < 40) {
     guard++;
     const act = App.draft.getNextAction();
     if (act.side === App.humanSide) {
-      // 人类回合面板也要展示最新前五
-      assert.strictEqual(ctx.document.querySelectorAll('#ai-top5 .top5-item').length, 5);
-      clickHumanAvailable(ctx, clicks); clicks++;
+      await tick(20);
+      assert.strictEqual(top5Items().length, 5, 'each human turn should show 5 candidates');
+      clickHumanAvailable(ctx, clicks);
+      clicks++;
     } else throw new Error('unexpected AI stop');
   }
-  const logText = ctx.document.getElementById('draft-log').textContent;
+  assert.ok(App.draft.finished);
+  await tick(20);
+  const logText = doc.getElementById('draft-log').textContent;
   const occurrences = (logText.match(/AI前五：/g) || []).length;
   assert.strictEqual(occurrences, 26, 'top5 should be logged for all 26 actions, got ' + occurrences);
-  const resLines = ctx.document.querySelectorAll('#result-top5-list .rt5-line');
+  const resLines = doc.querySelectorAll('#result-top5-list .rt5-line');
   assert.strictEqual(resLines.length, 26, 'result top5 list should have 26 steps, got ' + resLines.length);
   assert.ok(/\d+\.\d+%/.test(resLines[0].textContent));
   // AI vs AI：结果页同样展示 26 步前五
-  ctx.document.getElementById('btn-new-game').click();
-  const modeRadio = ctx.document.querySelector('input[name="play-mode"][value="aivai"]');
-  modeRadio.checked = true;
-  modeRadio.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  ctx.document.getElementById('btn-start').click();
+  doc.getElementById('btn-new-game').click();
+  setMode(ctx, 'aivai');
+  doc.getElementById('btn-start').click();
   assert.strictEqual(App.draft.finished, true);
-  const aiLines = ctx.document.querySelectorAll('#result-top5-list .rt5-line');
-  assert.strictEqual(aiLines.length, 26);
-  assert.ok(/AI前五：/.test(ctx.document.getElementById('draft-log').textContent));
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  await tick(20);
+  assert.strictEqual(doc.querySelectorAll('#result-top5-list .rt5-line').length, 26);
+  assert.ok(/AI前五：/.test(doc.getElementById('draft-log').textContent));
+  assertNoErrors(ctx);
 });
 
-test('双人 BP 模式：双方都由人选、无 AI 自动行动、可记录实战分数与保存记录', () => {
+test('双人 BP 模式：双方都由人选、无 AI 自动行动、可记录实战分数与保存记录、导入导出', async () => {
   const ctx = createApp();
-  const App = ctx.App;
-  const pvpRadio = ctx.document.querySelector('input[name="play-mode"][value="pvp"]');
-  assert.ok(pvpRadio, 'pvp mode radio should exist');
-  pvpRadio.checked = true;
-  pvpRadio.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  assert.strictEqual(ctx.document.getElementById('side-choice').style.display, 'none');
-  assert.strictEqual(ctx.document.getElementById('btn-start').textContent, '开始双人 BP');
-  ctx.document.getElementById('btn-start').click();
+  const App = ctx.App, doc = ctx.document;
+  setMode(ctx, 'pvp');
+  assert.strictEqual(doc.getElementById('side-choice').style.display, 'none');
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始双人 BP');
+  doc.getElementById('btn-start').click();
   assert.strictEqual(App.mode, 'pvp');
   assert.strictEqual(App.humanSide, null);
   assert.strictEqual(App.aiSide, null);
@@ -669,8 +948,9 @@ test('双人 BP 模式：双方都由人选、无 AI 自动行动、可记录实
     guard++;
     const before = App.draft.history.length;
     const act = App.draft.getNextAction();
-    assert.ok(ctx.document.getElementById('status-turn').textContent.indexOf('双人 BP：轮到 ' + act.side + ' 方') !== -1);
-    assert.strictEqual(ctx.document.querySelectorAll('#ai-top5 .top5-item').length, 5);
+    assert.ok(doc.getElementById('status-turn').textContent.indexOf('双人 BP：轮到 ' + act.side + ' 方') !== -1);
+    await tick(10);
+    assert.strictEqual(doc.querySelectorAll('#ai-top5 .top5-item').length, 5);
     assert.strictEqual(App.humanMove('不存在的角色'), false);
     clickHumanAvailable(ctx, clicks + guard * 3);
     // 每次点击只推进 1 个动作，不出现 AI 自动行动
@@ -679,26 +959,26 @@ test('双人 BP 模式：双方都由人选、无 AI 自动行动、可记录实
   }
   assert.strictEqual(clicks, 26, 'pvp requires 26 manual actions');
   assert.strictEqual(App.draft.finished, true);
-  assert.strictEqual(ctx.document.getElementById('result-panel').hidden, false);
-  autoFillBuilders(ctx);
-  assert.ok(ctx.document.getElementById('result-sub').textContent.indexOf('双人 BP') !== -1);
-  assert.strictEqual(ctx.document.querySelectorAll('#result-top5-list .rt5-line').length, 26);
-  // 填实战分数并保存
-  ctx.document.getElementById('record-note').value = '双人测试';
-  ctx.document.getElementById('manual-score-a').value = '5123';
-  ctx.document.getElementById('manual-score-b').value = '4877';
-  ctx.document.getElementById('btn-save-record').click();
+  assert.strictEqual(doc.getElementById('result-panel').hidden, false);
+  await tick(10);
+  assert.ok(doc.getElementById('result-sub').textContent.indexOf('双人 BP') !== -1);
+  assert.strictEqual(doc.querySelectorAll('#result-top5-list .rt5-line').length, 26);
+  // 默认自动组队完整，填实战分数并保存
+  doc.getElementById('record-note').value = '双人测试';
+  doc.getElementById('manual-score-a').value = '5123';
+  doc.getElementById('manual-score-b').value = '4877';
+  doc.getElementById('btn-save-record').click();
   const rec = App.storage.loadRecords()[0];
   assert.strictEqual(rec.mode, 'pvp');
   assert.strictEqual(rec.humanSide, null);
   assert.deepStrictEqual(JSON.parse(JSON.stringify(rec.manualScores)), { A: 5123, B: 4877 });
   assert.strictEqual(rec.note, '双人测试');
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  const recText = ctx.document.getElementById('records-list').textContent;
-  assert.ok(recText.indexOf('双人 BP') !== -1 && recText.indexOf('实战 5123 : 4877') !== -1);
+  doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  const recText = doc.getElementById('records-list').textContent;
+  assert.ok(recText.indexOf('双人 BP') !== -1 && recText.indexOf('实战 5123 : 4877') !== -1, recText.slice(0, 300));
   // 双人 BP 记录导出/导入后 mode 与实战分数保留
-  ctx.document.getElementById('btn-export-records').click();
-  const exported = ctx.document.getElementById('import-textarea').value;
+  doc.getElementById('btn-export-records').click();
+  const exported = doc.getElementById('import-textarea').value;
   const ctx2 = createApp();
   ctx2.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
   ctx2.document.getElementById('import-textarea').value = exported;
@@ -707,363 +987,442 @@ test('双人 BP 模式：双方都由人选、无 AI 自动行动、可记录实
   assert.strictEqual(rec2.mode, 'pvp');
   assert.strictEqual(rec2.note, '双人测试');
   assert.deepStrictEqual(JSON.parse(JSON.stringify(rec2.manualScores)), { A: 5123, B: 4877 });
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  assert.strictEqual(ctx2.errors.length, 0, ctx2.errors.join('\n'));
-  ctx.dom.window.close();
-  ctx2.dom.window.close();
+  assertNoErrors(ctx);
+  assertNoErrors(ctx2);
 });
 
-test('队伍分数上传：CSV/JSON/文件上传、分数与DPS自动识别、非法条目跳过、持久化/导入导出/清空', async () => {
+test('共享文档/人工队分数列表与预测分数表：分组折叠、搜索筛选、下载 CSV、上传后人工录入展示', async () => {
   const ctx = createApp();
-  const App = ctx.App;
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="scores"]').click();
-  const ta = ctx.document.getElementById('team-scores-textarea');
-  const status = ctx.document.getElementById('team-scores-status');
-  // CSV：分数(>=100 视为结算分) + DPS + 非法组合跳过 + 非法数值行
-  ta.value = '队员,分数,来源\n爱弥斯/琳奈/莫宁,5600,实测\n清宵/达妮娅/莫宁,9.5,实测万DPS\n景燃/守岸人/维里奈,3000,双奶非法\n不存在/甲乙/丙,5000,bad\n相里要/琳奈/守岸人,3000,低分';
-  ctx.document.getElementById('btn-apply-team-scores').click();
-  assert.ok(/已应用 3 支/.test(status.textContent), status.textContent);
-  assert.ok(/跳过 2 条/.test(status.textContent), status.textContent);
-  const em = App.model.teamPower(['爱弥斯', '琳奈', '莫宁']);
-  assert.ok(Math.abs(em.dps - 5600 / (10000 * App.model.k * 0.000834 * 120)) < 0.01);
-  assert.ok(/手动上传分数/.test(em.source));
-  assert.ok(Math.abs(App.model.teamPower(['清宵', '达妮娅', '莫宁']).dps - 9.5) < 1e-6);
-  const weak1 = App.model.teamPower(['相里要', '琳奈', '守岸人']);
-  assert.strictEqual(weak1.weak, true, '3000 score should be marked weak (<3500)');
-  assert.strictEqual(App.model.teamPower(['景燃', '守岸人', '维里奈']).valid, true);
-  assert.strictEqual(App.model.teamPower(['景燃', '守岸人', '维里奈']).weak, true);
-  const ov = App.storage.loadTeamScoreOverrides();
-  assert.strictEqual(Object.keys(ov).length, 3);
-  assert.ok(ctx.document.getElementById('team-scores-list').textContent.indexOf('爱弥斯 / 琳奈 / 莫宁') !== -1);
-  // JSON 上传（DPS 字段）
-  ta.value = JSON.stringify([{ members: ['心', '锁暝', '守岸人'], dps: 11.5, source: 'JSON实测' }, { members: ['秧秧·玄翎', '琳奈', '莉莉'], score: 5000, source: '非法队伍' }]);
-  ctx.document.getElementById('btn-apply-team-scores').click();
-  assert.ok(/已应用 1 支/.test(status.textContent) && /跳过 1 条/.test(status.textContent), status.textContent);
-  assert.ok(Math.abs(App.model.teamPower(['心', '锁暝', '守岸人']).dps - 11.5) < 1e-6);
-  // 非法 JSON 提示失败且不影响已有覆盖
-  ta.value = '[{"members":';
-  ctx.document.getElementById('btn-apply-team-scores').click();
-  assert.ok(/解析失败/.test(status.textContent));
-  assert.strictEqual(Object.keys(App.storage.loadTeamScoreOverrides()).length, 4);
-  // 冲突覆盖提示：同一支队伍已被录入不同分数 -> 弹窗提示“该队伍有人已录入 xxxx 分，是否覆盖”
-  let confirmMsgs = [];
-  let confirmAnswer = true;
-  ctx.window.confirm = function (msg) { confirmMsgs.push(msg); return confirmAnswer; };
-  // 文件上传（FileReader 异步）
-  const file = new ctx.window.File(['爱弥斯/琳奈/莫宁,9.9,文件实测\n'], 'scores.csv', { type: 'text/csv' });
-  const finput = ctx.document.getElementById('file-team-scores');
-  Object.defineProperty(finput, 'files', { value: [file], configurable: true });
-  finput.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  await new Promise(function (resolve) { setTimeout(resolve, 80); });
-  assert.strictEqual(confirmMsgs.length, 1, 'should prompt once for conflicting team');
-  assert.ok(/该队伍有人已录入 5600 分/.test(confirmMsgs[0]), confirmMsgs[0]);
-  assert.ok(/是否覆盖/.test(confirmMsgs[0]), confirmMsgs[0]);
-  assert.ok(/爱弥斯/.test(confirmMsgs[0]), confirmMsgs[0]);
-  assert.ok(Math.abs(App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - 9.9) < 1e-6);
-  assert.ok(/覆盖已有录入 1 支/.test(status.textContent), status.textContent);
-  // 拒绝覆盖：保留原分数
-  confirmAnswer = false;
-  ta.value = '爱弥斯/琳奈/莫宁,9.1,冲突拒绝\n清宵/达妮娅/莫宁,9.6,同批覆盖确认\n';
-  ctx.document.getElementById('btn-apply-team-scores').click();
-  assert.strictEqual(confirmMsgs.length, 3, 'should prompt for both conflicting teams');
-  assert.ok(/该队伍有人已录入 \d+ 分（9\.9万 DPS）/.test(confirmMsgs[1]), confirmMsgs[1]);
-  assert.ok(Math.abs(App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - 9.9) < 1e-6, 'declined overwrite should keep old score');
-  assert.ok(/保留已录入 \d+ 分/.test(status.textContent), status.textContent);
-  assert.ok(Math.abs(App.model.teamPower(['清宵', '达妮娅', '莫宁']).dps - 9.5) < 1e-6, 'second conflict also declined');
-  confirmAnswer = true;
-  ta.value = '爱弥斯/琳奈/莫宁,9.1,确认覆盖\n';
-  ctx.document.getElementById('btn-apply-team-scores').click();
-  assert.ok(Math.abs(App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - 9.1) < 1e-6, 'accepted overwrite should update score');
-  // 恢复为 9.9 供后续导出断言
-  ta.value = '爱弥斯/琳奈/莫宁,9.9,文件实测\n';
-  ctx.document.getElementById('btn-apply-team-scores').click();
-  assert.strictEqual(confirmMsgs.length, 5);
-  assert.ok(Math.abs(App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - 9.9) < 1e-6);
-  // 导出后在新实例导入，队伍分数覆盖还原
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  ctx.document.getElementById('btn-export-records').click();
-  const exported = ctx.document.getElementById('import-textarea').value;
-  const parsed = JSON.parse(exported);
-  assert.ok(parsed.teamScoreOverrides && Object.keys(parsed.teamScoreOverrides).length >= 4);
-  const ctx2 = createApp();
-  ctx2.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  ctx2.document.getElementById('import-textarea').value = exported;
-  ctx2.document.getElementById('btn-import-text').click();
-  assert.ok(Math.abs(ctx2.App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - 9.9) < 1e-6);
-  assert.ok(Math.abs(ctx2.App.model.teamPower(['心', '锁暝', '守岸人']).dps - 11.5) < 1e-6);
-  // 清空
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="scores"]').click();
-  ctx.document.getElementById('btn-reset-team-scores').click();
-  assert.strictEqual(Object.keys(App.storage.loadTeamScoreOverrides()).length, 0);
-  const rawEm = App.model.raw.valid_teams.find(function (t) { return t.members.slice().sort().join('|') === ['爱弥斯', '琳奈', '莫宁'].slice().sort().join('|'); });
-  assert.ok(Math.abs(App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - rawEm.dps) < 1e-6);
-  assert.ok(ctx.document.getElementById('team-scores-list').textContent.indexOf('还没有上传过队伍分数') !== -1);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  assert.strictEqual(ctx2.errors.length, 0, ctx2.errors.join('\n'));
-  ctx.dom.window.close();
-  ctx2.dom.window.close();
-});
-
-test('举报队伍：必须选择原因、队伍不可能拉黑/分数超标覆盖、记录展示、移除拉黑、导入导出', () => {
-  const ctx = createApp();
-  const App = ctx.App;
-  // 用 AI vs AI 快速得到结果
-  const modeRadio = ctx.document.querySelector('input[name="play-mode"][value="aivai"]');
-  modeRadio.checked = true;
-  modeRadio.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  ctx.document.getElementById('btn-start').click();
-  assert.strictEqual(App.draft.finished, true);
-  // 找一支合法队伍
-  let target = null;
-  ['A', 'B'].forEach(function (side) {
-    for (let i = 0; i < 3 && !target; i++) {
-      if (App.result[side].teamInfo[i].valid) target = { side: side, idx: i, team: App.result[side].teamInfo[i].members.slice(), key: App.result[side].teamInfo[i].members.slice().sort().join('|') };
-    }
+  const App = ctx.App, doc = ctx.document;
+  doc.querySelector('#main-tabs .tab-btn[data-tab="scores"]').click();
+  // 预测分数表按主C分组展示
+  const total = App.model.validTeams.size;
+  const groups = doc.querySelectorAll('#team-table-groups .team-main-group');
+  assert.ok(groups.length > 0, 'should have main C groups');
+  assert.strictEqual(doc.querySelectorAll('#team-table-groups .team-row').length, total);
+  assert.ok(doc.getElementById('team-table-summary').textContent.indexOf('显示 ' + total + ' 支队伍') !== -1);
+  const firstHead = groups[0].querySelector('.team-main-head');
+  assert.ok(firstHead.querySelector('img'), 'main head should have avatar');
+  // 默认折叠；点击主C标题可展开/折叠；「展开全部」全部展开
+  const allRowsBoxes = Array.from(doc.querySelectorAll('#team-table-groups .team-main-rows'));
+  assert.ok(allRowsBoxes.every(function (r) { return r.hidden; }), 'groups collapsed by default');
+  firstHead.click();
+  assert.strictEqual(allRowsBoxes[0].hidden, false, 'clicking main head should expand');
+  firstHead.click();
+  assert.strictEqual(allRowsBoxes[0].hidden, true);
+  doc.getElementById('btn-expand-teams').click();
+  assert.ok(Array.from(doc.querySelectorAll('#team-table-groups .team-main-rows')).every(function (r) { return !r.hidden; }), 'expand all should show all rows');
+  // 搜索过滤
+  const search = doc.getElementById('team-search');
+  search.value = '爱弥斯';
+  search.dispatchEvent(new ctx.window.Event('input', { bubbles: true }));
+  const searchRows = doc.querySelectorAll('#team-table-groups .team-row');
+  assert.ok(searchRows.length > 0 && searchRows.length < total, 'search should filter rows');
+  assert.ok(/匹配「爱弥斯」/.test(doc.getElementById('team-table-summary').textContent));
+  search.value = '';
+  search.dispatchEvent(new ctx.window.Event('input', { bubbles: true }));
+  assert.strictEqual(doc.querySelectorAll('#team-table-groups .team-row').length, total);
+  // 仅人工录入筛选（尚未上传时为空）
+  doc.querySelector('[data-team-filter="manual"]').click();
+  assert.strictEqual(doc.querySelectorAll('#team-table-groups .team-row').length, 0);
+  assert.ok(/仅人工录入 0 支/.test(doc.getElementById('team-table-summary').textContent));
+  assert.ok(/没有匹配的队伍/.test(doc.getElementById('team-table-groups').textContent));
+  doc.querySelector('[data-team-filter="all"]').click();
+  // 通过 UI 上传一支队伍的人工分数
+  const emTeam = ['爱弥斯', '琳奈', '莫宁'];
+  doc.getElementById('btn-manual-pool-toggle').click();
+  emTeam.forEach(function (n) {
+    const btn = doc.querySelector('#manual-team-pool .manual-pool-char[data-name="' + n + '"]');
+    assert.ok(btn, 'manual pool char should exist: ' + n);
+    btn.click();
   });
-  assert.ok(target, 'should have a valid team to report');
-  // 打开举报弹窗
-  const reportBtn = ctx.document.querySelector('#result-teams .btn-report-team[data-side="' + target.side + '"][data-idx="' + target.idx + '"]');
-  assert.ok(reportBtn);
-  reportBtn.click();
-  assert.strictEqual(ctx.document.getElementById('report-modal').hidden, false);
-  assert.ok(ctx.document.getElementById('report-team-label').textContent.indexOf(target.team[0]) !== -1);
-  // 不选原因不能提交
-  ctx.document.getElementById('btn-submit-report').click();
-  assert.ok(/请先选择举报原因/.test(ctx.document.getElementById('report-status').textContent));
+  doc.getElementById('manual-team-score').value = '5200';
+  doc.getElementById('btn-manual-add-team').click();
+  assert.ok(/5200 分/.test(doc.getElementById('manual-add-status').textContent), doc.getElementById('manual-add-status').textContent);
+  // 共享文档人工队分数列表
+  const manualRows = doc.querySelectorAll('#team-manual-list .manual-row');
+  assert.strictEqual(manualRows.length, 1);
+  assert.ok(manualRows[0].textContent.indexOf('5200 分') !== -1);
+  assert.ok(manualRows[0].textContent.indexOf('人工录入') !== -1);
+  assert.ok(doc.querySelectorAll('#team-manual-list .manual-main-head').length >= 1);
+  assert.ok(doc.getElementById('team-manual-list').textContent.indexOf('1 支') !== -1);
+  assert.ok(/其中人工录入 1 支/.test(doc.getElementById('team-table-summary').textContent));
+  doc.querySelector('[data-team-filter="manual"]').click();
+  assert.strictEqual(doc.querySelectorAll('#team-table-groups .team-row').length, 1);
+  assert.ok(/仅人工录入 1 支/.test(doc.getElementById('team-table-summary').textContent));
+  doc.querySelector('[data-team-filter="all"]').click();
+  // 下载预测分数 / 人工录入分数 CSV（带 v0.01/v0.02 递增版本号）
+  const downloads = stubDownloads(ctx);
+  doc.getElementById('btn-download-preset-csv').click();
+  assert.strictEqual(downloads[0], '预测分数_v0.01.csv');
+  assert.ok(/已下载预测分数 v0\.01（共 \d+ 支队伍）/.test(doc.getElementById('team-scores-status').textContent), doc.getElementById('team-scores-status').textContent);
+  doc.getElementById('btn-download-raw-csv').click();
+  assert.strictEqual(downloads[1], '人工录入分数_v0.02.csv');
+  assert.ok(/已下载人工录入分数 v0\.02（1 支队伍/.test(doc.getElementById('team-scores-status').textContent), doc.getElementById('team-scores-status').textContent);
+  assert.strictEqual(ctx.window.localStorage.getItem('wuwa_bp_manual_dl_ver'), '2');
+  const rawCsv = ctx.window.WuwaBP.Cloud.overridesToCsv(App.storage.loadTeamScoreOverrides());
+  assert.ok(rawCsv.split('\n')[0].indexOf('key,members,dps,score,source,updatedAt') === 0);
+  assert.ok(rawCsv.indexOf('5200') !== -1 && rawCsv.indexOf('爱弥斯') !== -1);
+  assert.strictEqual(downloads.length, 2);
+  assertNoErrors(ctx);
+});
+
+test('单队自由上传 submitManualTeam：槽位选人、校验、分数/DPS 识别、覆盖确认、行内更新与删除', async () => {
+  const ctx = createApp();
+  const App = ctx.App, doc = ctx.document, win = ctx.window;
+  doc.querySelector('#main-tabs .tab-btn[data-tab="scores"]').click();
+  const k = 10000 * App.model.k * 0.000834 * 120;
+  // 人工队分数池：默认收起 22 个、按强度排序（安娜在最前）、可展开/收起
+  const poolCount = doc.querySelectorAll('#manual-team-pool .manual-pool-char').length;
+  assert.strictEqual(poolCount, 22);
+  assert.strictEqual(doc.querySelector('#manual-team-pool .manual-pool-char').dataset.name, '安娜');
+  doc.getElementById('btn-manual-pool-toggle').click();
+  const activeCount = App.model.raw.roster.filter(function (c) { return !c.removed; }).length;
+  assert.strictEqual(doc.querySelectorAll('#manual-team-pool .manual-pool-char').length, activeCount);
+  doc.getElementById('btn-manual-pool-toggle').click();
+  assert.strictEqual(doc.querySelectorAll('#manual-team-pool .manual-pool-char').length, 22);
+  doc.getElementById('btn-manual-pool-toggle').click(); // 展开供选人
+  function pick(name) {
+    const btn = doc.querySelector('#manual-team-pool .manual-pool-char[data-name="' + name + '"]');
+    assert.ok(btn, 'manual pool char missing: ' + name);
+    btn.click();
+  }
+  // 校验：未选满 3 人或未填分数
+  doc.getElementById('btn-manual-add-team').click();
+  assert.ok(/请先点选 3 名队员，再填分数\/DPS/.test(doc.getElementById('manual-add-status').textContent));
+  const team1 = ['爱弥斯', '琳奈', '莫宁'];
+  const key1 = team1.slice().sort().join('|');
+  assert.ok(App.model.validTeams.has(key1), 'test team should be preset valid team');
+  pick(team1[0]); pick(team1[1]);
+  doc.getElementById('manual-team-score').value = '5200';
+  doc.getElementById('btn-manual-add-team').click();
+  assert.ok(/请先点选 3 名队员/.test(doc.getElementById('manual-add-status').textContent));
+  // 点槽位可取消已选角色，再重新点选（按点击顺序填入空槽）
+  doc.getElementById('manual-slot-1').click();
+  assert.deepStrictEqual(Array.from(App.manualPicks), [team1[1]]);
+  pick(team1[0]);
+  assert.deepStrictEqual(Array.from(App.manualPicks), [team1[1], team1[0]]);
+  assert.strictEqual(doc.getElementById('manual-slot-2').dataset.name, team1[0]);
+  pick(team1[2]);
+  assert.strictEqual(App.manualPicks.length, 3);
+  assert.strictEqual(doc.getElementById('manual-slot-3').dataset.name, team1[2]);
+  assert.deepStrictEqual(Array.from(App.manualPicks).slice().sort(), team1.slice().sort());
+  // 提交结算分 5200
+  doc.getElementById('manual-team-score').value = '5200';
+  doc.getElementById('btn-manual-add-team').click();
+  const ov = App.storage.loadTeamScoreOverrides();
+  assert.ok(ov[key1], 'override should be saved');
+  assert.strictEqual(ov[key1].score, 5200);
+  const expDps1 = Math.round((5200 / k) * 1000) / 1000;
+  assert.ok(Math.abs(ov[key1].dps - expDps1) < 1e-9);
+  assert.strictEqual(ov[key1].source, '人工录入');
+  assert.ok(Math.abs(App.model.teamPower(team1).dps - expDps1) < 1e-9, 'model should pick up uploaded team score');
+  assert.ok(/已上传 爱弥斯 \/ 琳奈 \/ 莫宁 → 5200 分/.test(doc.getElementById('manual-add-status').textContent), doc.getElementById('manual-add-status').textContent);
+  assert.ok(/已同步云端/.test(doc.getElementById('manual-add-status').textContent));
+  assert.strictEqual(doc.getElementById('manual-team-score').value, '', 'score input should clear after upload');
+  assert.deepStrictEqual(Array.from(App.manualPicks).slice().sort(), team1.slice().sort(), 'picked members stay selected after upload');
+  // 同队改为 9.5 万 DPS（<100 按 DPS）→ 覆盖确认：先取消保留 5200，再确认覆盖
+  let confirmMsgs = [];
+  let confirmAnswer = false;
+  win.confirm = function (msg) { confirmMsgs.push(msg); return confirmAnswer; };
+  doc.getElementById('manual-team-score').value = '9.5';
+  doc.getElementById('btn-manual-add-team').click();
+  assert.strictEqual(confirmMsgs.length, 1);
+  assert.ok(/该队伍有人已录入 5200 分/.test(confirmMsgs[0]) && /是否覆盖为 5419 分/.test(confirmMsgs[0]), confirmMsgs[0]);
+  assert.ok(/已取消：保留该队伍已录入的 5200 分/.test(doc.getElementById('manual-add-status').textContent), doc.getElementById('manual-add-status').textContent);
+  assert.strictEqual(App.storage.loadTeamScoreOverrides()[key1].score, 5200);
+  assert.strictEqual(doc.getElementById('manual-team-score').value, '9.5', 'declined upload keeps input');
+  confirmAnswer = true;
+  doc.getElementById('btn-manual-add-team').click();
+  assert.strictEqual(confirmMsgs.length, 2);
+  const ov2 = App.storage.loadTeamScoreOverrides();
+  assert.ok(Math.abs(ov2[key1].dps - 9.5) < 1e-9);
+  assert.strictEqual(ov2[key1].score, Math.round(9.5 * k));
+  assert.ok(/已上传 爱弥斯 \/ 琳奈 \/ 莫宁 → 5419 分/.test(doc.getElementById('manual-add-status').textContent), doc.getElementById('manual-add-status').textContent);
+  // 行内更新按钮：改成 6000 分
+  let row = doc.querySelector('#team-manual-list .manual-row[data-key="' + key1 + '"]');
+  assert.ok(row, 'manual team row should exist');
+  row.querySelector('.team-row-score').value = '6000';
+  row.querySelector('.btn-upload-single').click();
+  assert.strictEqual(confirmMsgs.length, 3);
+  assert.ok(/是否覆盖为 6000 分/.test(confirmMsgs[2]), confirmMsgs[2]);
+  assert.strictEqual(App.storage.loadTeamScoreOverrides()[key1].score, 6000);
+  assert.ok(/已上传 爱弥斯 \/ 琳奈 \/ 莫宁 → 6000 分/.test(doc.getElementById('team-scores-status').textContent), doc.getElementById('team-scores-status').textContent);
+  row = doc.querySelector('#team-manual-list .manual-row[data-key="' + key1 + '"]');
+  assert.ok(row.textContent.indexOf('6000 分') !== -1);
+  // 选第二支合法队伍（主C 不同）并上传 4800，列表出现两个主C分组
+  for (let i = 0; i < 3; i++) {
+    const slot = doc.getElementById('manual-slot-1');
+    if (slot.dataset.name) slot.click();
+  }
+  assert.strictEqual(App.manualPicks.length, 0);
+  const entries = Array.from(App.model.validTeams.values());
+  const entry1 = entries.filter(function (e) { return e.members.slice().sort().join('|') === key1; })[0];
+  const entry2 = entries.filter(function (e) { return e.main !== entry1.main && e.members.indexOf('爱弥斯') === -1; })[0];
+  assert.ok(entry2, 'should find second preset team with different main');
+  const team2 = entry2.members.slice();
+  const key2 = team2.slice().sort().join('|');
+  team2.forEach(pick);
+  doc.getElementById('manual-team-score').value = '4800';
+  doc.getElementById('btn-manual-add-team').click();
+  assert.strictEqual(doc.querySelectorAll('#team-manual-list .manual-row').length, 2);
+  assert.strictEqual(Object.keys(App.storage.loadTeamScoreOverrides()).length, 2);
+  const mainHeads = doc.querySelectorAll('#team-manual-list .manual-main-head');
+  assert.strictEqual(mainHeads.length, 2, 'two different mains should produce two groups');
+  // 删除第二支队：恢复预设分数并写删除墓碑
+  const rawDps2 = entry2.dps;
+  const delBtn = doc.querySelector('#team-manual-list .manual-row[data-key="' + key2 + '"] .btn-delete-manual');
+  assert.ok(delBtn);
+  delBtn.click();
+  assert.ok(!App.storage.loadTeamScoreOverrides()[key2], 'override should be deleted');
+  assert.ok(App.storage.loadDeletedTeamScores()[key2], 'delete tombstone should be recorded');
+  assert.ok(Math.abs(App.model.teamPower(team2).dps - rawDps2) < 1e-9, 'deleted team should revert to preset dps');
+  assert.ok(/已删除该队伍的人工分数/.test(doc.getElementById('team-scores-status').textContent));
+  assert.strictEqual(doc.querySelectorAll('#team-manual-list .manual-row').length, 1);
+  // 不在合法配队库里的队伍默认 3000 分弱队（valid=true, weak=true, source=invalid）
+  const namesActive = App.model.raw.roster.filter(function (c) { return !c.removed; }).map(function (c) { return c.name; });
+  let invalidTrio = null;
+  outer:
+  for (let i = 0; i < 10 && !invalidTrio; i++) {
+    for (let j = i + 1; j < 12 && !invalidTrio; j++) {
+      for (let k2 = j + 1; k2 < 14 && !invalidTrio; k2++) {
+        const t = [namesActive[i], namesActive[j], namesActive[k2]];
+        if (!App.model.validTeams.has(t.slice().sort().join('|'))) { invalidTrio = t; break outer; }
+      }
+    }
+  }
+  assert.ok(invalidTrio, 'should find a non-preset trio');
+  const invInfo = App.model.teamPower(invalidTrio);
+  assert.strictEqual(invInfo.valid, true, 'invalid default team should still be valid=true');
+  assert.strictEqual(invInfo.weak, true, 'invalid default team should be weak');
+  assert.strictEqual(invInfo.source, 'invalid');
+  assert.ok(Math.abs(invInfo.dps - 3000 / k) < 0.001, 'invalid default team should be 3000 score');
+  assertNoErrors(ctx);
+});
+
+test('举报与矫正：必须选原因、不可能拉黑、分数超标覆盖、猎奇默认 3000、黑名单云同步与导入导出', async () => {
+  const ctx = createApp();
+  const App = ctx.App, doc = ctx.document, win = ctx.window;
+  const cloud = installCloudMock(ctx);
+  playPlannedPvp(ctx);
+  // 计划选人组成的 6 支队伍均为合法配队库队伍，且已自动组队
+  const teamA0 = App.builders.A.teams[0].slice();
+  const teamA1 = App.builders.A.teams[1].slice();
+  const teamA2 = App.builders.A.teams[2].slice();
+  const keys = [teamA0, teamA1, teamA2].map(function (t) { return t.slice().sort().join('|'); });
+  assert.strictEqual(new Set(keys).size, 3);
+  [teamA0, teamA1, teamA2].forEach(function (t) { assert.ok(App.model.validTeams.has(t.slice().sort().join('|')), 'planned team should be preset: ' + t.join('/')); });
+  // 打开举报弹窗：不选原因不能提交
+  const reportBtn0 = doc.querySelector('#result-teams .btn-report-team[data-side="A"][data-idx="0"]');
+  assert.ok(reportBtn0 && !reportBtn0.disabled);
+  reportBtn0.click();
+  assert.strictEqual(doc.getElementById('report-modal').hidden, false);
+  assert.ok(doc.getElementById('report-team-label').textContent.indexOf(teamA0[0]) !== -1);
+  doc.getElementById('btn-submit-report').click();
+  assert.ok(/请先选择举报原因/.test(doc.getElementById('report-status').textContent));
   assert.strictEqual(App.storage.loadReports().length, 0);
   // 取消关闭
-  ctx.document.getElementById('btn-cancel-report').click();
-  assert.strictEqual(ctx.document.getElementById('report-modal').hidden, true);
-  // 举报：队伍不可能 -> 拉黑
-  reportBtn.click();
-  const rImp = ctx.document.querySelector('input[name="report-reason"][value="impossible"]');
-  rImp.checked = true; rImp.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  ctx.document.getElementById('report-note').value = '实际吃不到加成';
-  ctx.document.getElementById('btn-submit-report').click();
-  assert.strictEqual(ctx.document.getElementById('report-modal').hidden, true);
-  assert.ok(App.storage.loadTeamBlacklist()[target.key], 'team should be blacklisted');
-  assert.strictEqual(App.model.teamPower(target.team).valid, false, 'blacklisted team should be invalid in model');
+  doc.getElementById('btn-cancel-report').click();
+  assert.strictEqual(doc.getElementById('report-modal').hidden, true);
+  // 举报「队伍不可能」→ 拉黑 + 同步云端黑名单
+  reportBtn0.click();
+  const rImp = doc.querySelector('input[name="report-reason"][value="impossible"]');
+  rImp.checked = true; rImp.dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.getElementById('report-note').value = '实际吃不到加成';
+  doc.getElementById('btn-submit-report').click();
+  await tick(30);
+  assert.strictEqual(doc.getElementById('report-modal').hidden, true);
+  assert.ok(App.storage.loadTeamBlacklist()[keys[0]], 'team should be blacklisted');
+  assert.strictEqual(App.model.teamPower(teamA0).valid, false, 'blacklisted team should be invalid in model');
+  assert.ok(cloud.blPosts.length >= 1 && Object.keys(cloud.blacklist).indexOf(keys[0]) !== -1, 'blacklist should sync to cloud');
   const reports = App.storage.loadReports();
   assert.strictEqual(reports.length, 1);
   assert.strictEqual(reports[0].reason, 'impossible');
   assert.strictEqual(reports[0].note, '实际吃不到加成');
   assert.strictEqual(reports[0].action, 'blacklist');
   // 举报页展示
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="reports"]').click();
-  const repText = ctx.document.getElementById('reports-list').textContent;
-  assert.ok(repText.indexOf('队伍不可能') !== -1 && repText.indexOf(target.team[0]) !== -1);
-  assert.ok(ctx.document.getElementById('blacklist-list').textContent.indexOf(target.key.split('|')[0]) !== -1);
-  // 移除拉黑后恢复
-  const unBl = ctx.document.querySelector('#blacklist-list [data-unblacklist]');
+  doc.querySelector('#main-tabs .tab-btn[data-tab="reports"]').click();
+  const repText = doc.getElementById('reports-list').textContent;
+  assert.ok(repText.indexOf('队伍不可能') !== -1 && repText.indexOf(teamA0[0]) !== -1);
+  assert.ok(doc.getElementById('blacklist-list').textContent.indexOf(keys[0].split('|')[0]) !== -1);
+  // 移除拉黑后恢复，并同步云端删除墓碑
+  const unBl = doc.querySelector('#blacklist-list [data-unblacklist]');
   assert.ok(unBl);
   unBl.click();
+  await tick(30);
   assert.strictEqual(Object.keys(App.storage.loadTeamBlacklist()).length, 0);
-  assert.strictEqual(App.model.teamPower(target.team).valid, true);
-  // 再从结果页举报另一支队伍「分数严重超标」
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="draft"]').click();
-  let reportBtn2 = null;
-  Array.from(ctx.document.querySelectorAll('#result-teams .btn-report-team')).some(function (btn) {
-    const s2 = btn.dataset.side, i2 = parseInt(btn.dataset.idx, 10);
-    const inf = App.result[s2].teamInfo[i2];
-    if (inf.valid && inf.members.slice().sort().join('|') !== target.key) { reportBtn2 = btn; return true; }
-    return false;
-  });
-  assert.ok(reportBtn2, 'should find another valid team different from blacklisted one');
-  reportBtn2.click();
-  const rScore = ctx.document.querySelector('input[name="report-reason"][value="score"]');
-  rScore.checked = true; rScore.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  assert.strictEqual(ctx.document.getElementById('report-score-fields').hidden, false);
-  ctx.document.getElementById('btn-submit-report').click();
-  assert.ok(/请填写正确的分数或 DPS/.test(ctx.document.getElementById('report-status').textContent));
-  ctx.document.getElementById('report-correct-dps').value = '8.0';
-  ctx.document.getElementById('btn-submit-report').click();
+  assert.strictEqual(App.model.teamPower(teamA0).valid, true);
+  assert.ok(cloud.blDeleted[keys[0]], 'unblacklist tombstone should sync to cloud');
+  // 黑名单为空时导出提示
+  doc.getElementById('btn-export-blacklist').click();
+  assert.ok(/黑名单为空/.test(doc.getElementById('team-scores-status').textContent), doc.getElementById('team-scores-status').textContent);
+  // 回到结算页举报 A 方 T2「分数严重超标」
+  doc.querySelector('#main-tabs .tab-btn[data-tab="draft"]').click();
+  const reportBtn1 = doc.querySelector('#result-teams .btn-report-team[data-side="A"][data-idx="1"]');
+  reportBtn1.click();
+  const rScore = doc.querySelector('input[name="report-reason"][value="score"]');
+  rScore.checked = true; rScore.dispatchEvent(new win.Event('change', { bubbles: true }));
+  assert.strictEqual(doc.getElementById('report-score-fields').hidden, false);
+  doc.getElementById('btn-submit-report').click();
+  assert.ok(/请填写正确的分数或 DPS/.test(doc.getElementById('report-status').textContent));
+  doc.getElementById('report-correct-dps').value = '8.0';
+  doc.getElementById('btn-submit-report').click();
+  await tick(30);
   const rep2 = App.storage.loadReports()[0];
   assert.strictEqual(rep2.reason, 'score');
   assert.strictEqual(rep2.correctedDps, 8);
-  assert.ok(Math.abs(rep2.correctedScore - Math.round(8.0 * 10000 * App.model.k * 0.000834 * 120)) <= 1);
+  const kFactor = 10000 * App.model.k * 0.000834 * 120;
+  assert.ok(Math.abs(rep2.correctedScore - Math.round(8.0 * kFactor)) <= 1);
   const key2 = rep2.teamKey;
   assert.ok(App.storage.loadTeamScoreOverrides()[key2]);
-  assert.ok(Math.abs(App.model.teamPower(rep2.team).dps - 8) < 1e-6);
-  // 举报矫正覆盖提示：已有录入 8.0 万，改为 7.0 万时拒绝覆盖应保留 8.0
+  assert.ok(Math.abs(App.model.teamPower(teamA1).dps - 8) < 1e-6);
+  // 举报矫正覆盖提示：已有 8.0 万，改为 7.0 万时拒绝覆盖应保留 8.0
   let reportConfirmMsg = '';
-  ctx.window.confirm = function (msg) { reportConfirmMsg = msg; return false; };
-  const reportBtn2b = ctx.document.querySelector('#result-teams .btn-report-team[data-side="' + rep2.side + '"][data-idx="' + rep2.idx + '"]');
-  assert.ok(reportBtn2b, 'report button should be re-rendered after correction');
-  reportBtn2b.click();
-  const rScoreAgain = ctx.document.querySelector('input[name="report-reason"][value="score"]');
-  rScoreAgain.checked = true; rScoreAgain.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  ctx.document.getElementById('report-correct-dps').value = '7.0';
-  ctx.document.getElementById('btn-submit-report').click();
+  win.confirm = function (msg) { reportConfirmMsg = msg; return false; };
+  const reportBtn1b = doc.querySelector('#result-teams .btn-report-team[data-side="A"][data-idx="1"]');
+  assert.ok(reportBtn1b, 'report button should be re-rendered after correction');
+  reportBtn1b.click();
+  const rScoreAgain = doc.querySelector('input[name="report-reason"][value="score"]');
+  rScoreAgain.checked = true; rScoreAgain.dispatchEvent(new win.Event('change', { bubbles: true }));
+  doc.getElementById('report-correct-dps').value = '7.0';
+  doc.getElementById('btn-submit-report').click();
   assert.ok(/该队伍有人已录入 .* 分/.test(reportConfirmMsg) && /是否覆盖/.test(reportConfirmMsg), reportConfirmMsg);
-  assert.ok(/已取消覆盖/.test(ctx.document.getElementById('report-status').textContent));
-  assert.ok(Math.abs(App.model.teamPower(rep2.team).dps - 8) < 1e-6, 'declined report overwrite must keep 8.0');
+  assert.ok(/已取消覆盖/.test(doc.getElementById('report-status').textContent));
+  assert.ok(Math.abs(App.model.teamPower(teamA1).dps - 8) < 1e-6, 'declined report overwrite must keep 8.0');
   assert.strictEqual(App.storage.loadReports().length, 2, 'declined report should not add report');
-  ctx.document.getElementById('btn-cancel-report').click();
-  // 举报「队伍很猎奇」→ 默认 3000 分（weak=true，降权保留候选）
-  let weirdBtn = null;
-  Array.from(ctx.document.querySelectorAll('#result-teams .btn-report-team')).some(function (btn) {
-    const s3 = btn.dataset.side, i3 = parseInt(btn.dataset.idx, 10);
-    const inf = App.result[s3].teamInfo[i3];
-    const k3 = inf.members.slice().sort().join('|');
-    if (!btn.disabled && inf.valid && k3 !== target.key && k3 !== key2) { weirdBtn = btn; return true; }
-    return false;
-  });
-  assert.ok(weirdBtn, 'should find a third valid team for weird report');
-  weirdBtn.click();
-  const rWeird = ctx.document.querySelector('input[name="report-reason"][value="weird"]');
+  doc.getElementById('btn-cancel-report').click();
+  // 举报 A 方 T3「队伍很猎奇」→ 默认 3000 分（weak=true）
+  const reportBtn2 = doc.querySelector('#result-teams .btn-report-team[data-side="A"][data-idx="2"]');
+  assert.ok(reportBtn2 && !reportBtn2.disabled);
+  reportBtn2.click();
+  const rWeird = doc.querySelector('input[name="report-reason"][value="weird"]');
   assert.ok(rWeird, 'weird reason radio should exist');
-  rWeird.checked = true; rWeird.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  assert.strictEqual(ctx.document.getElementById('report-score-fields').hidden, true);
-  ctx.document.getElementById('btn-submit-report').click();
+  rWeird.checked = true; rWeird.dispatchEvent(new win.Event('change', { bubbles: true }));
+  assert.strictEqual(doc.getElementById('report-score-fields').hidden, true);
+  doc.getElementById('btn-submit-report').click();
+  await tick(30);
   const repW = App.storage.loadReports()[0];
   assert.strictEqual(repW.reason, 'weird');
   assert.strictEqual(repW.correctedScore, 3000);
   assert.strictEqual(repW.action, 'override_score_weird');
-  const wTeam = App.model.teamPower(repW.team);
-  assert.ok(Math.abs(wTeam.dps - 3000 / (10000 * App.model.k * 0.000834 * 120)) < 0.01);
+  const wTeam = App.model.teamPower(teamA2);
+  assert.ok(Math.abs(wTeam.dps - 3000 / kFactor) < 0.01);
   assert.strictEqual(wTeam.weak, true, 'weird team default 3000 should be weak (<3500)');
-  assert.ok(/队伍很猎奇/.test(ctx.document.getElementById('save-status').textContent));
+  assert.ok(/队伍很猎奇/.test(doc.getElementById('save-status').textContent), doc.getElementById('save-status').textContent);
+  // 举报列表显示 3 条
+  doc.querySelector('#main-tabs .tab-btn[data-tab="reports"]').click();
+  assert.strictEqual(doc.querySelectorAll('#reports-list .record-item').length, 3);
+  // 黑名单为空时导出不产生下载
+  const downloads = stubDownloads(ctx);
+  doc.getElementById('btn-export-blacklist').click();
+  assert.strictEqual(downloads.length, 0, 'blacklist empty -> no download');
+  // 重新拉黑 A 方 T1 以便验证导出/导入
+  const bl = App.storage.loadTeamBlacklist();
+  bl[keys[0]] = { reason: 'impossible', note: 'x', updatedAt: '2026-01-01T00:00:00.000Z' };
+  App.storage.saveTeamBlacklist(bl);
+  App.model.setTeamBlacklist(bl);
+  App.renderReports();
+  doc.getElementById('btn-export-blacklist').click();
+  assert.strictEqual(downloads[0], 'blacklist.json');
+  assert.ok(/已导出黑名单（1 支）/.test(doc.getElementById('team-scores-status').textContent));
   // 导出 -> 新实例导入：黑名单、队伍分数覆盖、举报记录都还原
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  ctx.document.getElementById('btn-export-records').click();
-  const exported = ctx.document.getElementById('import-textarea').value;
+  doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  doc.getElementById('btn-export-records').click();
+  const exported = doc.getElementById('import-textarea').value;
   const parsed = JSON.parse(exported);
   assert.strictEqual(parsed.teamReports.length, 3);
-  // 先重新拉黑一条以便验证黑名单导出
-  const bl = App.storage.loadTeamBlacklist(); bl[target.key] = { reason: 'impossible', note: 'x', updatedAt: '2026-01-01' }; App.storage.saveTeamBlacklist(bl);
-  ctx.document.getElementById('btn-export-records').click();
-  const exported2 = ctx.document.getElementById('import-textarea').value;
   const ctx2 = createApp();
   ctx2.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  ctx2.document.getElementById('import-textarea').value = exported2;
+  ctx2.document.getElementById('import-textarea').value = exported;
   ctx2.document.getElementById('btn-import-text').click();
-  assert.ok(ctx2.App.storage.loadTeamBlacklist()[target.key]);
-  assert.strictEqual(ctx2.App.model.teamPower(target.team).valid, false);
-  assert.ok(Math.abs(ctx2.App.model.teamPower(rep2.team).dps - 8) < 1e-6);
+  assert.ok(ctx2.App.storage.loadTeamBlacklist()[keys[0]]);
+  assert.strictEqual(ctx2.App.model.teamPower(teamA0).valid, false);
+  assert.ok(Math.abs(ctx2.App.model.teamPower(teamA1).dps - 8) < 1e-6);
+  assert.ok(Math.abs(ctx2.App.model.teamPower(teamA2).dps - 3000 / kFactor) < 0.01);
   assert.strictEqual(ctx2.App.storage.loadReports().length, 3);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  assert.strictEqual(ctx2.errors.length, 0, ctx2.errors.join('\n'));
-  ctx.dom.window.close();
-  ctx2.dom.window.close();
+  assertNoErrors(ctx);
+  assertNoErrors(ctx2);
 });
 
-test('角色池按主C/副C/奶妈分类与搜索筛选 + 结算后可拖动/点击手动组队并填写分数', () => {
+test('角色池模糊搜索 + 结算后手动组队：2 体力奶妈复用、点击交换/拖拽、分数覆盖与保存记录', async () => {
   const ctx = createApp();
-  const App = ctx.App;
-  ctx.document.querySelector('input[name="human-side"][value="A"]').checked = true;
-  ctx.document.getElementById('btn-start').click();
-  // 角色池筛选按钮
-  const filterBtns = ctx.document.querySelectorAll('#pool-filters .filter-btn');
-  assert.strictEqual(filterBtns.length, 4);
-  assert.strictEqual(ctx.document.querySelectorAll('#pool .char-btn').length, 58);
-  ['主C', '副C', '奶妈'].forEach(function (role) {
-    const b = ctx.document.querySelector('#pool-filters .filter-btn[data-role-filter="' + role + '"]');
-    b.click();
-    const btns = Array.from(ctx.document.querySelectorAll('#pool .char-btn'));
-    assert.ok(btns.length > 0, role + ' should have characters');
-    btns.forEach(function (x) { assert.strictEqual(x.dataset.cat, role); });
-  });
-  ctx.document.querySelector('#pool-filters .filter-btn[data-role-filter="all"]').click();
-  assert.strictEqual(ctx.document.querySelectorAll('#pool .char-btn').length, 58);
-  // 搜索筛选
-  const search = ctx.document.getElementById('pool-search');
-  search.value = '心'; search.dispatchEvent(new ctx.window.Event('input', { bubbles: true }));
-  // 角色卡不再显示下方标签，头像更大
-  const firstCharBtn = ctx.document.querySelector('#pool .char-btn');
+  const App = ctx.App, doc = ctx.document;
+  setMode(ctx, 'pvp');
+  doc.getElementById('btn-start').click();
+  const activeCount = App.model.raw.roster.filter(function (c) { return !c.removed; }).length;
+  assert.strictEqual(doc.querySelectorAll('#pool .char-btn').length, activeCount);
+  assert.strictEqual(activeCount, 52);
+  // 角色池搜索（中文名 / 拼音首字母 / 全拼 / 大小写 / 跳字），不再有角色定位筛选按钮
+  assert.strictEqual(doc.querySelectorAll('#pool-filters .filter-btn').length, 0, 'role filter buttons removed');
+  const search = doc.getElementById('pool-search');
+  function searchNames(q) {
+    search.value = q;
+    search.dispatchEvent(new ctx.window.Event('input', { bubbles: true }));
+    return Array.from(doc.querySelectorAll('#pool .char-btn')).map(function (x) { return x.dataset.name; });
+  }
+  const found = searchNames('心');
+  assert.ok(found.includes('心'));
+  assert.ok(found.length < activeCount && found.length > 0);
+  const firstCharBtn = doc.querySelector('#pool .char-btn');
   assert.strictEqual(firstCharBtn.querySelector('.badges'), null, 'per-character role badges should be removed');
   assert.strictEqual(firstCharBtn.querySelector('.char-el'), null, 'per-character element label should be removed');
   assert.ok(firstCharBtn.querySelector('.char-name'), 'character name should stay');
   const poolCss = fs.readFileSync(path.join(ROOT, 'css', 'style.css'), 'utf8');
   assert.ok(/\.char-avatar\s*\{[^}]*width:\s*82px/.test(poolCss), 'pool avatar should be enlarged');
   assert.ok(/input\[type="number"\]::-webkit-inner-spin-button/.test(poolCss) && /appearance:\s*textfield/.test(poolCss), 'number input spinner arrows should be hidden');
-  const found = Array.from(ctx.document.querySelectorAll('#pool .char-btn')).map(function (x) { return x.dataset.name; });
-  assert.ok(found.includes('心'));
-  assert.ok(found.length < 58 && found.length > 0);
-  search.value = '不存在的名字'; search.dispatchEvent(new ctx.window.Event('input', { bubbles: true }));
-  assert.strictEqual(ctx.document.querySelectorAll('#pool .char-btn').length, 0);
-  // 模糊搜索：拼音首字母 / 全拼 / 大小写 / 中文跳字
-  function searchNames(q) {
-    search.value = q; search.dispatchEvent(new ctx.window.Event('input', { bubbles: true }));
-    return Array.from(ctx.document.querySelectorAll('#pool .char-btn')).map(function (x) { return x.dataset.name; });
-  }
-  let res = searchNames('ams');
+  const res = searchNames('ams');
   assert.ok(res.includes('爱弥斯'), 'initials ams should match 爱弥斯: ' + res.join(','));
-  assert.ok(res.length < 58);
+  assert.ok(res.length < activeCount);
   assert.ok(searchNames('AMS').includes('爱弥斯'), 'uppercase initials should work');
   assert.ok(searchNames('suoming').includes('锁暝'), 'full pinyin suoming should match 锁暝');
   assert.ok(searchNames('sm').includes('锁暝'), 'initials sm should match 锁暝');
   assert.ok(searchNames('yyxl').includes('秧秧·玄翎'), 'initials yyxl should match 秧秧·玄翎');
   assert.ok(searchNames('爱斯').includes('爱弥斯'), 'fuzzy Chinese subsequence 爱斯 should match 爱弥斯');
   assert.ok(searchNames('lsl').includes('洛瑟菈'), 'initials lsl should match 洛瑟菈');
-  assert.ok(/首字母/.test(ctx.document.getElementById('pool-search').placeholder));
-  search.value = ''; search.dispatchEvent(new ctx.window.Event('input', { bubbles: true }));
-  assert.strictEqual(ctx.document.querySelectorAll('#pool .char-btn').length, 58);
-  // 完成 BP
-  let guard = 0, clicks = 0;
-  while (!App.draft.finished && guard < 40) {
+  assert.ok(/首字母/.test(doc.getElementById('pool-search').placeholder));
+  assert.deepStrictEqual(searchNames('不存在的名字'), []);
+  search.value = '';
+  search.dispatchEvent(new ctx.window.Event('input', { bubbles: true }));
+  assert.strictEqual(doc.querySelectorAll('#pool .char-btn').length, 52);
+  assert.ok(/显示 52 \/ 52 名角色/.test(doc.getElementById('pool-filter-count').textContent), doc.getElementById('pool-filter-count').textContent);
+  // 用计划选人完成双人 BP（含 2 体力奶妈 穗穗/莫宁/卜灵/守岸人）
+  const pi = { A: 0, B: 0 }, bi = { A: 0, B: 0 };
+  let guard = 0;
+  while (!App.draft.finished && guard < 60) {
     guard++;
     const act = App.draft.getNextAction();
-    if (act.side === App.humanSide) { clickHumanAvailable(ctx, clicks); clicks++; }
-    else throw new Error('unexpected AI stop');
+    const nm = act.action === 'ban' ? BAN_PLAN[act.side][bi[act.side]++] : PICKS_PLAN[act.side][pi[act.side]++];
+    assert.ok(App.humanMove(nm), 'planned move failed: ' + nm);
   }
   assert.strictEqual(App.draft.finished, true);
-  // 新页面：组队面板初始为空，10 个可拖动头像在待分配区
-  assert.strictEqual(ctx.document.querySelectorAll('#builder-A .build-pool .build-char').length, 10);
-  assert.strictEqual(ctx.document.querySelectorAll('#builder-B .build-pool .build-char').length, 10);
-  assert.strictEqual(ctx.document.querySelectorAll('#builder-A .team-slot').length, 10); // 9 + 替补
-  assert.ok(ctx.document.getElementById('result-summary').textContent.indexOf('未完成组队') !== -1);
-  // 未组队时保存会被拦截
-  ctx.document.getElementById('btn-save-record').click();
-  assert.strictEqual(App.storage.loadRecords().length, 0);
-  assert.ok(/请先完成双方组队/.test(ctx.document.getElementById('save-status').textContent));
-  // 点击分配 A 方：9 人进 3 队 + 1 人替补
-  const namesA = App.builders.A.pool.slice();
-  const targets = [];
-  for (let t = 0; t < 3; t++) for (let j = 0; j < 3; j++) targets.push([t, j]);
-  for (let k = 0; k < 9; k++) {
-    const chip = ctx.document.querySelector('#builder-A .build-pool .build-char[data-name="' + namesA[k] + '"]');
-    assert.ok(chip, 'pool chip should exist: ' + namesA[k]);
-    chip.click();
-    const slot = ctx.document.querySelector('#builder-A .team-slot[data-side="A"][data-bucket="team"][data-tidx="' + targets[k][0] + '"][data-sidx="' + targets[k][1] + '"]');
-    slot.click();
-  }
-  // 最后一人拖到替补槽（模拟 dragstart/drop）
-  const lastChip = ctx.document.querySelector('#builder-A .build-pool .build-char[data-name="' + namesA[9] + '"]');
-  assert.ok(lastChip);
-  let dtData = '';
-  const dt = { setData: function (k, v) { dtData = v; }, getData: function () { return dtData; } };
-  const dragEv = new ctx.window.Event('dragstart', { bubbles: true });
-  Object.defineProperty(dragEv, 'dataTransfer', { value: dt });
-  lastChip.dispatchEvent(dragEv);
-  const benchSlot = ctx.document.querySelector('#builder-A .team-slot[data-side="A"][data-bucket="bench"]');
-  const dropEv = new ctx.window.Event('drop', { bubbles: true, cancelable: true });
-  Object.defineProperty(dropEv, 'dataTransfer', { value: dt });
-  benchSlot.dispatchEvent(dropEv);
-  assert.strictEqual(App.builders.A.pool.length, 0);
-  assert.strictEqual(App.builders.A.bench.length, 1);
-  assert.ok(App.builders.A.teams.every(function (t) { return t.length === 3; }));
-  assert.ok(App.manualResults.A, 'manual result should be computed for complete A');
-  assert.ok(/\d+(\.\d+)? 分/.test(ctx.document.getElementById('result-summary').textContent));
-  // 点击交换两个队伍成员
-  const beforeT1 = App.builders.A.teams[0].slice(), beforeT2 = App.builders.A.teams[1].slice();
-  ctx.document.querySelector('#builder-A .team-slot[data-tidx="0"][data-sidx="0"] .build-char').click();
-  ctx.document.querySelector('#builder-A .team-slot[data-tidx="1"][data-sidx="0"]').click();
-  assert.strictEqual(App.builders.A.teams[0][0], beforeT2[0]);
-  assert.strictEqual(App.builders.A.teams[1][0], beforeT1[0]);
-  // B 方一键填入 AI 推荐，双方完成后可保存并记录实战分数
-  const autoB = ctx.document.querySelector('#result-teams .btn-autofill[data-side="B"]');
-  autoB.click();
-  assert.strictEqual(App.builders.B.pool.length, 0);
-  assert.strictEqual(App.builders.B.bench.length, 1);
-  assert.ok(App.manualResults.B);
-  assert.ok(App.currentWinProbA != null && App.currentWinProbA > 0 && App.currentWinProbA < 1);
-  // 榜单式竖排行：每方 3 个队伍行 + 1 个替补行；每队一行三个头像槽，右侧一个大号分数输入框
+  // 默认已自动填写双方组队：3 支队伍 × 3 人，待分配区保留 2 体力奶妈的第二个头像
   ['A', 'B'].forEach(function (side) {
-    const box = ctx.document.getElementById('builder-' + side);
-    assert.strictEqual(box.querySelectorAll('.team-box.tier-row').length, 4, side + ' should have 3 teams + bench rows');
-    const teamRows = box.querySelectorAll('.team-box.tier-row:not(.builder-bench)');
-    assert.strictEqual(teamRows.length, 3);
-    teamRows.forEach(function (row, ti) {
+    assert.strictEqual(App.builders[side].teams.length, 3);
+    assert.ok(App.builders[side].teams.every(function (t) { return t.length === 3; }));
+  });
+  function occurrences(side, name) {
+    let n = 0;
+    App.builders[side].teams.forEach(function (t) { t.forEach(function (x) { if (x === name) n++; }); });
+    App.builders[side].pool.forEach(function (x) { if (x === name) n++; });
+    return n;
+  }
+  // 2 体力奶妈可出现两次（进队 + 剩余头像在池中，可复用/替补）；普通角色只出现一次
+  ['穗穗', '莫宁'].forEach(function (n) { assert.strictEqual(occurrences('A', n), 2, n + ' should be reusable twice for A'); });
+  ['卜灵', '守岸人'].forEach(function (n) { assert.strictEqual(occurrences('B', n), 2, n + ' should be reusable twice for B'); });
+  assert.strictEqual(occurrences('A', '千咲'), 1);
+  assert.strictEqual(occurrences('A', '清宵'), 1);
+  assert.strictEqual(App.builders.A.pool.length, 2);
+  assert.strictEqual(App.builders.B.pool.length, 2);
+  ['A', 'B'].forEach(function (side) {
+    const box = doc.getElementById('builder-' + side);
+    assert.strictEqual(box.querySelectorAll('.team-box.tier-row').length, 3, side + ' should have 3 team rows');
+    assert.strictEqual(box.querySelectorAll('.team-slot').length, 9);
+    assert.strictEqual(box.querySelectorAll('.team-slot .build-char').length, 9);
+    assert.strictEqual(box.querySelectorAll('.build-pool .build-char').length, 2);
+    assert.strictEqual(box.querySelectorAll('.team-score-input').length, 3);
+    assert.ok(box.querySelector('.builder-bench-note') && /替补（未上场）/.test(box.querySelector('.builder-bench-note').textContent));
+    for (let ti = 0; ti < 3; ti++) {
+      const row = box.querySelector('.team-box.tier-row[data-tidx="' + ti + '"]');
       assert.ok(row.querySelector('.team-tier strong').textContent.indexOf('T' + (ti + 1)) === 0);
       const slots = row.querySelectorAll('.team-slots .team-slot');
       assert.strictEqual(slots.length, 3, 'one row should hold exactly 3 avatar slots');
@@ -1075,12 +1434,50 @@ test('角色池按主C/副C/奶妈分类与搜索筛选 + 结算后可拖动/点
       assert.ok(inp, 'score input should sit right of the team row');
       assert.strictEqual(inp.dataset.side, side);
       assert.strictEqual(inp.dataset.tidx, String(ti));
-    });
-    assert.strictEqual(box.querySelectorAll('.builder-bench .team-score-input').length, 0, 'bench has no score input');
-    assert.ok(box.querySelector('.builder-bench .team-tier strong').textContent.indexOf('替补') !== -1);
+      assert.ok(/^\d+$/.test(inp.placeholder), 'placeholder should show inferred score');
+      assert.ok(/模型自动 \d+(\.\d+)? 分/.test(row.querySelector('.team-score-auto').textContent));
+    }
   });
+  assert.ok(/\d+(\.\d+)? 分/.test(doc.getElementById('result-summary').textContent));
+  // 点击交换两个队伍成员
+  const beforeT0 = App.builders.A.teams[0].slice(), beforeT1 = App.builders.A.teams[1].slice();
+  assert.notStrictEqual(beforeT0[0], beforeT1[0]);
+  doc.querySelector('#builder-A .team-slot[data-tidx="0"][data-sidx="0"] .build-char').click();
+  doc.querySelector('#builder-A .team-slot[data-tidx="1"][data-sidx="0"]').click();
+  assert.strictEqual(App.builders.A.teams[0][0], beforeT1[0]);
+  assert.strictEqual(App.builders.A.teams[1][0], beforeT0[0]);
+  // 拖拽：把 T1 首位拖回待分配区 -> A 未完成组队；再点击头像+点空槽放回
+  const movedName = beforeT1[0];
+  const chip = doc.querySelector('#builder-A .team-slot[data-tidx="0"][data-sidx="0"] .build-char');
+  assert.ok(chip);
+  let dtData = '';
+  const dt = { setData: function (k, v) { dtData = v; }, getData: function () { return dtData; } };
+  const dragEv = new ctx.window.Event('dragstart', { bubbles: true });
+  Object.defineProperty(dragEv, 'dataTransfer', { value: dt });
+  chip.dispatchEvent(dragEv);
+  const poolEl = doc.querySelector('#builder-A .build-pool');
+  const dropEv = new ctx.window.Event('drop', { bubbles: true, cancelable: true });
+  Object.defineProperty(dropEv, 'dataTransfer', { value: dt });
+  poolEl.dispatchEvent(dropEv);
+  assert.ok(App.builders.A.pool.indexOf(movedName) !== -1, 'dragged char should return to pool');
+  assert.strictEqual(App.builders.A.teams[0].length, 2);
+  assert.strictEqual(App.manualResults.A, null, 'incomplete A should have no manual result');
+  assert.ok(/请先完成双方组队/.test(doc.getElementById('result-sub').textContent));
+  // 点击待分配区头像，再点 T1 的空槽（第 3 个槽）
+  const poolChip = doc.querySelector('#builder-A .build-pool .build-char[data-name="' + movedName + '"]');
+  assert.ok(poolChip);
+  poolChip.click();
+  const emptySlot = doc.querySelector('#builder-A .team-slot[data-tidx="0"][data-sidx="2"]');
+  assert.ok(emptySlot);
+  emptySlot.click();
+  assert.strictEqual(App.builders.A.teams[0].length, 3);
+  assert.ok(App.manualResults.A, 'A should be complete again');
+  assert.strictEqual(App.builders.A.pool.length, 2);
+  // 「AI推荐一键填入」恢复最佳分队
+  doc.querySelector('#result-teams .btn-autofill[data-side="A"]').click();
+  assert.ok(App.manualResults.A && App.manualResults.B);
   // 队伍右侧分数输入框：手动改分覆盖自动分并更新总分/胜率/记录字段
-  const scoreInpA0 = ctx.document.querySelector('#builder-A .team-score-input[data-side="A"][data-tidx="0"]');
+  const scoreInpA0 = doc.querySelector('#builder-A .team-score-input[data-side="A"][data-tidx="0"]');
   assert.ok(scoreInpA0);
   scoreInpA0.value = '6789';
   scoreInpA0.dispatchEvent(new ctx.window.Event('input', { bubbles: true }));
@@ -1088,13 +1485,13 @@ test('角色池按主C/副C/奶妈分类与搜索筛选 + 结算后可拖动/点
   assert.strictEqual(mrA.teamScores[0].score, 6789, 'manual team score should override team 0 score');
   const expectTotal = 6789 + mrA.teamScores[1].score + mrA.teamScores[2].score;
   assert.ok(Math.abs(mrA.totalScore - expectTotal) < 1e-6, 'total score should sum overridden team score');
-  assert.ok(/已手动覆盖/.test(ctx.document.querySelector('#builder-A .team-score-auto').textContent));
+  assert.ok(/已手动覆盖/.test(doc.querySelector('#builder-A .team-score-auto').textContent));
   scoreInpA0.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
-  const scoreInpA0b = ctx.document.querySelector('#builder-A .team-score-input[data-side="A"][data-tidx="0"]');
+  const scoreInpA0b = doc.querySelector('#builder-A .team-score-input[data-side="A"][data-tidx="0"]');
   assert.strictEqual(scoreInpA0b.value, '6789', 'manual score should persist after re-render');
-  ctx.document.getElementById('manual-score-a').value = '5001';
-  ctx.document.getElementById('manual-score-b').value = '4999';
-  ctx.document.getElementById('btn-save-record').click();
+  doc.getElementById('manual-score-a').value = '5001';
+  doc.getElementById('manual-score-b').value = '4999';
+  doc.getElementById('btn-save-record').click();
   const rec = App.storage.loadRecords()[0];
   assert.ok(rec && typeof rec.scores.A === 'number' && rec.scores.A >= 0 && typeof rec.scores.B === 'number' && rec.scores.B >= 0);
   assert.ok(rec.winProbA >= 0 && rec.winProbA <= 1);
@@ -1102,93 +1499,35 @@ test('角色池按主C/副C/奶妈分类与搜索筛选 + 结算后可拖动/点
   assert.deepStrictEqual(Array.from(rec.teamManualScores.A), [6789, null, null]);
   assert.ok(Math.abs(rec.scores.A - Math.round(expectTotal * 10) / 10) < 0.11);
   assert.strictEqual(rec.assignmentA.orderedTeams.length, 3);
-  assert.strictEqual(rec.assignmentA.bench, namesA[9]);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  assert.strictEqual(rec.assignmentA.bench, null, 'no fixed bench under new 9-pick rules');
+  assert.deepStrictEqual(rec.assignmentA.orderedTeams, App.builders.A.teams.map(function (t) { return t.slice(); }));
+  assertNoErrors(ctx);
 });
 
-test('BP 记录上传实测分数、×3 高学习率、记录自动同步服务器、从服务器下载 CSV', async () => {
+test('BP 记录上传实测分数、×3 高学习率、记录自动同步服务器与删除墓碑（云 mock）', async () => {
   const ctx = createApp();
-  const App = ctx.App, doc = ctx.document, win = ctx.window;
-  // 云 mock：team_scores CSV/上传 + BP 记录拉取/上传/删除
-  let serverRecords = [], serverDeleted = {};
-  let teamCsvPosts = [], recordPosts = [];
-  const sampleCsv = 'key,members,dps,score,source,updatedAt\n甲|乙|丙,甲/乙/丙,8.5,4849,云端测试,2026-01-01T00:00:00.000Z\n';
-  const fakeFetch = function (url, opts) {
-    url = String(url);
-    if (url.indexOf('/team_scores.csv') !== -1) return Promise.resolve({ ok: true, text: function () { return Promise.resolve(sampleCsv); } });
-    if (url.indexOf('/api/team_scores') !== -1) {
-      teamCsvPosts.push(opts && opts.body);
-      return Promise.resolve({ ok: true, text: function () { return Promise.resolve(opts && opts.body || ''); } });
-    }
-    if (url.indexOf('/bp_records.json') !== -1) {
-      return Promise.resolve({ ok: true, text: function () { return Promise.resolve(JSON.stringify({ records: serverRecords, deleted: serverDeleted })); } });
-    }
-    if (url.indexOf('/api/bp_records') !== -1) {
-      const body = JSON.parse(opts && opts.body || '{}');
-      recordPosts.push(body);
-      serverRecords = (body.records || []).slice();
-      serverDeleted = Object.assign({}, serverDeleted, body.deleted || {});
-      return Promise.resolve({ ok: true, text: function () { return Promise.resolve(JSON.stringify({ records: serverRecords, deleted: serverDeleted })); } });
-    }
-    return Promise.reject(new Error('unexpected url: ' + url));
-  };
-  App.cloud = win.WuwaBP.Cloud.create({ baseUrl: 'http://mock', fetchFn: fakeFetch });
-  // 双人 BP 快速跑完 26 步
-  const pvpRadio = doc.querySelector('input[name="play-mode"][value="pvp"]');
-  pvpRadio.checked = true; pvpRadio.dispatchEvent(new win.Event('change', { bubbles: true }));
-  doc.getElementById('btn-start').click();
-  // 选取两组可组成 3 支合法队的 9 人，并配 8 个 BAN 位（各禁 4 选 9）
-  const picksPlan = {
-    A: ['千咲', '秧秧·玄翎', '穗穗', '心', '莉莉', '锁暝', '清宵', '莫宁', '达妮娅'],
-    B: ['卜灵', '尤诺', '景燃', '仇远', '守岸人', '西格莉卡', '漂泊者', '菲比', '赞妮']
-  };
-  const banPlan = { A: ['丹瑾', '桃祈', '椿', '散华'], B: ['灯灯', '釉瑚', '珂莱塔', '折枝'] };
-  const pi = { A: 0, B: 0 }, bi = { A: 0, B: 0 };
-  let guard = 0;
-  while (!App.draft.finished && guard < 60) {
-    guard++;
-    const act = App.draft.getNextAction();
-    const nm = act.action === 'ban' ? banPlan[act.side][bi[act.side]++] : picksPlan[act.side][pi[act.side]++];
-    assert.ok(App.humanMove(nm), 'planned pvp move failed: ' + nm);
-  }
-  assert.strictEqual(App.draft.finished, true);
-  autoFillBuilders(ctx);
-  function setTeamScore(side, idx, val) {
-    const inp = doc.querySelector('#builder-' + side + ' .team-score-input[data-tidx="' + idx + '"]');
-    assert.ok(inp, 'score input missing');
-    inp.value = String(val);
-    inp.dispatchEvent(new win.Event('input', { bubbles: true }));
-    inp.dispatchEvent(new win.Event('change', { bubbles: true }));
-  }
-  [6000, 5000, 4000].forEach(function (v, i) { setTeamScore('A', i, v); });
-  [4500, 3500, 2500].forEach(function (v, i) { setTeamScore('B', i, v); });
+  const App = ctx.App, doc = ctx.document;
+  playPlannedPvp(ctx);
+  const cloud = installCloudMock(ctx);
+  [6000, 5000, 4000].forEach(function (v, i) { setTeamScore(ctx, 'A', i, v); });
+  [4500, 3500, 2500].forEach(function (v, i) { setTeamScore(ctx, 'B', i, v); });
   doc.getElementById('record-note').value = '实测测试局';
   doc.getElementById('btn-save-record').click();
-  await new Promise(function (r) { setTimeout(r, 40); });
+  await tick(60);
   const saved = App.storage.loadRecords()[0];
   assert.deepStrictEqual(Array.from(saved.teamManualScores.A), [6000, 5000, 4000]);
   assert.deepStrictEqual(Array.from(saved.teamManualScores.B), [4500, 3500, 2500]);
-  assert.ok(recordPosts.length >= 1, 'saving a record should auto-upload records to server');
-  // 从服务器下载全部队伍分数 CSV
-  let dl = 0;
-  win.URL.createObjectURL = function () { return 'blob:mock'; };
-  win.URL.revokeObjectURL = function () {};
-  win.HTMLAnchorElement.prototype.click = function () { dl++; };
-  doc.querySelector('#main-tabs .tab-btn[data-tab="scores"]').click();
-  doc.getElementById('btn-download-cloud-csv').click();
-  await new Promise(function (r) { setTimeout(r, 30); });
-  assert.strictEqual(dl, 1, 'server csv download should trigger anchor click');
-  assert.ok(/已从服务器下载 team_scores_server\.csv/.test(doc.getElementById('team-scores-status').textContent), doc.getElementById('team-scores-status').textContent);
-  assert.ok(/1 条/.test(doc.getElementById('team-scores-status').textContent));
-  // BP 记录页：每条记录有上传分数按钮
+  assert.ok(cloud.recordPosts.length >= 1, 'saving a record should auto-upload records to server');
+  assert.strictEqual(cloud.records.length, 1);
+  assert.strictEqual(cloud.records[0].note, '实测测试局');
+  assert.ok(/已同步 1 条本地记录/.test(doc.getElementById('records-sync-status').textContent), doc.getElementById('records-sync-status').textContent);
+  // 记录页：每条记录有上传分数按钮
   doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
   const upBtn = doc.querySelector('#records-list [data-upload-record="' + saved.id + '"]');
   assert.ok(upBtn, 'each record should have upload score button');
-  win.confirm = function () { return true; };
-  const postCountBefore = recordPosts.length;
+  const postCountBefore = cloud.recordPosts.length;
   upBtn.click();
-  await new Promise(function (r) { setTimeout(r, 60); });
+  await tick(80);
   const ov = App.storage.loadTeamScoreOverrides();
   assert.strictEqual(Object.keys(ov).length, 6, 'six actual team scores should be uploaded');
   const kfactor = 10000 * App.model.k * 0.000834 * 120;
@@ -1198,15 +1537,17 @@ test('BP 记录上传实测分数、×3 高学习率、记录自动同步服务�
   assert.strictEqual(ov[keyA0].score, 6000);
   assert.ok(Math.abs(ov[keyA0].dps - Math.round((6000 / kfactor) * 1000) / 1000) < 1e-6);
   assert.ok(/BP实测记录/.test(ov[keyA0].source), ov[keyA0].source);
+  assert.ok(/实测测试局/.test(ov[keyA0].source), ov[keyA0].source);
   const savedAfter = App.storage.loadRecords().find(function (r) { return r.id === saved.id; });
   assert.strictEqual(savedAfter.trusted, true, 'uploaded actual record should be auto trusted');
   assert.ok(savedAfter.scoreUploadedAt, 'record should be marked uploaded');
   assert.strictEqual(savedAfter.uploadedTeamCount, 6);
   assert.ok(/已上传 6 支队伍/.test(doc.getElementById('record-upload-status').textContent), doc.getElementById('record-upload-status').textContent);
   assert.ok(/实测分数已上传/.test(doc.querySelector('#records-list [data-record="' + saved.id + '"]').textContent));
-  assert.ok(teamCsvPosts.some(function (b) { return b && b.indexOf('BP实测记录') !== -1 && b.indexOf('6000') !== -1; }), 'team csv push should contain actual record score');
-  assert.ok(recordPosts.length > postCountBefore, 'uploading record scores should also auto-sync records');
-  // 学习率：已上传实测记录自动勾选，按 ×3 学习率（0.1→0.3）更新权重，且胜者以实际分数为准
+  assert.ok(cloud.teamPosts.some(function (b) { return b && b.indexOf('BP实测记录') !== -1 && b.indexOf('6000') !== -1; }), 'team csv push should contain actual record score');
+  assert.ok(cloud.recordPosts.length > postCountBefore, 'uploading record scores should also auto-sync records');
+  assert.strictEqual(cloud.records.find(function (r) { return r.id === saved.id; }).trusted, true);
+  // 学习率：已上传实测记录自动勾选，按 ×3 学习率（0.1→0.3）更新权重，且胜者以实际分数总和为准
   doc.querySelector('#main-tabs .tab-btn[data-tab="weights"]').click();
   const pickerTxt = doc.getElementById('trusted-record-picker').textContent;
   assert.ok(/实测 ×3 学习率/.test(pickerTxt), pickerTxt);
@@ -1245,107 +1586,315 @@ test('BP 记录上传实测分数、×3 高学习率、记录自动同步服务�
   remoteRec.createdAt = remoteRec.updatedAt = '2026-12-01T00:00:00.000Z';
   remoteRec.scoreUploadedAt = null;
   remoteRec.uploadedTeamCount = null;
-  serverRecords = [remoteRec];
+  remoteRec.teamManualScores = null;
+  cloud.records = [remoteRec];
   const pulled = await App.pullRecordsCloud(true);
   assert.strictEqual(pulled, 1);
   assert.ok(App.storage.loadRecords().some(function (r) { return r.id === 'rec_remote_sync_1'; }), 'remote record should be merged locally');
   assert.ok(/已拉取云端 1 条/.test(doc.getElementById('records-sync-status').textContent), doc.getElementById('records-sync-status').textContent);
-  await new Promise(function (r) { setTimeout(r, 50); });
-  assert.ok(serverRecords.some(function (r) { return r.id === 'rec_remote_sync_1'; }), 'server should retain remote record');
+  await tick(60);
+  assert.ok(cloud.records.some(function (r) { return r.id === 'rec_remote_sync_1'; }), 'server should retain remote record');
   doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
   const delBtn = doc.querySelector('#records-list [data-record="rec_remote_sync_1"] [data-del]');
   assert.ok(delBtn);
-  delBtn.click(); delBtn.click();
-  await new Promise(function (r) { setTimeout(r, 50); });
+  delBtn.click();
+  assert.ok(/再点一次确认删除/.test(delBtn.textContent));
+  delBtn.click();
+  await tick(80);
   assert.ok(!App.storage.loadRecords().some(function (r) { return r.id === 'rec_remote_sync_1'; }));
   assert.ok(App.storage.loadDeletedRecords()['rec_remote_sync_1'], 'local tombstone should exist');
-  assert.ok(serverDeleted['rec_remote_sync_1'], 'delete should sync tombstone to server');
-  assert.ok(!serverRecords.some(function (r) { return r.id === 'rec_remote_sync_1'; }));
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  assert.ok(cloud.deleted['rec_remote_sync_1'], 'delete should sync tombstone to server');
+  assert.ok(!cloud.records.some(function (r) { return r.id === 'rec_remote_sync_1'; }));
+  assertNoErrors(ctx);
 });
 
-test('队伍分数总表：按主C分组展示、可下载 CSV；云同步可拉取/上传并优雅处理失败', async () => {
+test('队伍分数云同步：刷新拉取/冲突确认/上传/失败优雅处理/黑名单拉取墓碑', async () => {
   const ctx = createApp();
-  const App = ctx.App;
-  ctx.document.querySelector('#main-tabs .tab-btn[data-tab="scores"]').click();
-  // 表格按主C分组
-  const groups = ctx.document.querySelectorAll('#team-table-groups .team-main-group');
-  assert.ok(groups.length > 0, 'should have main C groups');
-  assert.ok(/共 \d+ 支合法队伍/.test(ctx.document.getElementById('team-table-summary').textContent));
-  const firstHead = groups[0].querySelector('.team-main-head');
-  assert.ok(firstHead.querySelector('img'), 'main head should have avatar');
-  const rows = ctx.document.querySelectorAll('#team-table-groups .team-row');
-  assert.strictEqual(rows.length, App.model.validTeams.size);
-  // CSV 生成与下载
-  const csv = App.buildTeamCsv();
-  assert.ok(csv.split('\n')[0].indexOf('主C,队友1,队友2') === 0);
-  assert.strictEqual(csv.trim().split('\n').length, App.model.validTeams.size + 1);
-  assert.ok(csv.indexOf('爱弥斯/琳奈/莫宁') !== -1);
-  let dl = 0;
-  ctx.window.URL.createObjectURL = function () { return 'blob:mock'; };
-  ctx.window.URL.revokeObjectURL = function () {};
-  ctx.window.HTMLAnchorElement.prototype.click = function () { dl++; };
-  ctx.document.getElementById('btn-download-team-csv').click();
-  assert.strictEqual(dl, 1);
-  assert.ok(/已生成并下载 team_scores.csv/.test(ctx.document.getElementById('team-scores-status').textContent));
-  // 云同步：拉取
-  const pulledCsv = 'key,members,dps,score,source,updatedAt\n琳奈|爱弥斯|莫宁,爱弥斯/琳奈/莫宁,9.01,5140,云端实测,2026-01-02T00:00:00.000Z\n景燃|尤诺|守岸人,景燃/尤诺/守岸人,9.22,5260,云端实测,2026-01-02T00:00:00.000Z\n';
-  let pushedBody = null;
-  const fakeFetch = function (url, opts) {
-    if (String(url).indexOf('/team_scores.csv') !== -1) return Promise.resolve({ ok: true, text: function () { return Promise.resolve(pulledCsv); } });
-    if (String(url).indexOf('/api/team_scores') !== -1) { pushedBody = opts && opts.body; return Promise.resolve({ ok: true, text: function () { return Promise.resolve(pulledBodyCsv()); } }); }
-    return Promise.reject(new Error('unexpected url'));
-  };
-  function pulledBodyCsv() {
-    const ov = JSON.parse(JSON.stringify(App.storage.loadTeamScoreOverrides()));
-    const lines = ['key,members,dps,score,source,updatedAt'];
-    Object.keys(ov).forEach(function (k) { lines.push([k, k.split('|').join('/'), ov[k].dps, ov[k].score || '', ov[k].source || '', ov[k].updatedAt || ''].join(',')); });
-    return lines.join('\n') + '\n';
-  }
-  App.cloud = ctx.window.WuwaBP.Cloud.create({ baseUrl: 'http://mock', fetchFn: fakeFetch });
-  const n = await App.pullCloud(true);
-  assert.strictEqual(n, 2);
-  assert.ok(/已拉取 2 支队伍/.test(ctx.document.getElementById('cloud-status').textContent));
-  assert.ok(Math.abs(App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - 9.01) < 1e-6);
-  assert.ok(Math.abs(App.model.teamPower(['景燃', '尤诺', '守岸人']).dps - 9.22) < 1e-6);
+  const App = ctx.App, doc = ctx.document, win = ctx.window;
+  doc.querySelector('#main-tabs .tab-btn[data-tab="scores"]').click();
+  const cloud = installCloudMock(ctx);
+  const teamEm = ['爱弥斯', '琳奈', '莫宁'];
+  const teamJY = ['景燃', '尤诺', '守岸人'];
+  const keyEm = teamEm.slice().sort().join('|');
+  cloud.teamCsv = 'key,members,dps,score,source,updatedAt\n' +
+    '爱弥斯|琳奈|莫宁,爱弥斯/琳奈/莫宁,9.01,5140,云端实测,2026-01-02T00:00:00.000Z\n' +
+    '景燃|尤诺|守岸人,景燃/尤诺/守岸人,9.22,5260,云端实测,2026-01-02T00:00:00.000Z\n';
+  // 点击「刷新」：先拉取云端，再上传本地
+  doc.getElementById('btn-refresh-cloud').click();
+  await tick(100);
+  assert.ok(Math.abs(App.model.teamPower(teamEm).dps - 9.01) < 1e-6);
+  assert.ok(Math.abs(App.model.teamPower(teamJY).dps - 9.22) < 1e-6);
+  assert.ok(cloud.calls.some(function (c) { return c.url.indexOf('/team_scores.csv') !== -1 && c.method === 'GET'; }));
+  assert.ok(cloud.calls.some(function (c) { return c.url.indexOf('/api/team_scores') !== -1 && c.method === 'POST'; }));
+  assert.ok(/已上传 2 支队伍/.test(doc.getElementById('cloud-status').textContent), doc.getElementById('cloud-status').textContent);
   // 云端有人给同一支队伍填了不同分数 -> 提示是否覆盖本地
   let pullConfirmMsgs = [];
   let pullConfirmOk = false;
-  ctx.window.confirm = function (msg) { pullConfirmMsgs.push(msg); return pullConfirmOk; };
-  const pulledCsv2 = 'key,members,dps,score,source,updatedAt\n爱弥斯|琳奈|莫宁,爱弥斯/琳奈/莫宁,9.35,5334,云端更新,2026-01-03T00:00:00.000Z\n';
-  App.cloud = ctx.window.WuwaBP.Cloud.create({ baseUrl: 'http://mock', fetchFn: function (url) {
-    if (String(url).indexOf('/team_scores.csv') !== -1) return Promise.resolve({ ok: true, text: function () { return Promise.resolve(pulledCsv2); } });
-    return Promise.reject(new Error('unexpected url'));
-  } });
+  win.confirm = function (msg) { pullConfirmMsgs.push(msg); return pullConfirmOk; };
+  cloud.teamCsv = 'key,members,dps,score,source,updatedAt\n' +
+    '爱弥斯|琳奈|莫宁,爱弥斯/琳奈/莫宁,9.35,5334,云端更新,2026-01-03T00:00:00.000Z\n';
   await App.pullCloud(true);
   assert.strictEqual(pullConfirmMsgs.length, 1, 'should prompt on cloud conflict');
   assert.ok(/该队伍有人已录入 5334 分/.test(pullConfirmMsgs[0]) && /是否覆盖/.test(pullConfirmMsgs[0]), pullConfirmMsgs[0]);
-  assert.ok(Math.abs(App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - 9.01) < 1e-6, 'declined cloud overwrite should keep local');
+  assert.ok(Math.abs(App.model.teamPower(teamEm).dps - 9.01) < 1e-6, 'declined cloud overwrite should keep local');
+  assert.ok(/1 支冲突已保留本地分数/.test(doc.getElementById('cloud-status').textContent), doc.getElementById('cloud-status').textContent);
   pullConfirmOk = true;
   await App.pullCloud(true);
   assert.strictEqual(pullConfirmMsgs.length, 2);
-  assert.ok(Math.abs(App.model.teamPower(['爱弥斯', '琳奈', '莫宁']).dps - 9.35) < 1e-6, 'accepted cloud overwrite should update');
-  // 恢复 mock fetch 并修改分数后自动上传
-  App.cloud = ctx.window.WuwaBP.Cloud.create({ baseUrl: 'http://mock', fetchFn: fakeFetch });
-  // 修改分数后自动上传
-  const ta = ctx.document.getElementById('team-scores-textarea');
-  ta.value = '清宵/达妮娅/莫宁,9.88,上传测试';
-  ctx.document.getElementById('btn-apply-team-scores').click();
-  await new Promise(function (resolve) { setTimeout(resolve, 50); });
-  assert.ok(pushedBody && pushedBody.indexOf('清宵') !== -1, 'auto push should send updated CSV');
-  assert.ok(/已上传/.test(ctx.document.getElementById('cloud-status').textContent));
-  // 拉取失败优雅处理，不影响本地数据
-  App.cloud = ctx.window.WuwaBP.Cloud.create({ baseUrl: 'http://mock', fetchFn: function () { return Promise.reject(new Error('network down')); } });
+  assert.ok(Math.abs(App.model.teamPower(teamEm).dps - 9.35) < 1e-6, 'accepted cloud overwrite should update');
+  // 本地单队上传后自动推送到云端
+  win.confirm = function () { return true; };
+  doc.getElementById('btn-manual-pool-toggle').click();
+  const teamQx = ['清宵', '达妮娅', '莫宁'];
+  teamQx.forEach(function (n) {
+    doc.querySelector('#manual-team-pool .manual-pool-char[data-name="' + n + '"]').click();
+  });
+  doc.getElementById('manual-team-score').value = '9.88';
+  doc.getElementById('btn-manual-add-team').click();
+  await tick(80);
+  assert.ok(cloud.teamPosts.length >= 1 && cloud.teamPosts[cloud.teamPosts.length - 1].indexOf('清宵') !== -1, 'auto push should send updated CSV');
+  assert.ok(/已上传/.test(doc.getElementById('cloud-status').textContent), doc.getElementById('cloud-status').textContent);
+  assert.ok(Math.abs(App.model.teamPower(teamQx).dps - 9.88) < 1e-6);
+  // 拉取/上传失败优雅处理，不影响本地数据
+  App.cloud = win.WuwaBP.Cloud.create({ baseUrl: 'http://mock', fetchFn: function () { return Promise.reject(new Error('network down')); } });
   const nFail = await App.pullCloud(true);
   assert.strictEqual(nFail, 0);
-  assert.ok(/拉取失败/.test(ctx.document.getElementById('cloud-status').textContent));
-  assert.ok(Math.abs(App.model.teamPower(['清宵', '达妮娅', '莫宁']).dps - 9.88) < 1e-6);
-  assert.strictEqual(ctx.errors.length, 0, ctx.errors.join('\n'));
-  ctx.dom.window.close();
+  assert.ok(/拉取失败/.test(doc.getElementById('cloud-status').textContent), doc.getElementById('cloud-status').textContent);
+  await App.pushCloud();
+  assert.ok(/上传失败/.test(doc.getElementById('cloud-status').textContent), doc.getElementById('cloud-status').textContent);
+  assert.ok(Math.abs(App.model.teamPower(teamQx).dps - 9.88) < 1e-6);
+  // 黑名单云端拉取：新增黑名单 -> 无效；云端墓碑 -> 恢复
+  cloud.blacklist = {}; cloud.blDeleted = {};
+  App.cloud = win.WuwaBP.Cloud.create({ baseUrl: 'http://mock', fetchFn: function (url) {
+    url = String(url);
+    if (url.indexOf('/team_blacklist.json') !== -1) return mockResponse({ blacklist: cloud.blacklist, deleted: cloud.blDeleted });
+    return Promise.reject(new Error('unexpected url: ' + url));
+  } });
+  cloud.blacklist[keyEm] = { reason: 'impossible', note: '云端拉黑', updatedAt: '2026-01-05T00:00:00.000Z' };
+  await App.pullBlacklistCloud();
+  assert.ok(App.storage.loadTeamBlacklist()[keyEm]);
+  assert.strictEqual(App.model.teamPower(teamEm).valid, false);
+  cloud.blDeleted[keyEm] = '2026-01-06T00:00:00.000Z';
+  await App.pullBlacklistCloud();
+  assert.ok(!App.storage.loadTeamBlacklist()[keyEm]);
+  assert.strictEqual(App.model.teamPower(teamEm).valid, true);
+  assertNoErrors(ctx);
+});
+
+test('线上匹配与关闭对局 UI（无网络 mock）：等待/取消/失败提示、对手面板、落子/撤回/重开/关闭、房间解散 404', async () => {
+  const ctx = createApp();
+  const App = ctx.App, doc = ctx.document, win = ctx.window;
+  setMode(ctx, 'online');
+  assert.strictEqual(doc.getElementById('online-choice').hidden, false);
+  assert.strictEqual(doc.getElementById('side-choice').style.display, 'none');
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始线上对战');
+  const state = { server: makeOnlineServer('mwait', 'A', false), deletedIds: {}, joinError: false };
+  const calls = installOnlineMock(ctx, state);
+  // 加入失败提示
+  state.joinError = true;
+  doc.getElementById('btn-start').click();
+  await tick(40);
+  assert.ok(/加入失败：服务器繁忙/.test(doc.getElementById('online-status').textContent), doc.getElementById('online-status').textContent);
+  assert.strictEqual(doc.getElementById('btn-start').disabled, false);
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始线上对战');
+  assert.strictEqual(App.onlineMatch, null);
+  // A 方加入：等待对手 + 显示取消匹配
+  state.joinError = false;
+  state.server = makeOnlineServer('mwait', 'A', false);
+  doc.getElementById('btn-start').click();
+  await tick(60);
+  assert.ok(App.onlineMatch && App.onlineMatch.id === 'mwait');
+  assert.strictEqual(App.onlineSide, 'A');
+  assert.ok(/正在寻找对手中/.test(doc.getElementById('online-status').textContent), doc.getElementById('online-status').textContent);
+  assert.strictEqual(doc.getElementById('btn-cancel-match').hidden, false);
+  assert.strictEqual(doc.getElementById('btn-start').disabled, true);
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '匹配中…');
+  assert.ok(App.onlineTimer, 'polling timer should be active while waiting');
+  // 取消匹配
+  doc.getElementById('btn-cancel-match').click();
+  await tick(50);
+  assert.strictEqual(App.onlineMatch, null);
+  assert.strictEqual(App.onlineSide, null);
+  assert.strictEqual(App.onlineTimer, null);
+  assert.strictEqual(doc.getElementById('online-status').textContent, '已取消匹配。');
+  assert.strictEqual(doc.getElementById('btn-start').disabled, false);
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始线上对战');
+  assert.strictEqual(doc.getElementById('btn-cancel-match').hidden, true);
+  // B 方加入已匹配房间：进入对局面板 + 对手信息
+  const confirms = [];
+  win.confirm = function (msg) { confirms.push(msg); return true; };
+  state.server = makeOnlineServer('mplay', 'B', true);
+  doc.getElementById('btn-start').click();
+  await tick(70);
+  assert.strictEqual(App.mode, 'online');
+  assert.strictEqual(App.onlineSide, 'B');
+  assert.strictEqual(doc.getElementById('setup-panel').hidden, true);
+  assert.strictEqual(doc.getElementById('draft-panel').hidden, false);
+  assert.strictEqual(doc.getElementById('btn-close-match').hidden, false);
+  assert.ok(doc.getElementById('status-turn').textContent.indexOf('等待对方（A 方）') !== -1, doc.getElementById('status-turn').textContent);
+  const oppText = doc.getElementById('opponent-panel').textContent;
+  assert.strictEqual(doc.getElementById('opponent-panel').hidden, false);
+  assert.ok(oppText.indexOf('甲') !== -1 && oppText.indexOf('3 胜 1 负') !== -1, oppText);
+  assert.strictEqual(Array.from(doc.querySelectorAll('#pool .char-btn')).every(function (b) { return b.disabled; }), true, 'pool disabled when not my turn');
+  assert.strictEqual(App.humanMove(App.draft.legalMoves()[0]), false, 'cannot move on opponent turn');
+  assert.ok(App.onlineTimer);
+  App._stopOnlinePolling(); // 手动驱动轮询，避免 1.2s 定时器干扰测试时序
+  // 对手（A）落子 -> 轮到我
+  let oppMove = activeLegalMoves(ctx)[0];
+  state.server.moves.push({ step: 0, side: 'A', name: oppMove });
+  state.server.used.push(oppMove);
+  App._pollOnlineMatch();
+  await tick(30);
+  assert.strictEqual(App.draft.history.length, 1);
+  assert.ok(doc.getElementById('status-turn').textContent.indexOf('你的回合（B 方）') !== -1, doc.getElementById('status-turn').textContent);
+  const myBtn = doc.querySelector('#pool .char-btn:not([disabled])');
+  assert.ok(myBtn, 'pool enabled on my turn');
+  const myMoveName = myBtn.dataset.name;
+  myBtn.click(); // 乐观更新：本地立即落子
+  assert.strictEqual(App.draft.history.length, 2, 'optimistic local apply should be immediate');
+  await tick(30);
+  assert.strictEqual(state.server.moves.length, 2);
+  assert.strictEqual(state.server.moves[1].name, myMoveName);
+  assert.ok(doc.getElementById('status-turn').textContent.indexOf('等待对方（A 方）') !== -1);
+  // 对手第二手
+  oppMove = activeLegalMoves(ctx)[0];
+  state.server.moves.push({ step: 2, side: 'A', name: oppMove });
+  state.server.used.push(oppMove);
+  App._pollOnlineMatch();
+  await tick(30);
+  assert.strictEqual(App.draft.history.length, 3);
+  // 撤回：撤回到自己最后一手之前（对手后续一手一并去掉）
+  assert.strictEqual(doc.getElementById('btn-undo-draft').disabled, false);
+  doc.getElementById('btn-undo-draft').click();
+  await tick(30);
+  assert.strictEqual(state.server.moves.length, 1);
+  assert.strictEqual(App.draft.history.length, 1);
+  assert.ok(doc.getElementById('status-turn').textContent.indexOf('你的回合（B 方）') !== -1);
+  assert.strictEqual(doc.getElementById('btn-undo-draft').disabled, true, 'no own move left to undo');
+  // 重开（需确认）
+  doc.getElementById('btn-restart-draft').click();
+  await tick(30);
+  assert.ok(confirms.some(function (m) { return /确定要重开吗/.test(m); }));
+  assert.strictEqual(state.server.moves.length, 0);
+  assert.strictEqual(App.draft.history.length, 0);
+  // 关闭对局（需确认）→ 回到设置面板
+  doc.getElementById('btn-close-match').click();
+  await tick(50);
+  assert.ok(confirms.some(function (m) { return /强制关闭本局/.test(m); }));
+  assert.strictEqual(App.mode, 'human');
+  assert.strictEqual(App.onlineMatch, null);
+  assert.strictEqual(App.onlineSide, null);
+  assert.strictEqual(App.onlineTimer, null);
+  assert.strictEqual(doc.getElementById('setup-panel').hidden, false);
+  assert.strictEqual(doc.getElementById('draft-panel').hidden, true);
+  assert.strictEqual(doc.getElementById('result-panel').hidden, true);
+  assert.strictEqual(doc.getElementById('btn-close-match').hidden, true);
+  assert.strictEqual(doc.getElementById('online-status').textContent, '已关闭本局。');
+  assert.strictEqual(doc.getElementById('btn-start').disabled, false);
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始线上对战');
+  assert.ok(calls.some(function (u) { return u.indexOf('/close') !== -1; }));
+  // 对方强制关闭后本端轮询收到 404：停止轮询、清空会话并提示房间已解散
+  state.server = makeOnlineServer('m404', 'B', true);
+  state.deletedIds = {};
+  doc.getElementById('btn-start').click();
+  await tick(70);
+  assert.ok(App.onlineMatch && App.onlineMatch.id === 'm404');
+  App._stopOnlinePolling();
+  state.deletedIds = { m404: true };
+  App._pollOnlineMatch();
+  await tick(40);
+  assert.strictEqual(App.onlineMatch, null);
+  assert.strictEqual(App.onlineSide, null);
+  assert.strictEqual(App.onlineTimer, null);
+  assert.ok(/房间已解散/.test(doc.getElementById('online-status').textContent), doc.getElementById('online-status').textContent);
+  assert.strictEqual(doc.getElementById('btn-start').disabled, false);
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始线上对战');
+  assertNoErrors(ctx);
+});
+
+test('线上完整对局（无网络 mock）：26 步同步、结算、保存记录并导出导入保留线上模式与昵称', async () => {
+  const ctx = createApp();
+  const App = ctx.App, doc = ctx.document;
+  setMode(ctx, 'online');
+  const state = { server: makeOnlineServer('mfull', 'B', true), deletedIds: {} };
+  const calls = installOnlineMock(ctx, state);
+  doc.getElementById('btn-start').click();
+  await tick(70);
+  assert.strictEqual(App.mode, 'online');
+  assert.strictEqual(App.onlineSide, 'B');
+  assert.ok(App.onlineTimer, 'polling should start');
+  App._stopOnlinePolling(); // 手动驱动轮询，保证测试确定性
+  let steps = 0, moves = 0;
+  while (!App.draft.finished && steps < 60) {
+    steps++;
+    const act = App.draft.getNextAction();
+    assert.ok(act, 'online next action should exist');
+    if (act.side === App.onlineSide) {
+      const nm = activeLegalMoves(ctx)[0];
+      const btn = doc.querySelector('#pool .char-btn[data-name="' + nm + '"]');
+      assert.ok(btn && !btn.disabled, 'my online turn button should be enabled: ' + nm);
+      btn.click();
+      moves++;
+      await tick(25);
+    } else {
+      const nm = activeLegalMoves(ctx)[0];
+      state.server.moves.push({ step: state.server.moves.length, side: act.side, name: nm });
+      state.server.used.push(nm);
+      if (state.server.moves.length >= 26) state.server.finished = true;
+      App._pollOnlineMatch();
+      await tick(25);
+    }
+  }
+  assert.strictEqual(App.draft.finished, true, 'online draft should finish');
+  await tick(80);
+  assert.strictEqual(steps, 26);
+  assert.strictEqual(moves, 13, 'B side should make 13 moves');
+  assert.strictEqual(state.server.moves.length, 26);
+  assert.strictEqual(state.server.finished, true);
+  assert.ok(calls.some(function (u) { return u.indexOf('/api/match/join') !== -1; }));
+  assert.ok(calls.some(function (u) { return u.indexOf('/move') !== -1; }));
+  assert.ok(calls.some(function (u) { return u.indexOf('/finish') !== -1; }), 'finish endpoint should be called');
+  assert.ok(calls.every(function (u) { return u.indexOf(API_HOST) === 0; }), 'all online requests go through mocked fetch');
+  // 结果面板
+  assert.strictEqual(doc.getElementById('result-panel').hidden, false);
+  assert.strictEqual(doc.getElementById('draft-panel').hidden, true);
+  assert.ok(doc.getElementById('result-sub').textContent.indexOf('线上双人 BP 对局') !== -1, doc.getElementById('result-sub').textContent);
+  assert.ok(doc.getElementById('opponent-panel').textContent.indexOf('甲') !== -1);
+  assert.ok(doc.querySelectorAll('#result-teams .build-char').length >= 18);
+  // 保存记录：保留线上模式与双方昵称
+  doc.getElementById('record-note').value = '线上实测';
+  doc.getElementById('btn-save-record').click();
+  const rec = App.storage.loadRecords()[0];
+  assert.strictEqual(rec.mode, 'online');
+  assert.strictEqual(rec.playerA, '甲');
+  assert.strictEqual(rec.playerB, '乙');
+  assert.strictEqual(rec.picks.A.length, 9);
+  assert.strictEqual(rec.picks.B.length, 9);
+  assert.strictEqual(rec.history.length, 26);
+  assert.strictEqual(rec.note, '线上实测');
+  doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  const recText = doc.getElementById('records-list').textContent;
+  assert.ok(recText.indexOf('甲 vs 乙') !== -1, recText.slice(0, 200));
+  assert.ok(/胜者 (甲|乙)/.test(recText));
+  // 导出 -> 新实例导入：线上模式、昵称等记录字段不丢失
+  doc.getElementById('btn-export-records').click();
+  const exported = doc.getElementById('import-textarea').value;
+  const ctx2 = createApp();
+  ctx2.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  ctx2.document.getElementById('import-textarea').value = exported;
+  ctx2.document.getElementById('btn-import-text').click();
+  const rec2 = ctx2.App.storage.loadRecords()[0];
+  assert.strictEqual(rec2.mode, 'online');
+  assert.strictEqual(rec2.playerA, '甲');
+  assert.strictEqual(rec2.playerB, '乙');
+  assert.strictEqual(rec2.note, '线上实测');
+  assert.ok(ctx2.document.getElementById('records-list').textContent.indexOf('甲 vs 乙') !== -1);
+  assertNoErrors(ctx);
+  assertNoErrors(ctx2);
 });
 
 (async function run() {
+  const startedAt = Date.now();
   for (const t of tests) {
     try {
       await t.fn();
@@ -1354,8 +1903,11 @@ test('队伍分数总表：按主C分组展示、可下载 CSV；云同步可拉
     } catch (e) {
       console.error('FAIL  ' + t.name + '\n      ' + (e && e.stack ? e.stack : e));
       process.exitCode = 1;
+    } finally {
+      cleanupApps();
     }
   }
-  console.log('\nUI/端到端测试通过：' + passed + '/' + tests.length);
-  if (process.exitCode) process.exit(process.exitCode);
+  const secs = ((Date.now() - startedAt) / 1000).toFixed(1);
+  console.log('\nUI/端到端测试通过：' + passed + '/' + tests.length + '，耗时 ' + secs + 's');
+  process.exit(process.exitCode || 0);
 })();

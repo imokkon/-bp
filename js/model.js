@@ -15,6 +15,13 @@
   function deepCopy(obj) { return JSON.parse(JSON.stringify(obj)); }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function sortedKey(arr) { return arr.slice().sort().join('|'); }
+  const DEFAULT_WEIGHT = Object.freeze({ base: 4.0, f2: 1.0, f3: 1.0, element: '多属性' });
+  // 三角色顺序：1/2/3 队的所有排列（避免每次调用重新分配）
+  const ORDER_PERMS = [
+    [[0]],
+    [[0, 1], [1, 0]],
+    [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]
+  ];
 
   // 简化三人排列（3! = 6 种）
   const PERMS3 = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
@@ -31,9 +38,14 @@
     this.resHigh = 0.60;
     this.currentBuff = this.raw.default_buff_id || '43';
     this.roleTagsByName = {};
-    this.raw.roster.forEach(function (c) { if (c && c.name) this.roleTagsByName[c.name] = c.role_tags || ''; }, this);
+    this._nameIdx = new Map();
+    this.raw.roster.forEach(function (c, i) { if (c && c.name) { this.roleTagsByName[c.name] = c.role_tags || ''; this._nameIdx.set(c.name, i); } }, this);
+    this._rosterSize = this._nameIdx.size;
     this.teamCache = new Map();
     this.quickCache = new Map();
+    this.assignCache = new Map();
+    this.pickCtxCache = new Map();
+    this._cacheEpoch = 1;
     this.currentTeamOverrides = {};
     this.teamBlacklist = new Set();
     this._buildIgnoreMap();
@@ -59,6 +71,7 @@
     if (teamOverrides === undefined) teamOverrides = this.currentTeamOverrides || {};
     this.validTeams = new Map();
     this.validTeamsByChar = new Map();
+    this.charBestDpsCache = new Map();
     const minScore = (typeof this.raw.min_team_score === 'number') ? this.raw.min_team_score : 3500;
     const self = this;
     function dpsToScore(dps) { return dps * 10000 * self.k * 0.000834 * 120; }
@@ -86,6 +99,8 @@
           entry.weak = dpsToScore(entry.dps) < minScore - 1e-6;
         }
       }
+      entry._dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
+      entry._midx = [this._nameIdx.get(t.members[0]), this._nameIdx.get(t.members[1]), this._nameIdx.get(t.members[2])];
       this.validTeams.set(key, entry);
       for (let j = 0; j < 3; j++) {
         const n = t.members[j];
@@ -93,6 +108,13 @@
         this.validTeamsByChar.get(n).push(entry);
       }
     }
+    // 预计算每名角色参与的最高队伍 DPS（角色池排序/提示高频调用）
+    const bestMap = this.charBestDpsCache;
+    this.validTeamsByChar.forEach(function (arr, n) {
+      let best = 0;
+      for (let i = 0; i < arr.length; i++) if (arr[i].dps > best) best = arr[i].dps;
+      bestMap.set(n, best);
+    });
   };
 
   // 应用/清除「队伍分数上传」覆盖
@@ -115,6 +137,7 @@
   ScoreModel.prototype._buildIgnoreMap = function () {
     // 从角色数据中整理「逆抗时无视/削减该元素抗性」的角色
     this.ignoreByElement = {};
+    this._ignoreSetByElement = {};
     for (const name in this.weights) {
       const w = this.weights[name];
       if (w && w.res_element) {
@@ -122,18 +145,17 @@
         this.ignoreByElement[w.res_element].push(name);
       }
     }
+    for (const el in this.ignoreByElement) this._ignoreSetByElement[el] = new Set(this.ignoreByElement[el]);
   };
 
   ScoreModel.prototype.getWeight = function (name) {
-    return this.weights[name] || { base: 4.0, f2: 1.0, f3: 1.0, element: '多属性' };
+    return this.weights[name] || DEFAULT_WEIGHT;
   };
 
   // 角色强度 = 该角色参与的最高队伍 DPS（用于「按强度排序」；0 表示已无任何合法队伍）
   ScoreModel.prototype.charBestDps = function (name) {
-    const list = this.validTeamsByChar.get(name) || [];
-    let best = 0;
-    for (let i = 0; i < list.length; i++) if (list[i].dps > best) best = list[i].dps;
-    return best;
+    const best = this.charBestDpsCache.get(name);
+    return best === undefined ? 0 : best;
   };
 
   ScoreModel.prototype.setOverrides = function (overrides) {
@@ -158,6 +180,9 @@
   ScoreModel.prototype.clearCache = function () {
     this.teamCache = new Map();
     this.quickCache = new Map();
+    this.assignCache = new Map();
+    this.pickCtxCache = new Map();
+    this._cacheEpoch = (this._cacheEpoch || 1) + 1;
   };
 
   ScoreModel.prototype.mainScore = function (name) {
@@ -227,10 +252,11 @@
   };
 
   ScoreModel.prototype.hasResIgnore = function (teamNames, element, mainName) {
-    const list = this.ignoreByElement[element] || [];
+    const set = this._ignoreSetByElement[element];
+    if (!set) return false;
     for (let i = 0; i < teamNames.length; i++) {
       const n = teamNames[i];
-      if (list.indexOf(n) === -1) continue;
+      if (!set.has(n)) continue;
       // 达妮娅的无视热熔仅作用于自身伤害；若她是主 C 才按全队近似计入
       if (n === '达妮娅' && mainName !== '达妮娅') continue;
       return true;
@@ -366,8 +392,62 @@
     return this.bestBuffFor(teamInfo).mult;
   };
 
+  // 每支队伍对每个 BOSS 的有效 DPS 只依赖队伍属性/权重/波次，按 teamInfo 缓存（随 clearCache epoch 失效）
+  ScoreModel.prototype._ensureWaveDps = function (teamInfo) {
+    const waves = this.waves;
+    const n = waves.length;
+    const cached = teamInfo._waveDps;
+    if (cached && teamInfo._waveEpoch === this._cacheEpoch && cached.length === n) return cached;
+    const arr = new Array(n);
+    const base = teamInfo.dps * 10000 * this.k * this.genericBuffMultiplier(teamInfo);
+    for (let i = 0; i < n; i++) {
+      const w = waves[i];
+      arr[i] = base * this.resMultiplier(teamInfo, w) * this.traitMultiplier(teamInfo, w);
+    }
+    teamInfo._waveDps = arr;
+    teamInfo._waveEpoch = this._cacheEpoch;
+    return arr;
+  };
+
   ScoreModel.prototype.teamWaveDps = function (teamInfo, wave) {
+    const idx = this.waves.indexOf(wave);
+    if (idx !== -1) return this._ensureWaveDps(teamInfo)[idx];
     return teamInfo.dps * 10000 * this.k * this.genericBuffMultiplier(teamInfo) * this.resMultiplier(teamInfo, wave) * this.traitMultiplier(teamInfo, wave);
+  };
+
+  // 仅计算接力总分（不构造 teamScores/末波信息，供搜索/枚举热路径使用；与 simulateRelay 数值完全一致）
+  ScoreModel.prototype._relayTotalFast = function (infos, order) {
+    const waves = this.waves;
+    const nW = waves.length;
+    const nT = order ? order.length : infos.length;
+    let waveIdx = 0;
+    let waveHp = nW ? waves[0].estimated_hp : 0;
+    let total = 0;
+    for (let ti = 0; ti < nT; ti++) {
+      const t = infos[order ? order[ti] : ti];
+      const effs = this._ensureWaveDps(t);
+      let timeLeft = 120;
+      let score = 0;
+      while (timeLeft > EPS && waveIdx < nW) {
+        const eff = effs[waveIdx];
+        if (eff <= EPS) { timeLeft = 0; break; }
+        const wave = waves[waveIdx];
+        const ttk = waveHp / eff;
+        if (ttk <= timeLeft) {
+          score += waveHp * wave.damega_rate / 1e6 + (wave.kill_score || 0);
+          timeLeft -= ttk;
+          waveIdx++;
+          if (waveIdx < nW) waveHp = waves[waveIdx].estimated_hp;
+        } else {
+          const dmg = eff * timeLeft;
+          score += dmg * wave.damega_rate / 1e6;
+          waveHp -= dmg;
+          timeLeft = 0;
+        }
+      }
+      total += score;
+    }
+    return total;
   };
 
   // 接力模拟：teamsOrdered = [teamPower, teamPower, teamPower]，每队 2 分钟从 R1 起点接力
@@ -380,11 +460,12 @@
 
     for (let ti = 0; ti < teamsOrdered.length; ti++) {
       const t = teamsOrdered[ti];
+      const effs = this._ensureWaveDps(t);
       let timeLeft = 120;
       let score = 0;
       while (timeLeft > EPS && waveIdx < waves.length) {
         const wave = waves[waveIdx];
-        const eff = this.teamWaveDps(t, wave);
+        const eff = effs[waveIdx];
         if (eff <= EPS) { timeLeft = 0; break; }
         const ttk = waveHp / eff;
         if (ttk <= timeLeft) {
@@ -424,87 +505,187 @@
   // 完整枚举：9 名分三队（3/3/3），2 体力奶妈可重复进两队（替补不固定）+ 三队顺序，取接力总分最高
   ScoreModel.prototype.evaluateAssignment = function (picks) {
     if (!Array.isArray(picks) || picks.length !== 9) throw new Error('evaluateAssignment expects 9 picks');
+    const assignKey = picks.join('|');
+    const cachedAssign = this.assignCache.get(assignKey);
+    if (cachedAssign) return cachedAssign;
     const self = this;
     const n = 9;
-
-    // 评估一组 3 队（每队 3 个人名，可含重复的 2 体力奶妈），保留最优
     let best = null;
-    function consider(teams, bench) {
-      for (let p = 0; p < 6; p++) {
-        const order = PERMS_ORDER3[p];
-        const ordered = [teams[order[0]], teams[order[1]], teams[order[2]]];
-        const infos = ordered.map(function (t) { return self.teamPower(t); });
-        const sim = self.simulateRelay(infos);
-        if (!best || sim.totalScore > best.totalScore + EPS) {
-          best = {
-            bench: bench,
-            teams: ordered.map(function (t) { return t.slice(); }),
-            order: order.slice(),
-            orderedTeams: ordered.map(function (t) { return t.slice(); }),
-            teamInfo: infos,
-            teamScores: sim.teamScores,
-            totalScore: sim.totalScore,
-            wavesCleared: sim.wavesCleared,
-            finalWavePct: sim.finalWavePct
-          };
+
+    function saveBest(infos, orderedTeams, order, bench) {
+      const sim = self.simulateRelay(infos);
+      if (!best || sim.totalScore > best.totalScore + EPS) {
+        best = {
+          bench: bench,
+          teams: orderedTeams.map(function (t) { return t.slice(); }),
+          order: order.slice(),
+          orderedTeams: orderedTeams.map(function (t) { return t.slice(); }),
+          teamInfo: infos,
+          teamScores: sim.teamScores,
+          totalScore: sim.totalScore,
+          wavesCleared: sim.wavesCleared,
+          finalWavePct: sim.finalWavePct
+        };
+      }
+    }
+
+    // 以「有序 index 三元组」缓存队伍信息（等价于 teamPower([picks[i],picks[j],picks[k]]) 的首次调用结果）
+    const infoCache = new Array(729);
+    function infoOf(i, j, k) {
+      const slot = i * 81 + j * 9 + k;
+      let inf = infoCache[slot];
+      if (inf === undefined) {
+        inf = self.teamPower([picks[i], picks[j], picks[k]]);
+        infoCache[slot] = inf;
+      }
+      return inf;
+    }
+
+    const uniqueNames = new Set(picks).size === 9;
+    if (uniqueNames) {
+      function considerIdx(t1, t2, t3, bench) {
+        const base = [infoOf(t1[0], t1[1], t1[2]), infoOf(t2[0], t2[1], t2[2]), infoOf(t3[0], t3[1], t3[2])];
+        const ts = [t1, t2, t3];
+        for (let p = 0; p < 6; p++) {
+          const order = PERMS_ORDER3[p];
+          const infos = [base[order[0]], base[order[1]], base[order[2]]];
+          const total = self._relayTotalFast(infos);
+          if (!best || total > best.totalScore + EPS) {
+            const o0 = ts[order[0]], o1 = ts[order[1]], o2 = ts[order[2]];
+            saveBest(infos, [
+              [picks[o0[0]], picks[o0[1]], picks[o0[2]]],
+              [picks[o1[0]], picks[o1[1]], picks[o1[2]]],
+              [picks[o2[0]], picks[o2[1]], picks[o2[2]]]
+            ], order, bench);
+          }
         }
       }
-    }
 
-    // 情况 0：不重复，9 名直接分三队
-    const first = picks[0];
-    for (let a = 1; a < n; a++) for (let b = a + 1; b < n; b++) {
-      const t1 = [first, picks[a], picks[b]];
-      const leftIdx = [];
-      for (let i = 1; i < n; i++) if (i !== a && i !== b) leftIdx.push(i);
-      const f2 = leftIdx[0];
-      const rest2 = leftIdx.slice(1);
-      for (let c = 0; c < rest2.length; c++) for (let d = c + 1; d < rest2.length; d++) {
-        const t2 = [picks[f2], picks[rest2[c]], picks[rest2[d]]];
-        const t3 = rest2.filter(function (_, idx) { return idx !== c && idx !== d; }).map(function (x) { return picks[x]; });
-        consider([t1, t2, t3], null);
+      // 情况 0：不重复，9 名直接分三队
+      for (let a = 1; a < n; a++) for (let b = a + 1; b < n; b++) {
+        const t1 = [0, a, b];
+        const leftIdx = [];
+        for (let i = 1; i < n; i++) if (i !== a && i !== b) leftIdx.push(i);
+        const f2 = leftIdx[0];
+        const rest2 = leftIdx.slice(1);
+        for (let c = 0; c < rest2.length; c++) for (let d = c + 1; d < rest2.length; d++) {
+          const t2 = [f2, rest2[c], rest2[d]];
+          const t3 = [];
+          for (let r = 0; r < rest2.length; r++) if (r !== c && r !== d) t3.push(rest2[r]);
+          considerIdx(t1, t2, t3, null);
+        }
       }
-    }
 
-    // 情况 1：重复一个 2 体力奶妈（该奶妈进两队，其余 7 名填 2+2+3，弃 1 名）
-    const vigor2 = picks.filter(function (name) { return self.getWeight(name).is_2vigor; });
-    for (let h = 0; h < vigor2.length; h++) {
-      const H = vigor2[h];
-      const others = picks.filter(function (name) { return name !== H; }); // 8 名
-      for (let bi = 0; bi < others.length; bi++) {
-        const bench = others[bi];
-        const rest = others.filter(function (_, idx) { return idx !== bi; }); // 7 名
-        for (let a = 0; a < rest.length; a++) for (let b = a + 1; b < rest.length; b++) {
-          const tA = [H, rest[a], rest[b]];
-          const left = rest.filter(function (_, idx) { return idx !== a && idx !== b; }); // 5 名
-          for (let c = 0; c < left.length; c++) for (let d = c + 1; d < left.length; d++) {
-            const tB = [H, left[c], left[d]];
-            const tC = left.filter(function (_, idx) { return idx !== c && idx !== d; }); // 3 名
-            consider([tA, tB, tC], bench);
+      // 情况 1：重复一个 2 体力奶妈（该奶妈进两队，其余 7 名填 2+2+3，弃 1 名）
+      const vigor2Idx = [];
+      for (let i = 0; i < n; i++) if (self.getWeight(picks[i]).is_2vigor) vigor2Idx.push(i);
+      for (let h = 0; h < vigor2Idx.length; h++) {
+        const hi = vigor2Idx[h];
+        const others = [];
+        for (let i = 0; i < n; i++) if (i !== hi) others.push(i); // 8 名
+        for (let bi = 0; bi < others.length; bi++) {
+          const bench = picks[others[bi]];
+          const rest = [];
+          for (let i = 0; i < others.length; i++) if (i !== bi) rest.push(others[i]); // 7 名
+          for (let a = 0; a < rest.length; a++) for (let b = a + 1; b < rest.length; b++) {
+            const tA = [hi, rest[a], rest[b]];
+            const left = [];
+            for (let i = 0; i < rest.length; i++) if (i !== a && i !== b) left.push(rest[i]); // 5 名
+            for (let c = 0; c < left.length; c++) for (let d = c + 1; d < left.length; d++) {
+              const tB = [hi, left[c], left[d]];
+              const tC = [];
+              for (let i = 0; i < left.length; i++) if (i !== c && i !== d) tC.push(left[i]); // 3 名
+              considerIdx(tA, tB, tC, bench);
+            }
+          }
+        }
+      }
+
+      // 情况 2：重复两个 2 体力奶妈（各进两队，弃 2 名）
+      for (let h1 = 0; h1 < vigor2Idx.length; h1++) for (let h2 = h1 + 1; h2 < vigor2Idx.length; h2++) {
+        const H1i = vigor2Idx[h1], H2i = vigor2Idx[h2];
+        const others = [];
+        for (let i = 0; i < n; i++) if (i !== H1i && i !== H2i) others.push(i); // 7 名
+        for (let b1 = 0; b1 < others.length; b1++) for (let b2 = b1 + 1; b2 < others.length; b2++) {
+          const rest = [];
+          for (let i = 0; i < others.length; i++) if (i !== b1 && i !== b2) rest.push(others[i]); // 5 名
+          // 三队：队A = H1+H2+1名，队B = H1+2名，队C = H2+2名（H1、H2 各在两队）
+          for (let x = 0; x < rest.length; x++) {
+            const tA = [H1i, H2i, rest[x]];
+            const left = [];
+            for (let i = 0; i < rest.length; i++) if (i !== x) left.push(rest[i]); // 4 名
+            for (let a = 0; a < left.length; a++) for (let b = a + 1; b < left.length; b++) {
+              const tB = [H1i, left[a], left[b]];
+              let u0 = -1, u1 = -1;
+              for (let i = 0; i < left.length; i++) if (i !== a && i !== b) { if (u0 < 0) u0 = left[i]; else u1 = left[i]; }
+              const tC = [H2i, u0, u1];
+              considerIdx(tA, tB, tC, [picks[others[b1]], picks[others[b2]]]);
+            }
+          }
+        }
+      }
+    } else {
+      // 兜底：picks 有重复名时保持旧的按名枚举语义
+      function considerNames(teams, bench) {
+        for (let p = 0; p < 6; p++) {
+          const order = PERMS_ORDER3[p];
+          const ordered = [teams[order[0]], teams[order[1]], teams[order[2]]];
+          const infos = [self.teamPower(ordered[0]), self.teamPower(ordered[1]), self.teamPower(ordered[2])];
+          const total = self._relayTotalFast(infos);
+          if (!best || total > best.totalScore + EPS) saveBest(infos, ordered, order, bench);
+        }
+      }
+      const first = picks[0];
+      for (let a = 1; a < n; a++) for (let b = a + 1; b < n; b++) {
+        const t1 = [first, picks[a], picks[b]];
+        const leftIdx = [];
+        for (let i = 1; i < n; i++) if (i !== a && i !== b) leftIdx.push(i);
+        const f2 = leftIdx[0];
+        const rest2 = leftIdx.slice(1);
+        for (let c = 0; c < rest2.length; c++) for (let d = c + 1; d < rest2.length; d++) {
+          const t2 = [picks[f2], picks[rest2[c]], picks[rest2[d]]];
+          const t3 = rest2.filter(function (_, idx) { return idx !== c && idx !== d; }).map(function (x) { return picks[x]; });
+          considerNames([t1, t2, t3], null);
+        }
+      }
+      const vigor2 = picks.filter(function (name) { return self.getWeight(name).is_2vigor; });
+      for (let h = 0; h < vigor2.length; h++) {
+        const H = vigor2[h];
+        const others = picks.filter(function (name) { return name !== H; });
+        for (let bi = 0; bi < others.length; bi++) {
+          const bench = others[bi];
+          const rest = others.filter(function (_, idx) { return idx !== bi; });
+          for (let a = 0; a < rest.length; a++) for (let b = a + 1; b < rest.length; b++) {
+            const tA = [H, rest[a], rest[b]];
+            const left = rest.filter(function (_, idx) { return idx !== a && idx !== b; });
+            for (let c = 0; c < left.length; c++) for (let d = c + 1; d < left.length; d++) {
+              const tB = [H, left[c], left[d]];
+              const tC = left.filter(function (_, idx) { return idx !== c && idx !== d; });
+              considerNames([tA, tB, tC], bench);
+            }
+          }
+        }
+      }
+      for (let h1 = 0; h1 < vigor2.length; h1++) for (let h2 = h1 + 1; h2 < vigor2.length; h2++) {
+        const H1 = vigor2[h1], H2 = vigor2[h2];
+        const others = picks.filter(function (name) { return name !== H1 && name !== H2; });
+        for (let b1 = 0; b1 < others.length; b1++) for (let b2 = b1 + 1; b2 < others.length; b2++) {
+          const rest = others.filter(function (_, idx) { return idx !== b1 && idx !== b2; });
+          for (let x = 0; x < rest.length; x++) {
+            const tA = [H1, H2, rest[x]];
+            const left = rest.filter(function (_, idx) { return idx !== x; });
+            for (let a = 0; a < left.length; a++) for (let b = a + 1; b < left.length; b++) {
+              const tB = [H1, left[a], left[b]];
+              const tC = [H2].concat(left.filter(function (_, idx) { return idx !== a && idx !== b; }));
+              considerNames([tA, tB, tC], [others[b1], others[b2]]);
+            }
           }
         }
       }
     }
 
-    // 情况 2：重复两个 2 体力奶妈（各进两队，弃 2 名）
-    for (let h1 = 0; h1 < vigor2.length; h1++) for (let h2 = h1 + 1; h2 < vigor2.length; h2++) {
-      const H1 = vigor2[h1], H2 = vigor2[h2];
-      const others = picks.filter(function (name) { return name !== H1 && name !== H2; }); // 7 名
-      for (let b1 = 0; b1 < others.length; b1++) for (let b2 = b1 + 1; b2 < others.length; b2++) {
-        const rest = others.filter(function (_, idx) { return idx !== b1 && idx !== b2; }); // 5 名
-        // 三队：队A = H1+H2+1名，队B = H1+2名，队C = H2+2名（H1、H2 各在两队）
-        for (let x = 0; x < rest.length; x++) {
-          const tA = [H1, H2, rest[x]];
-          const left = rest.filter(function (_, idx) { return idx !== x; }); // 4 名
-          for (let a = 0; a < left.length; a++) for (let b = a + 1; b < left.length; b++) {
-            const tB = [H1, left[a], left[b]];
-            const tC = [H2].concat(left.filter(function (_, idx) { return idx !== a && idx !== b; })); // 2 名
-            consider([tA, tB, tC], [others[b1], others[b2]]);
-          }
-        }
-      }
-    }
-
+    if (this.assignCache.size > 200) this.assignCache.clear();
+    this.assignCache.set(assignKey, best);
     return best;
   };
 
@@ -532,52 +713,136 @@
   };
 
   // 快速池评分（给 AI 搜索用）：在 9 人中枚举最多 3 支队伍（2 体力奶妈可跨队重复），取最优顺序下接力最高分
+  // 实现：拆成单队接力步骤，并记忆化「前两队」的中间状态（波次、剩余血量），避免对每个三队排列重复跑前两队；
+  // 全部 84 个三元组都可用时，任意 1/2 队方案都能补成 3 队且总分单调不降，只需在第三层比较（结果数值与完整枚举一致）。
   ScoreModel.prototype.quickPoolScore = function (picks) {
     if (!Array.isArray(picks) || picks.length < 9) return 0;
     const p = picks.slice(0, 9);
     const key = p.slice().sort().join('|');
     if (this.quickCache.has(key)) return this.quickCache.get(key);
     const self = this;
+    const waves = this.waves;
+    const nW = waves.length;
+    const wave0Hp = nW ? waves[0].estimated_hp : 0;
     // 每名角色的可使用次数上限（2 体力奶妈为 2，其余为 1）
     const limit = p.map(function (name) { return self.getWeight(name).is_2vigor ? 2 : 1; });
     const valid = [];
     for (let i = 0; i < 9; i++) for (let j = i + 1; j < 9; j++) for (let k = j + 1; k < 9; k++) {
       const info = this.teamPower([p[i], p[j], p[k]]);
-      if (info && info.valid) valid.push({ info: info, members: [i, j, k] });
+      if (info && info.valid) valid.push({ info: info, members: [i, j, k], effs: self._ensureWaveDps(info) });
     }
+    const m = valid.length;
+    if (m === 0) {
+      if (this.quickCache.size > 5000) this.quickCache.clear();
+      this.quickCache.set(key, 0);
+      return 0;
+    }
+
+    // 复用固定大小数组（m <= 84）
+    let sc = this._qpScratch;
+    if (!sc) {
+      sc = this._qpScratch = {
+        soloScore: new Float64Array(84),
+        endWave1: new Int16Array(84),
+        endHp1: new Float64Array(84),
+        pairDone: new Uint8Array(84 * 84),
+        pairScore: new Float64Array(84 * 84),
+        pairWave: new Int16Array(84 * 84),
+        pairHp: new Float64Array(84 * 84)
+      };
+    }
+    let outScore = 0, outWave = 0, outHp = 0;
+    // 单支队伍从 (sWave, sHp) 开始接力 120 秒；结果写入 outScore/outWave/outHp
+    function stepTeam(effs, sWave, sHp) {
+      let waveIdx = sWave, waveHp = sHp, timeLeft = 120, score = 0;
+      while (timeLeft > EPS && waveIdx < nW) {
+        const eff = effs[waveIdx];
+        if (eff <= EPS) { timeLeft = 0; break; }
+        const wave = waves[waveIdx];
+        const ttk = waveHp / eff;
+        if (ttk <= timeLeft) {
+          score += waveHp * wave.damega_rate / 1e6 + (wave.kill_score || 0);
+          timeLeft -= ttk;
+          waveIdx++;
+          if (waveIdx < nW) waveHp = waves[waveIdx].estimated_hp;
+        } else {
+          const dmg = eff * timeLeft;
+          score += dmg * wave.damega_rate / 1e6;
+          waveHp -= dmg;
+          timeLeft = 0;
+        }
+      }
+      outScore = score; outWave = waveIdx; outHp = waveHp;
+    }
+
+    const soloScore = sc.soloScore, endWave1 = sc.endWave1, endHp1 = sc.endHp1;
+    for (let t = 0; t < m; t++) {
+      stepTeam(valid[t].effs, 0, wave0Hp);
+      soloScore[t] = outScore; endWave1[t] = outWave; endHp1[t] = outHp;
+    }
+    const pairDone = sc.pairDone, pairScore = sc.pairScore, pairWave = sc.pairWave, pairHp = sc.pairHp;
+    pairDone.fill(0, 0, m * m);
+    function pairOf(a, b) {
+      const slot = a * m + b;
+      if (!pairDone[slot]) {
+        stepTeam(valid[b].effs, endWave1[a], endHp1[a]);
+        pairScore[slot] = soloScore[a] + outScore;
+        pairWave[slot] = outWave;
+        pairHp[slot] = outHp;
+        pairDone[slot] = 1;
+      }
+      return slot;
+    }
+    function best2(a, b) {
+      let bp = 0;
+      let slot = pairOf(a, b);
+      if (pairScore[slot] > bp) bp = pairScore[slot];
+      slot = pairOf(b, a);
+      if (pairScore[slot] > bp) bp = pairScore[slot];
+      return bp;
+    }
+    const P3 = ORDER_PERMS[2];
+    function best3(a, b, c) {
+      let bp = 0;
+      // 6 种排列；预先算好 3 个队的 index，避免每轮构造数组
+      for (let pi = 0; pi < 6; pi++) {
+        const o = P3[pi];
+        const i0 = o[0] === 0 ? a : (o[0] === 1 ? b : c);
+        const i1 = o[1] === 0 ? a : (o[1] === 1 ? b : c);
+        const i2 = o[2] === 0 ? a : (o[2] === 1 ? b : c);
+        const slot = pairOf(i0, i1);
+        stepTeam(valid[i2].effs, pairWave[slot], pairHp[slot]);
+        const total = pairScore[slot] + outScore;
+        if (total > bp) bp = total;
+      }
+      return bp;
+    }
+
     let best = 0;
-    function bestOrder(arr) {
-      const n = arr.length;
-      if (n === 0) return 0;
-      const perms = n === 1 ? [[0]] : (n === 2 ? [[0, 1], [1, 0]] : [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]]);
-      let bestPerm = 0;
-      for (let pi = 0; pi < perms.length; pi++) {
-        const ordered = perms[pi].map(function (x) { return arr[x]; });
-        const sim = self.simulateRelay(ordered);
-        if (sim.totalScore > bestPerm) bestPerm = sim.totalScore;
+    const allValid = m === 84;
+    const usage = [0, 0, 0, 0, 0, 0, 0, 0, 0];
+    const chosen = [0, 0, 0];
+    function dfs(start, depth) {
+      if (depth === 3) {
+        const v = best3(chosen[0], chosen[1], chosen[2]);
+        if (v > best) best = v;
+        return;
       }
-      return bestPerm;
-    }
-    const usage = new Array(9).fill(0);
-    function dfs(start, chosen) {
-      if (chosen.length > 0) {
-        const sc = bestOrder(chosen);
-        if (sc > best) best = sc;
+      if (depth > 0 && !allValid) {
+        const v = depth === 1 ? soloScore[chosen[0]] : best2(chosen[0], chosen[1]);
+        if (v > best) best = v;
       }
-      if (chosen.length === 3) return;
-      for (let idx = start; idx < valid.length; idx++) {
-        const v = valid[idx];
-        let ok = true;
-        for (let m = 0; m < 3; m++) { if (usage[v.members[m]] + 1 > limit[v.members[m]]) { ok = false; break; } }
-        if (!ok) continue;
-        for (let m = 0; m < 3; m++) usage[v.members[m]]++;
-        chosen.push(v.info);
-        dfs(idx + 1, chosen);
-        chosen.pop();
-        for (let m = 0; m < 3; m++) usage[v.members[m]]--;
+      for (let idx = start; idx < m; idx++) {
+        const mem = valid[idx].members;
+        const a = mem[0], b = mem[1], c = mem[2];
+        if (usage[a] + 1 > limit[a] || usage[b] + 1 > limit[b] || usage[c] + 1 > limit[c]) continue;
+        usage[a]++; usage[b]++; usage[c]++;
+        chosen[depth] = idx;
+        dfs(idx + 1, depth + 1);
+        usage[a]--; usage[b]--; usage[c]--;
       }
     }
-    dfs(0, []);
+    dfs(0, 0);
     if (this.quickCache.size > 5000) this.quickCache.clear();
     this.quickCache.set(key, best);
     return best;
@@ -615,29 +880,92 @@
   };
 
   // 贪心选人优先级：只围绕「合法配队数据库」评估——用真实队伍 DPS 加权，优先凑高 DPS 的合法队
-  ScoreModel.prototype.pickPriority = function (pool, name) {
-    const poolSet = new Set(pool);
-    poolSet.add(name);
+  // 按「池子」缓存上下文（成员位掩码/mains/hasHealer）与每个角色的结果；AI 搜索里同一池子会对所有剩余角色反复调用
+  ScoreModel.prototype._getPickCtx = function (pool) {
+    const cache = this.pickCtxCache;
+    const poolKey = pool.length ? pool.slice().sort().join('|') : '';
+    let ctx = cache.get(poolKey);
+    if (ctx) return ctx;
+    const mask = new Uint8Array(this._rosterSize);
+    const nameIdx = this._nameIdx;
+    let mains = 0, hasHealer = false;
+    let unknown = null;
+    for (let i = 0; i < pool.length; i++) {
+      const n = pool[i];
+      const idx = nameIdx.get(n);
+      if (idx !== undefined) mask[idx] = 1;
+      else { if (!unknown) unknown = new Set(); unknown.add(n); }
+      const w = this.getWeight(n);
+      if (w.is_main) mains++;
+      if (w.is_healer) hasHealer = true;
+    }
+    ctx = { mask: mask, mains: mains, hasHealer: hasHealer, unknown: unknown, scores: new Map() };
+    if (cache.size >= 4096) cache.delete(cache.keys().next().value);
+    cache.set(poolKey, ctx);
+    return ctx;
+  };
+
+  ScoreModel.prototype._pickScore = function (ctx, name) {
+    const cachedScore = ctx.scores.get(name);
+    if (cachedScore !== undefined) return cachedScore;
     const list = this.validTeamsByChar.get(name) || [];
     let bestComplete = 0, bestPair = 0, count = 0;
-    for (let i = 0; i < list.length; i++) {
-      const entry = list[i];
-      // 低分/猎奇队伍不做硬排除，只降权参与优先级计算（极端情况仍可被选中）
-      const dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
-      let inPool = 0;
-      for (let j = 0; j < 3; j++) if (poolSet.has(entry.members[j])) inPool++;
-      if (inPool === 3) { if (dpsEff > bestComplete) bestComplete = dpsEff; }
-      else if (inPool === 2) { if (dpsEff > bestPair) bestPair = dpsEff; }
-      count++;
+    const ni = this._nameIdx.get(name);
+    if (ni !== undefined && !ctx.unknown) {
+      const mask = ctx.mask;
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        // 低分/猎奇队伍不做硬排除，只降权参与优先级计算（极端情况仍可被选中）
+        const dpsEff = entry._dpsEff !== undefined ? entry._dpsEff : (entry.weak ? entry.dps * 0.6 : entry.dps);
+        const mi = entry._midx;
+        let inPool = 0;
+        const i0 = mi[0], i1 = mi[1], i2 = mi[2];
+        if (i0 !== undefined && (mask[i0] || i0 === ni)) inPool++;
+        if (i1 !== undefined && (mask[i1] || i1 === ni)) inPool++;
+        if (i2 !== undefined && (mask[i2] || i2 === ni)) inPool++;
+        if (inPool === 3) { if (dpsEff > bestComplete) bestComplete = dpsEff; }
+        else if (inPool === 2) { if (dpsEff > bestPair) bestPair = dpsEff; }
+        count++;
+      }
+    } else {
+      const unk = ctx.unknown;
+      const mask = ctx.mask;
+      for (let i = 0; i < list.length; i++) {
+        const entry = list[i];
+        const dpsEff = entry._dpsEff !== undefined ? entry._dpsEff : (entry.weak ? entry.dps * 0.6 : entry.dps);
+        const m = entry.members;
+        let inPool = 0;
+        for (let j = 0; j < 3; j++) {
+          const nm = m[j];
+          if (nm === name) { inPool++; continue; }
+          const idx = this._nameIdx.get(nm);
+          if (idx !== undefined) { if (mask[idx]) inPool++; }
+          else if (unk && unk.has(nm)) inPool++;
+        }
+        if (inPool === 3) { if (dpsEff > bestComplete) bestComplete = dpsEff; }
+        else if (inPool === 2) { if (dpsEff > bestPair) bestPair = dpsEff; }
+        count++;
+      }
     }
     let s = bestComplete * 10 + bestPair * 2.5 + count * 0.01;
     const w = this.getWeight(name);
     s += 0.02 * (w.base || 0);
-    const mains = pool.filter(function (n) { return this.getWeight(n).is_main; }, this).length;
-    if (w.is_main && mains < 3) s += 0.4;
-    const hasHealer = pool.some(function (n) { return this.getWeight(n).is_healer; }, this);
-    if (w.is_healer && !hasHealer) s += 0.15;
+    if (w.is_main && ctx.mains < 3) s += 0.4;
+    if (w.is_healer && !ctx.hasHealer) s += 0.15;
+    ctx.scores.set(name, s);
     return s;
+  };
+
+  ScoreModel.prototype.pickPriority = function (pool, name) {
+    return this._pickScore(this._getPickCtx(pool), name);
+  };
+
+  // 批量计算同一池子下多个角色的优先级（顺序与 names 一致）
+  ScoreModel.prototype.pickPriorityBatch = function (pool, names) {
+    const ctx = this._getPickCtx(pool);
+    const out = new Array(names.length);
+    for (let i = 0; i < names.length; i++) out[i] = this._pickScore(ctx, names[i]);
+    return out;
   };
 
   return {

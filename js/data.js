@@ -29,6 +29,18 @@
     "round": 1
   },
   {
+    "side": "A",
+    "action": "pick",
+    "count": 1,
+    "round": 1
+  },
+  {
+    "side": "B",
+    "action": "pick",
+    "count": 1,
+    "round": 1
+  },
+  {
     "side": "B",
     "action": "pick",
     "count": 1,
@@ -89,26 +101,14 @@
     "round": 2
   },
   {
-    "side": "B",
-    "action": "ban",
-    "count": 1,
-    "round": 2
-  },
-  {
     "side": "A",
     "action": "ban",
     "count": 1,
     "round": 2
   },
   {
-    "side": "A",
-    "action": "pick",
-    "count": 1,
-    "round": 2
-  },
-  {
     "side": "B",
-    "action": "pick",
+    "action": "ban",
     "count": 1,
     "round": 2
   },

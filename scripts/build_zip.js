@@ -10,7 +10,7 @@ const fs = require('fs');
 const path = require('path');
 const os = require('os');
 const ROOT = path.join(__dirname, '..');
-const STAGE = path.join(os.tmpdir(), '猫娘bp_staging');
+const STAGE = path.join(ROOT, 'output', 'build_staging');
 
 const Data = require(path.join(ROOT, 'js', 'data.js'));
 const keptAvatars = Data.RAW.roster.filter(function (c) { return !c.removed; }).map(function (c) { return c.avatar; });
