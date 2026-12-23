@@ -5,13 +5,35 @@ GET  /health            -> ok
 GET  /team_scores.csv   -> 当前 CSV（CORS: *）
 POST /api/team_scores   -> 请求体为 CSV（key,members,dps,score,source,updatedAt）；与现有数据按 key 合并（新 updatedAt 优先），返回合并后 CSV
 """
-import os, csv, io, time, json, uuid, threading, secrets
+import os, csv, io, time, json, uuid, threading, secrets, zipfile
+from urllib.parse import unquote
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DATA_DIR = os.environ.get('BP_DATA_DIR', '/opt/your_app/data')
 CSV_PATH = os.path.join(DATA_DIR, 'team_scores.csv')
 RECORDS_PATH = os.path.join(DATA_DIR, 'bp_records.json')
 BLACKLIST_PATH = os.path.join(DATA_DIR, 'team_blacklist.json')
+ZIP_PATH = os.path.join(os.path.dirname(DATA_DIR), 'bp.zip')
+VERSION_PATH = os.path.join(os.path.dirname(DATA_DIR), 'version.json')
+
+# 更新包文件缓存：读取 bp.zip 内所有文件，供逐个文件下载（避免大文件跨域 fetch 被浏览器拦截）
+_zip_entries = None
+_zip_lock = threading.Lock()
+
+
+def get_zip_entries():
+    global _zip_entries
+    with _zip_lock:
+        if _zip_entries is None:
+            _zip_entries = {}
+            if os.path.exists(ZIP_PATH):
+                try:
+                    with zipfile.ZipFile(ZIP_PATH) as z:
+                        for n in z.namelist():
+                            _zip_entries[n.replace('\\', '/')] = z.read(n)
+                except Exception:
+                    _zip_entries = {}
+        return _zip_entries
 
 # ---------- 线上双人 BP 对战（自动匹配 + 轮询） ----------
 MATCHES = {}
@@ -249,12 +271,15 @@ def rows_to_bytes(rows):
     return s.getvalue().encode('utf-8-sig')
 
 class H(BaseHTTPRequestHandler):
+    protocol_version = 'HTTP/1.1'
+
     def _cors(self):
         self.send_header('Access-Control-Allow-Origin', '*')
         self.send_header('Access-Control-Allow-Methods', 'GET, POST, OPTIONS')
         self.send_header('Access-Control-Allow-Headers', 'Content-Type')
     def _send(self, code, body, ctype='text/plain; charset=utf-8'):
         self.send_response(code); self._cors(); self.send_header('Content-Type', ctype)
+        self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store'); self.end_headers(); self.wfile.write(body)
     def do_OPTIONS(self):
         self.send_response(204); self._cors(); self.end_headers()
@@ -268,6 +293,37 @@ class H(BaseHTTPRequestHandler):
         elif path == '/team_blacklist.json':
             obj = load_blacklist()
             self._send(200, json.dumps(obj, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+        elif path == '/bp.zip':
+            if os.path.exists(ZIP_PATH):
+                with open(ZIP_PATH, 'rb') as f:
+                    data = f.read()
+                self._send(200, data, 'application/zip')
+            else:
+                self._send(404, b'not found')
+        elif path == '/version.json':
+            if os.path.exists(VERSION_PATH):
+                with open(VERSION_PATH, 'rb') as f:
+                    data = f.read()
+                self._send(200, data, 'application/json; charset=utf-8')
+            else:
+                self._send(404, b'not found')
+        elif path == '/update/manifest.json':
+            entries = get_zip_entries()
+            self._send(200, json.dumps({'files': list(entries.keys())}, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+        elif path.startswith('/update/'):
+            name = unquote(path[len('/update/'):])
+            entries = get_zip_entries()
+            if name in entries:
+                ext = os.path.splitext(name)[1].lower()
+                ctype = {
+                    '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg',
+                    '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8',
+                    '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
+                    '.txt': 'text/plain; charset=utf-8',
+                }.get(ext, 'application/octet-stream')
+                self._send(200, entries[name], ctype)
+            else:
+                self._send(404, b'not found')
         elif path.startswith('/api/match/'):
             mid = path[len('/api/match/'):]
             with MATCH_LOCK:

@@ -7,7 +7,7 @@
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '1.2.0';
+  const APP_VERSION = '1.3.0';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -152,10 +152,11 @@
       this.checkUpdate();
     },
 
-    // 打开时自动检测是否有新版本（从 GitHub 拉取最新 version.json 对比）
+    // 打开时自动检测是否有新版本（从服务器拉取最新 version.json 对比）
     checkUpdate: function () {
       const self = this;
-      const url = 'https://raw.githubusercontent.com/imokkon/-bp/main/version.json?t=' + Date.now();
+      const base = this.cloud ? this.cloud.baseUrl : 'http://your.server.example:18080';
+      const url = base + '/version.json?t=' + Date.now();
       if (typeof fetch !== 'function') return;
       fetch(url, { cache: 'no-store' }).then(function (res) {
         if (!res.ok) return null;
@@ -163,7 +164,7 @@
       }).then(function (data) {
         if (!data || typeof data.version !== 'string') return;
         if (data.version !== APP_VERSION) self._showUpdateBanner(data.version);
-      }).catch(function () { /* 网络失败（如本机 GitHub 限速）静默忽略 */ });
+      }).catch(function () { /* 网络失败静默忽略 */ });
     },
 
     _showUpdateBanner: function (latestVersion) {
@@ -171,9 +172,46 @@
       const el = document.createElement('div');
       el.id = 'update-banner';
       el.innerHTML = '<span>发现新版本 <strong>v' + esc(latestVersion) + '</strong>（当前 v' + esc(APP_VERSION) + '）</span>' +
-        '<a class="update-btn" href="https://github.com/imokkon/-bp" target="_blank" rel="noopener">更新</a>' +
+        '<button type="button" class="update-btn" id="btn-do-update">更新</button>' +
         '<button type="button" class="update-close" onclick="this.parentNode.remove()" title="关闭">✕</button>';
       document.body.insertBefore(el, document.body.firstChild);
+      $('btn-do-update').addEventListener('click', function () { App.doUpdate(); });
+    },
+
+    // 一键更新：从服务器下载 bp.zip，选安装目录后自动解压覆盖
+    doUpdate: function () {
+      const self = this;
+      const base = this.cloud ? this.cloud.baseUrl : 'http://your.server.example:18080';
+      const btn = $('btn-do-update');
+      if (btn) { btn.textContent = '下载中…'; btn.disabled = true; }
+      fetch(base + '/update/manifest.json?t=' + Date.now(), { cache: 'no-store' }).then(function (res) {
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return res.json();
+      }).then(async function (man) {
+        const files = (man && man.files) || [];
+        if (!files.length) throw new Error('更新清单为空');
+        if (typeof window.showDirectoryPicker !== 'function') throw new Error('当前浏览器不支持自动更新，请手动下载 bp.zip 解压覆盖');
+        const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        let n = 0;
+        for (const name of files) {
+          const res = await fetch(base + '/update/' + encodeURIComponent(name) + '?t=' + Date.now(), { cache: 'no-store' });
+          if (!res.ok) continue;
+          const data = new Uint8Array(await res.arrayBuffer());
+          const parts = name.split(/[\\/]/).filter(Boolean);
+          let h = dirHandle;
+          for (let i = 0; i < parts.length - 1; i++) h = await h.getDirectoryHandle(parts[i], { create: true });
+          const fh = await h.getFileHandle(parts[parts.length - 1], { create: true });
+          const w = await fh.createWritable();
+          await w.write(data);
+          await w.close();
+          n++;
+        }
+        if (btn) { btn.textContent = '更新完成，请刷新'; btn.disabled = true; }
+        alert('更新完成（' + n + ' 个文件已覆盖），请刷新页面或重新打开 bp模拟.html。');
+      }).catch(function (e) {
+        if (btn) { btn.textContent = '更新'; btn.disabled = false; }
+        if (e && e.name !== 'AbortError' && e.name !== 'NotAllowedError') alert('更新失败：' + e.message);
+      });
     },
 
     _bind: function () {
