@@ -768,6 +768,21 @@
       if (this.onlineTimer) { clearInterval(this.onlineTimer); this.onlineTimer = null; }
     },
 
+    // 以服务器 moves 为准同步本地 draft：撤回/重开（数量变少）或最后一手变了就整体重建，否则只追加
+    _resyncOnlineDraft: function (m) {
+      const lastRemote = m.moves.length ? m.moves[m.moves.length - 1].name : null;
+      const lastLocal = this.draft.history.length ? this.draft.history[this.draft.history.length - 1].name : null;
+      const replaced = m.moves.length === this.onlineApplied && lastRemote && lastLocal && lastRemote !== lastLocal;
+      if (m.moves.length < this.onlineApplied || replaced) {
+        this.draft = new Rules.DraftState();
+        this.onlineApplied = 0;
+      }
+      while (this.onlineApplied < m.moves.length) {
+        this.draft.apply(m.moves[this.onlineApplied].name);
+        this.onlineApplied++;
+      }
+    },
+
     _pollOnlineMatch: function () {
       const self = this;
       if (!this.onlineMatch) return;
@@ -779,10 +794,7 @@
           return;
         }
         if (self.mode !== 'online' || !self.draft) { self._beginOnlineGame(); return; }
-        while (self.onlineApplied < m.moves.length) {
-          self.draft.apply(m.moves[self.onlineApplied].name);
-          self.onlineApplied++;
-        }
+        self._resyncOnlineDraft(m);
         if (m.finished || self.draft.finished) { self._stopOnlinePolling(); self.finishGame(); return; }
         self.renderDraft();
       }).catch(function () { /* 轮询失败静默 */ });
@@ -796,10 +808,7 @@
       if (!this.draft.isValidMove(name)) return false;
       this._onlineApi('/api/match/' + this.onlineMatch.id + '/move', { method: 'POST', body: { side: this.onlineSide, name: name } }).then(function (m) {
         self.onlineMatch = m;
-        while (self.onlineApplied < m.moves.length) {
-          self.draft.apply(m.moves[self.onlineApplied].name);
-          self.onlineApplied++;
-        }
+        self._resyncOnlineDraft(m);
         if (m.finished || self.draft.finished) { self._stopOnlinePolling(); self.finishGame(); }
         else self.renderDraft();
       }).catch(function (e) {
