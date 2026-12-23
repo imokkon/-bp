@@ -1416,8 +1416,8 @@
       if (!key) { if (status) status.textContent = '缺少队伍标识，无法上传。'; return null; }
       const val = parseFloat(rawVal);
       if (!isFinite(val) || val <= 0) { if (status) status.textContent = '请输入有效的分数（结算分≥100，或 0+1 万 DPS<100）。'; return null; }
-      const entry = this.model.validTeams.get(key);
-      if (!entry) { if (status) status.textContent = '该队伍不在合法配队库内，无法上传。'; return null; }
+      const members = this._teamMembersForKey(key);
+      if (!members || members.length !== 3) { if (status) status.textContent = '队伍成员信息异常，无法上传。'; return null; }
       const k = 10000 * this.model.k * 0.000834 * 120;
       const isScore = val >= 100;
       const dps = isScore ? (val / k) : val;
@@ -1426,7 +1426,7 @@
       const overrides = this.storage.loadTeamScoreOverrides();
       const existing = overrides[key];
       if (this._hasDiffScore(existing, dpsRounded)) {
-        const ans = this.confirmOverwriteScore(entry.members, existing, dpsRounded, score);
+        const ans = this.confirmOverwriteScore(members, existing, dpsRounded, score);
         if (!ans.ok) { if (status) status.textContent = '已取消：保留该队伍已录入的 ' + ans.oldScore + ' 分。'; return null; }
       }
       const now = new Date().toISOString();
@@ -1435,8 +1435,8 @@
       this.model.setTeamOverrides(overrides);
       this.renderScores();
       this.pushCloud();
-      if (status) status.textContent = '已上传 ' + entry.members.join(' / ') + ' → ' + score + ' 分（' + dpsRounded + '万 DPS），已同步云端。';
-      return { key: key, members: entry.members.slice(), score: score, dps: dpsRounded };
+      if (status) status.textContent = '已上传 ' + members.join(' / ') + ' → ' + score + ' 分（' + dpsRounded + '万 DPS），已同步云端。';
+      return { key: key, members: members.slice(), score: score, dps: dpsRounded };
     },
 
     // 给「上传单队分数」的三个下拉框填角色（按 主C/副C/奶妈/其他 分组）
@@ -1472,8 +1472,6 @@
       if (!m1 || !m2 || !m3 || !rawScore) { if (status) status.textContent = '请先选满 3 名队员，再填分数/DPS。'; return; }
       if (m1 === m2 || m1 === m3 || m2 === m3) { if (status) status.textContent = '3 名队员不能重复。'; return; }
       const key = [m1, m2, m3].sort().join('|');
-      const entry = this.model.validTeams.get(key);
-      if (!entry) { if (status) status.textContent = '该队伍「' + m1 + ' / ' + m2 + ' / ' + m3 + '」不在合法配队库内（需满足 1主C + 1副C + 1奶/辅），无法上传。'; return; }
       const res = this.uploadSingleTeamScore(key, rawScore);
       if (res) {
         if (status) status.textContent = '已上传 ' + res.members.join(' / ') + ' → ' + res.score + ' 分（' + res.dps + '万 DPS），已同步云端。';

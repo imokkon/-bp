@@ -4947,19 +4947,6 @@
     {
       "members": [
         "卡卡罗",
-        "守岸人",
-        "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "卡卡罗",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "卡卡罗",
         "琳奈",
         "维里奈"
       ],
@@ -4986,38 +4973,12 @@
     {
       "members": [
         "卡卡罗",
-        "白芷",
-        "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "卡卡罗",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "卡卡罗",
         "秧秧",
         "维里奈"
       ],
       "dps": 7.012,
       "main": "卡卡罗",
       "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T3",
-      "weak": false
-    },
-    {
-      "members": [
-        "卡卡罗",
-        "维里奈",
-        "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "卡卡罗",
-      "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
       "weak": false
@@ -6137,19 +6098,6 @@
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T0",
-      "weak": false
-    },
-    {
-      "members": [
-        "尤诺",
-        "漂泊者",
-        "鉴心"
-      ],
-      "dps": 7.012,
-      "main": "尤诺",
-      "source": "wuwawiki同定位替代默认4000分",
-      "conf": "default",
-      "tier": "T2",
       "weak": false
     },
     {
@@ -7309,30 +7257,6 @@
     },
     {
       "members": [
-        "卜灵",
-        "尤诺",
-        "鉴心"
-      ],
-      "dps": 5.54,
-      "main": "尤诺",
-      "source": "rules2_core_measured_pair",
-      "conf": "normal",
-      "weak": true
-    },
-    {
-      "members": [
-        "尤诺",
-        "穗穗",
-        "鉴心"
-      ],
-      "dps": 5.54,
-      "main": "尤诺",
-      "source": "rules2_core_measured_pair",
-      "conf": "normal",
-      "weak": true
-    },
-    {
-      "members": [
         "洛瑟菈",
         "白芷",
         "绯雪"
@@ -7378,42 +7302,6 @@
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
-    },
-    {
-      "members": [
-        "尤诺",
-        "维里奈",
-        "鉴心"
-      ],
-      "dps": 5.54,
-      "main": "尤诺",
-      "source": "wuwacalc主C0+1",
-      "conf": "high",
-      "weak": true
-    },
-    {
-      "members": [
-        "尤诺",
-        "莉莉",
-        "鉴心"
-      ],
-      "dps": 5.54,
-      "main": "尤诺",
-      "source": "rules2_core_measured_pair",
-      "conf": "normal",
-      "weak": true
-    },
-    {
-      "members": [
-        "尤诺",
-        "莫宁",
-        "鉴心"
-      ],
-      "dps": 5.54,
-      "main": "尤诺",
-      "source": "rules2_core_measured_pair",
-      "conf": "normal",
-      "weak": true
     },
     {
       "members": [
