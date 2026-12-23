@@ -1484,13 +1484,18 @@
     },
 
     manualPickChar: function (name) {
-      if (this.manualPicks.indexOf(name) !== -1) return;
-      if (this.manualPicks.length >= 3) {
-        const status = $('manual-add-status');
-        if (status) status.textContent = '已选满 3 名队员，先点掉一个再选。';
-        return;
+      const i = this.manualPicks.indexOf(name);
+      if (i !== -1) {
+        // 再点一下：取消选中
+        this.manualPicks.splice(i, 1);
+      } else {
+        if (this.manualPicks.length >= 3) {
+          const status = $('manual-add-status');
+          if (status) status.textContent = '已选满 3 名队员，先点掉一个再选。';
+          return;
+        }
+        this.manualPicks.push(name);
       }
-      this.manualPicks.push(name);
       this.renderManualTeamPool();
       this.renderManualTeamSlots();
     },
@@ -1514,9 +1519,7 @@
       const res = this.uploadSingleTeamScore(key, rawScore);
       if (res) {
         if (status) status.textContent = '已上传 ' + res.members.join(' / ') + ' → ' + res.score + ' 分（' + res.dps + '万 DPS），已同步云端。';
-        this.manualPicks = [];
-        this.renderManualTeamPool();
-        this.renderManualTeamSlots();
+        // 上传后保留已选角色，只清空分数框
         if (scoreInput) scoreInput.value = '';
       } else {
         const ts = $('team-scores-status');
