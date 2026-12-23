@@ -29,3 +29,4 @@ tools/
 shot_*.png
 shot_*.jpg
 verify_*.png
+tmp_profile_*/
