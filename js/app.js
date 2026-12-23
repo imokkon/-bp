@@ -118,6 +118,7 @@
     manualResults: { A: null, B: null },
     manualPicks: [],
     manualPoolExpanded: false,
+    _avatarData: '',
     onlineMatch: null,
     onlineSide: null,
     onlineTimer: null,
@@ -145,11 +146,13 @@
       this.renderReports();
       this.renderManualTeamPool();
       this.renderManualTeamSlots();
+      this._loadProfileUI();
       this.showTab('draft');
       this.autoPullCloud();
       this.autoPullRecordsCloud();
       this.autoPullBlacklistCloud();
       this.checkUpdate();
+      this._tryReconnectOnline();
     },
 
     // 打开时自动检测是否有新版本（从服务器拉取最新 version.json 对比）
@@ -314,6 +317,19 @@
       const self = this;
       document.querySelectorAll('#main-tabs .tab-btn').forEach(function (btn) {
         btn.addEventListener('click', function () { self.showTab(btn.dataset.tab); });
+      });
+      $('btn-login').addEventListener('click', function () { self._openLoginModal(); });
+      $('btn-cancel-profile').addEventListener('click', function () { self._closeLoginModal(); });
+      $('btn-save-profile').addEventListener('click', function () {
+        const prof = self._saveProfileFromUI();
+        self._closeLoginModal();
+        const st = $('profile-status');
+        if (st) st.textContent = '已保存' + (prof.name ? ('（' + prof.name + '）') : '');
+      });
+      $('avatar-picker').addEventListener('click', function () { $('avatar-file').click(); });
+      $('avatar-file').addEventListener('change', function (ev) {
+        if (ev.target.files && ev.target.files[0]) self._handleAvatarFile(ev.target.files[0]);
+        ev.target.value = '';
       });
       $('btn-start').addEventListener('click', function () {
         const modeSel = document.querySelector('input[name="play-mode"]:checked');
@@ -693,7 +709,8 @@
       const base = this.cloud ? this.cloud.baseUrl : 'http://your.server.example:18080';
       const o = Object.assign({ method: 'GET', headers: {} }, opts || {});
       if (o.body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.body); }
-      return fetch(base + path + '?t=' + Date.now(), o).then(function (res) {
+      const sep = path.indexOf('?') >= 0 ? '&' : '?';
+      return fetch(base + path + sep + 't=' + Date.now(), o).then(function (res) {
         return res.text().then(function (txt) {
           let d = null;
           try { d = JSON.parse(txt); } catch (e) { d = null; }
@@ -709,10 +726,12 @@
       const btn = $('btn-start');
       if (this.onlineMatch) { if (status) status.textContent = '你已经在匹配/对局中了。'; return; }
       if (btn) { btn.disabled = true; btn.textContent = '匹配中…'; }
-      this._onlineApi('/api/match/join', { method: 'POST', body: { clientId: this._clientId() } }).then(function (m) {
+      const prof = this._saveProfileFromUI();
+      this._onlineApi('/api/match/join', { method: 'POST', body: { clientId: this._clientId(), name: prof.name, avatar: prof.avatar } }).then(function (m) {
         self.onlineMatch = m;
         self.onlineSide = m.side;
         self.onlineApplied = 0;
+        self._saveOnlineSession(m.id, m.side);
         if (m.side === 'A') {
           if (status) status.textContent = '已加入，你是 A 方，等待对方加入…';
           self._startOnlinePolling();
@@ -726,7 +745,7 @@
       });
     },
 
-    // 每台设备/浏览器的唯一标识（localStorage 持久化），用于防止自己和自己对战
+    // 每台设备/浏览器的唯一标识（localStorage 持久化），用于防止自己和自己对战 + 账号身份
     _clientId: function () {
       let id = null;
       try { id = localStorage.getItem('bp_client_id'); } catch (e) {}
@@ -735,6 +754,101 @@
         try { localStorage.setItem('bp_client_id', id); } catch (e) {}
       }
       return id;
+    },
+
+    // ---- 用户资料（昵称/头像），localStorage 持久化，版本更新不丢 ----
+    _profile: function () {
+      let p = null;
+      try { p = JSON.parse(localStorage.getItem('bp_profile')); } catch (e) {}
+      if (!p || typeof p !== 'object') p = {};
+      return { name: p.name || '', avatar: p.avatar || '' };
+    },
+    _saveProfile: function (p) {
+      try { localStorage.setItem('bp_profile', JSON.stringify({ name: p.name || '', avatar: p.avatar || '' })); } catch (e) {}
+    },
+    _saveProfileFromUI: function () {
+      const name = ($('profile-name') && $('profile-name').value || '').trim();
+      const avatar = this._avatarData || this._profile().avatar || '';
+      const p = { name: name, avatar: avatar };
+      this._saveProfile(p);
+      this._refreshLoginUI();
+      return p;
+    },
+    _loadProfileUI: function () {
+      const p = this._profile();
+      this._avatarData = p.avatar || '';
+      if ($('profile-name')) $('profile-name').value = p.name;
+      this._refreshLoginUI();
+    },
+    _refreshLoginUI: function () {
+      const p = this._profile();
+      const src = p.avatar || 'assets/catgirl1.png';
+      if ($('login-avatar')) $('login-avatar').src = src;
+      if ($('avatar-preview')) $('avatar-preview').src = this._avatarData || 'assets/catgirl1.png';
+      if ($('login-name')) $('login-name').textContent = p.name || '未登录';
+    },
+    _openLoginModal: function () {
+      const p = this._profile();
+      this._avatarData = p.avatar || '';
+      if ($('profile-name')) $('profile-name').value = p.name;
+      if ($('avatar-preview')) $('avatar-preview').src = p.avatar || 'assets/catgirl1.png';
+      if ($('profile-status')) $('profile-status').textContent = '';
+      if ($('login-modal')) $('login-modal').hidden = false;
+    },
+    _closeLoginModal: function () {
+      if ($('login-modal')) $('login-modal').hidden = true;
+    },
+    _handleAvatarFile: function (file) {
+      const self = this;
+      if (!file || !file.type || file.type.indexOf('image/') !== 0) return;
+      const reader = new FileReader();
+      reader.onload = function (e) {
+        const img = new Image();
+        img.onload = function () {
+          const size = 128;
+          const canvas = document.createElement('canvas');
+          canvas.width = size; canvas.height = size;
+          const ctx = canvas.getContext('2d');
+          const scale = Math.max(size / img.width, size / img.height);
+          const w = img.width * scale, h = img.height * scale;
+          ctx.drawImage(img, (size - w) / 2, (size - h) / 2, w, h);
+          self._avatarData = canvas.toDataURL('image/png');
+          if ($('avatar-preview')) $('avatar-preview').src = self._avatarData;
+        };
+        img.src = e.target.result;
+      };
+      reader.readAsDataURL(file);
+    },
+    _renderOpponentPanel: function (profile) {
+      const el = $('opponent-panel');
+      if (!el) return;
+      if (!profile) { el.hidden = true; el.innerHTML = ''; return; }
+      const total = (profile.wins || 0) + (profile.losses || 0);
+      const rate = total ? Math.round((profile.wins || 0) * 100 / total) : 0;
+      const src = profile.avatar || 'assets/catgirl1.png';
+      el.hidden = false;
+      el.innerHTML = '<span class="opp-label">对手</span>' +
+        '<img class="opp-avatar" src="' + esc(src) + '" alt="" />' +
+        '<span class="opp-name">' + esc(profile.name || '玩家') + '</span>' +
+        '<span class="opp-stat">' + (profile.wins || 0) + ' 胜 ' + (profile.losses || 0) + ' 负 · 胜率 ' + rate + '%</span>';
+    },
+    _saveOnlineSession: function (id, side) {
+      try { sessionStorage.setItem('bp_online_match', JSON.stringify({ id: id, side: side })); } catch (e) {}
+    },
+    _clearOnlineSession: function () {
+      try { sessionStorage.removeItem('bp_online_match'); } catch (e) {}
+    },
+    // 刷新页面后重连：sessionStorage 里记住了房间号和 side，恢复轮询即可
+    _tryReconnectOnline: function () {
+      let saved = null;
+      try { saved = JSON.parse(sessionStorage.getItem('bp_online_match')); } catch (e) {}
+      if (!saved || !saved.id || !saved.side) return;
+      this.onlineMatch = { id: saved.id };
+      this.onlineSide = saved.side;
+      this.onlineApplied = 0;
+      const status = $('online-status');
+      if (status) status.textContent = '正在重连对局…';
+      this._startOnlinePolling();
     },
 
     _beginOnlineGame: function () {
@@ -786,8 +900,10 @@
     _pollOnlineMatch: function () {
       const self = this;
       if (!this.onlineMatch) return;
-      this._onlineApi('/api/match/' + this.onlineMatch.id).then(function (m) {
+      this._onlineApi('/api/match/' + this.onlineMatch.id + '?side=' + this.onlineSide).then(function (m) {
         self.onlineMatch = m;
+        const opp = self.onlineSide === 'A' ? m.profileB : m.profileA;
+        self._renderOpponentPanel(opp);
         if (!m.players.A || !m.players.B) {
           const status = $('online-status');
           if (status) status.textContent = '等待对方加入…';
@@ -797,7 +913,15 @@
         self._resyncOnlineDraft(m);
         if (m.finished || self.draft.finished) { self._stopOnlinePolling(); self.finishGame(); return; }
         self.renderDraft();
-      }).catch(function () { /* 轮询失败静默 */ });
+      }).catch(function (e) {
+        if (e && e.message && e.message.indexOf('404') >= 0) {
+          self._stopOnlinePolling();
+          self._clearOnlineSession();
+          self.onlineMatch = null;
+          const status = $('online-status');
+          if (status) status.textContent = '房间已解散（对方离开了）。';
+        }
+      });
     },
 
     onlineMove: function (name) {
@@ -914,6 +1038,15 @@
 
     finishGame: function () {
       this.result = this.model.evaluateMatch(this.draft.picks.A, this.draft.picks.B);
+      // 线上模式：上报胜负，累计胜场/负场
+      if (this.mode === 'online' && this.onlineMatch) {
+        const self = this;
+        this._onlineApi('/api/match/' + this.onlineMatch.id + '/finish', { method: 'POST', body: { winner: this.result.winnerSide } }).then(function (m) {
+          const opp = self.onlineSide === 'A' ? m.profileB : m.profileA;
+          self._renderOpponentPanel(opp);
+        }).catch(function () {});
+        this._clearOnlineSession();
+      }
       const msa = $('manual-score-a') ? parseFloat($('manual-score-a').value) : NaN;
       const msb = $('manual-score-b') ? parseFloat($('manual-score-b').value) : NaN;
       this.pendingRecord = {
@@ -935,6 +1068,11 @@
         trusted: false,
         note: ''
       };
+      // 记录双方昵称（线上对战用；本地模式用「玩家A/B」或「你/AI」）
+      if (this.mode === 'online' && this.onlineMatch) {
+        this.pendingRecord.playerA = (this.onlineMatch.profileA && this.onlineMatch.profileA.name) || '玩家A';
+        this.pendingRecord.playerB = (this.onlineMatch.profileB && this.onlineMatch.profileB.name) || '玩家B';
+      }
       this._renderLog();
       $('draft-panel').hidden = true;
       $('result-panel').hidden = false;
@@ -1092,12 +1230,26 @@
         if (sa !== sb) return sb - sa;
         return a.name.localeCompare(b.name, 'zh');
       });
+      // 听牌高亮：给当前行动方推荐的前 5 个角色加粉色框
+      let listenSet = null;
+      if (isHumanTurn && this.draft && !this.draft.finished) {
+        const curAct = this.draft.getNextAction();
+        if (curAct) {
+          const opp = curAct.side === 'A' ? 'B' : 'A';
+          const picks = curAct.action === 'ban' ? this.draft.picks[opp] : this.draft.picks[curAct.side];
+          const scored = filtered.filter(function (c) { return !used.has(c.name); }).map(function (c) {
+            return { name: c.name, prio: App.model.pickPriority(picks, c.name) };
+          });
+          scored.sort(function (a, b) { return b.prio - a.prio; });
+          listenSet = new Set(scored.slice(0, 5).map(function (x) { return x.name; }));
+        }
+      }
       // 对战池不折叠：禁选时最强的先被禁选，折叠会让人选不到剩下的角色
       const visible = filtered;
       let html = '<div class="pool">';
       visible.forEach(function (c) {
         const isUsed = used.has(c.name);
-        html += '<button type="button" class="char-btn" data-name="' + esc(c.name) + '"' +
+        html += '<button type="button" class="char-btn' + (listenSet && listenSet.has(c.name) ? ' listen' : '') + '" data-name="' + esc(c.name) + '"' +
           (isUsed || !isHumanTurn ? ' disabled' : '') + ' title="' + esc(c.name + ' · ' + c.element + ' · 最高队 ' + App.model.charBestDps(c.name).toFixed(2) + '万') + '">' +
           avatarImg(c.name, 'char-avatar') +
           '<span class="char-name">' + esc(c.name) + '</span></button>';
@@ -1462,6 +1614,10 @@
       this.renderRecords();
       this.renderWeights();
       this.pushRecordsCloud();
+      // 自动上传实测分数：只要填了实战分/组队分就同步到「人工队分数」表
+      if (isFinite(msa) || isFinite(msb)) {
+        this.uploadCurrentScores();
+      }
       return saved.id;
     },
 
@@ -1604,8 +1760,17 @@
         const picksB = (rec.picks && rec.picks.B || []).join('、');
         const bansA = (rec.bans && rec.bans.A || []).join('、');
         const bansB = (rec.bans && rec.bans.B || []).join('、');
-        const ownerTxt = rec.mode === 'pvp' ? '双人 BP' : (rec.humanSide ? ('你执掌 ' + rec.humanSide) : 'AI vs AI');
-        const winTxt = rec.mode === 'pvp' ? ('胜者 ' + rec.winnerSide) : (rec.humanSide ? (rec.winnerSide === rec.humanSide ? '你胜' : 'AI胜') : ('胜者 ' + rec.winnerSide));
+        let ownerTxt, winTxt;
+        if (rec.mode === 'online') {
+          ownerTxt = esc(rec.playerA || '玩家A') + ' vs ' + esc(rec.playerB || '玩家B');
+          winTxt = '胜者 ' + (rec.winnerSide === 'A' ? esc(rec.playerA || '玩家A') : esc(rec.playerB || '玩家B'));
+        } else if (rec.mode === 'pvp') {
+          ownerTxt = '双人 BP';
+          winTxt = '胜者 ' + rec.winnerSide;
+        } else {
+          ownerTxt = rec.humanSide ? ('你执掌 ' + rec.humanSide) : 'AI vs AI';
+          winTxt = rec.humanSide ? (rec.winnerSide === rec.humanSide ? '你胜' : 'AI胜') : ('胜者 ' + rec.winnerSide);
+        }
         const ms = rec.manualScores && (rec.manualScores.A != null || rec.manualScores.B != null)
           ? (' · 实战 ' + (rec.manualScores.A != null ? rec.manualScores.A : '-') + ' : ' + (rec.manualScores.B != null ? rec.manualScores.B : '-') + ' (B)')
           : '';

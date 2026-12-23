@@ -6,7 +6,7 @@ GET  /team_scores.csv   -> 当前 CSV（CORS: *）
 POST /api/team_scores   -> 请求体为 CSV（key,members,dps,score,source,updatedAt）；与现有数据按 key 合并（新 updatedAt 优先），返回合并后 CSV
 """
 import os, csv, io, time, json, uuid, threading, secrets, zipfile
-from urllib.parse import unquote
+from urllib.parse import unquote, parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DATA_DIR = os.environ.get('BP_DATA_DIR', '/opt/your_app/data')
@@ -44,11 +44,75 @@ DRAFT_STEPS = [
     ('B', 'ban'), ('A', 'ban'), ('B', 'ban'), ('A', 'ban'),
     ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'),
 ]
-MATCH_TTL_SEC = 10  # 10 秒没心跳（客户端每 1.2 秒轮询一次当心跳）就清理掉线房间
+MATCH_TTL_SEC = 15  # 15 秒没心跳就判定掉线
+USERS_PATH = os.path.join(DATA_DIR, 'users.json')
 
 
 def _now_ms():
     return int(time.time() * 1000)
+
+
+def load_users():
+    if os.path.exists(USERS_PATH):
+        try:
+            with open(USERS_PATH, encoding='utf-8') as f:
+                return json.load(f)
+        except Exception:
+            pass
+    return {}
+
+
+def save_users(users):
+    os.makedirs(DATA_DIR, exist_ok=True)
+    tmp = USERS_PATH + '.tmp'
+    with open(tmp, 'w', encoding='utf-8') as f:
+        json.dump(users, f, ensure_ascii=False)
+    os.replace(tmp, USERS_PATH)
+
+
+def get_user(cid):
+    if not cid:
+        return {'name': '玩家', 'avatar': '', 'wins': 0, 'losses': 0}
+    users = load_users()
+    u = users.get(cid)
+    if not u:
+        return {'name': '玩家', 'avatar': '', 'wins': 0, 'losses': 0}
+    u.setdefault('wins', 0)
+    u.setdefault('losses', 0)
+    u.setdefault('name', '玩家')
+    u.setdefault('avatar', '')
+    return u
+
+
+def update_user(cid, name, avatar):
+    if not cid:
+        return get_user(cid)
+    users = load_users()
+    u = users.get(cid) or {'name': '玩家', 'avatar': '', 'wins': 0, 'losses': 0}
+    u.setdefault('wins', 0)
+    u.setdefault('losses', 0)
+    if name:
+        u['name'] = name[:20]
+    if avatar:
+        u['avatar'] = avatar
+    users[cid] = u
+    save_users(users)
+    return u
+
+
+def record_result(winner_cid, loser_cid):
+    users = load_users()
+    def inc(cid, field):
+        if not cid:
+            return
+        u = users.get(cid) or {'name': '玩家', 'avatar': '', 'wins': 0, 'losses': 0}
+        u.setdefault('wins', 0)
+        u.setdefault('losses', 0)
+        u[field] = u[field] + 1
+        users[cid] = u
+    inc(winner_cid, 'wins')
+    inc(loser_cid, 'losses')
+    save_users(users)
 
 
 def match_public(m):
@@ -58,24 +122,41 @@ def match_public(m):
         'finished': m['finished'], 'winner': m['winner'],
         'createdAt': m['createdAt'], 'updatedAt': m['updatedAt'],
         'stepIndex': len(m['moves']),
+        'profileA': get_user(m.get('clientA')),
+        'profileB': get_user(m.get('clientB')),
     }
 
 
-def _touch(m):
-    m['lastSeen'] = _now_ms()
+def _touch_side(m, side):
+    now = _now_ms()
+    if side == 'A':
+        m['lastSeenA'] = now
+    elif side == 'B':
+        m['lastSeenB'] = now
 
 
 def _cleanup_matches():
     now = _now_ms()
     with MATCH_LOCK:
-        stale = [k for k, m in MATCHES.items() if now - m.get('lastSeen', m['updatedAt']) > MATCH_TTL_SEC * 1000]
-        for k in stale:
+        dead = []
+        for k, m in MATCHES.items():
+            if not m['players']['B']:
+                # 等 B 加入：A 掉线就清
+                if now - m.get('lastSeenA', m['updatedAt']) > MATCH_TTL_SEC * 1000:
+                    dead.append(k)
+            else:
+                # 已开始：任一方掉线就清
+                if now - m.get('lastSeenA', 0) > MATCH_TTL_SEC * 1000 or now - m.get('lastSeenB', 0) > MATCH_TTL_SEC * 1000:
+                    dead.append(k)
+        for k in dead:
             MATCHES.pop(k, None)
 
 
-def match_join(client_id=''):
+def match_join(client_id='', name='', avatar=''):
     """自动匹配：有等待中的对局就加入成为 B，否则新建成为 A。返回 (match, side)。"""
     client_id = (client_id or '').strip()
+    if client_id:
+        update_user(client_id, name, avatar)
     _cleanup_matches()
     with MATCH_LOCK:
         waiting = next((m for m in MATCHES.values() if not m['players']['B'] and not m['finished']), None)
@@ -84,16 +165,17 @@ def match_join(client_id=''):
                 raise ValueError('不能和自己对战')
             waiting['players']['B'] = True
             waiting['clientB'] = client_id
-            _touch(waiting)
+            _touch_side(waiting, 'B')
             return waiting, 'B'
         mid = uuid.uuid4().hex[:12]
         m = {
             'id': mid,
             'players': {'A': True, 'B': False},
             'clientA': client_id,
+            'clientB': None,
             'moves': [], 'used': [],
             'finished': False, 'winner': None,
-            'createdAt': _now_ms(), 'updatedAt': _now_ms(), 'lastSeen': _now_ms(),
+            'createdAt': _now_ms(), 'updatedAt': _now_ms(), 'lastSeenA': _now_ms(), 'lastSeenB': 0,
         }
         MATCHES[mid] = m
         return m, 'A'
@@ -119,7 +201,7 @@ def match_move(mid, side, name):
             raise ValueError('该角色已被禁选')
         m['moves'].append({'step': idx, 'side': side, 'action': exp_action, 'name': name})
         m['used'].append(name)
-        _touch(m)
+        _touch_side(m, side)
         if len(m['moves']) >= len(DRAFT_STEPS):
             m['finished'] = True
     return m
@@ -140,11 +222,11 @@ def match_undo(mid, side):
         if m['used']:
             m['used'].pop()
         m['finished'] = False
-        _touch(m)
+        _touch_side(m, side)
     return m
 
 
-def match_restart(mid):
+def match_restart(mid, side):
     """重开：清空已下的所有禁选，回到第一步。"""
     with MATCH_LOCK:
         m = MATCHES.get(mid)
@@ -153,7 +235,29 @@ def match_restart(mid):
         m['moves'] = []
         m['used'] = []
         m['finished'] = False
-        _touch(m)
+        _touch_side(m, side)
+    return m
+
+
+def match_finish(mid, winner_side):
+    """对局结束：记录胜负，给双方累计胜场/负场。"""
+    if winner_side not in ('A', 'B'):
+        raise ValueError('winner 必须是 A 或 B')
+    with MATCH_LOCK:
+        m = MATCHES.get(mid)
+        if not m:
+            raise ValueError('对局不存在')
+        if m.get('scored'):
+            raise ValueError('已结算过')
+        m['finished'] = True
+        m['winner'] = winner_side
+        m['scored'] = True
+        wa = m.get('clientA')
+        wb = m.get('clientB')
+    if winner_side == 'A':
+        record_result(wa, wb)
+    elif winner_side == 'B':
+        record_result(wb, wa)
     return m
 PORT = int(os.environ.get('BP_PORT', '18080'))
 HEADER = ['key', 'members', 'dps', 'score', 'source', 'updatedAt']
@@ -367,10 +471,12 @@ class H(BaseHTTPRequestHandler):
                 self._send(404, b'not found')
         elif path.startswith('/api/match/'):
             mid = path[len('/api/match/'):]
+            qs = parse_qs(self.path.split('?', 1)[1]) if '?' in self.path else {}
+            side = (qs.get('side') or [''])[0]
             with MATCH_LOCK:
                 m = MATCHES.get(mid)
                 if m:
-                    _touch(m)  # 轮询即心跳，刷新掉线计时
+                    _touch_side(m, side)  # 轮询即心跳，刷新掉线计时
             if m:
                 self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             else:
@@ -384,7 +490,7 @@ class H(BaseHTTPRequestHandler):
                 text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
                 payload = json.loads(text or '{}')
                 if not isinstance(payload, dict): payload = {}
-                m, side = match_join(payload.get('clientId'))
+                m, side = match_join(payload.get('clientId'), payload.get('name'), payload.get('avatar'))
                 out = match_public(m)
                 out['side'] = side
                 self._send(200, json.dumps(out, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
@@ -418,7 +524,23 @@ class H(BaseHTTPRequestHandler):
         if path.startswith('/api/match/') and path.endswith('/restart'):
             mid = path[len('/api/match/'):-len('/restart')]
             try:
-                m = match_restart(mid)
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): payload = {}
+                m = match_restart(mid, payload.get('side'))
+                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
+        if path.startswith('/api/match/') and path.endswith('/finish'):
+            mid = path[len('/api/match/'):-len('/finish')]
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): payload = {}
+                m = match_finish(mid, payload.get('winner'))
                 self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             except Exception as e:
                 self._send(400, ('error: ' + str(e)).encode('utf-8'))

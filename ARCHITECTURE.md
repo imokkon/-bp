@@ -10,6 +10,8 @@
 data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) → storage.js(本地) / cloud.js(云端)
 ```
 
+线上双人 BP、用户战绩、热更新都走 `server/team_scores_server.py`（`/api/match/*`、`users.json`、`/version.json`、`/update/*`）。
+
 ## 1. 每个模块是干啥的
 
 ### js/data.js —— 静态数据（单点真相，改数据只改这里）
@@ -44,19 +46,27 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - `pullRecords/pushRecords`：BP 记录 JSON（id + updatedAt 合并，deleted 墓碑）
 
 ### js/app.js —— UI 控制器
-- 6 个页签渲染、事件绑定、组队面板（拖拽/点击）、队伍分数页、`checkUpdate` 版本检测
+- 6 个页签渲染、事件绑定、组队面板（拖拽/点击）、队伍分数页
+- **线上双人 BP**：`joinOnlineMatch`（自动匹配）、`_pollOnlineMatch` 轮询（1.2 秒一次，`GET /api/match/{id}?side=` 即心跳）、`onlineMove/undoLastMove/restartDraft/finishGame`（线上分支走 `/api/match/*`）
+- **用户账号**：`_clientId`（localStorage `bp_client_id`，每设备唯一，跨版本更新不丢）、`_profile/_saveProfile`（localStorage `bp_profile` 存昵称+头像）、`_renderOpponentPanel`（匹配到对手时展示昵称/头像/胜场/负场/胜率）
+- **掉线重连**：`_saveOnlineSession/_tryReconnectOnline`（sessionStorage `bp_online_match` 记住房间号+side，刷新页面自动重连）
+- **热更新**：`checkUpdate`（拉 `/version.json` 对比 `APP_VERSION`）+ `doUpdate`（File System Access API `showDirectoryPicker`，目录句柄存 IndexedDB `bp-update-dir` 复用，并发下载 `/update/*` 覆盖本地目录）
 
 ### scripts/ —— 命令行脚本
 - `sim_ai_games.js`：纯 AI vs AI 批量模拟（`node scripts/sim_ai_games.js [局数]`）
 - `train_ai_manual.js`：**只用人工队数据**的模拟训练（`node scripts/train_ai_manual.js <csv|json> [局数]`）
+- `build_zip.js`：构建发布包 staging（`node scripts/build_zip.js`），产出 `猫娘bp.zip` 的最小文件集（压缩交给 PowerShell `Compress-Archive`）
 
 ### tests/ —— 测试
 - `engine.test.js`：核心逻辑（9 项）
 - `train_manual.test.js`：训练模块（7 项）
 - `ui.test.js`：jsdom UI 端到端（需 `npm install jsdom`）
 
-### server/team_scores_server.py —— 云端服务端（Python）
-- `GET /health`、`GET /team_scores.csv`、`POST /api/team_scores`（合并 + 删除墓碑）、`GET/POST /bp_records.json`
+### server/team_scores_server.py —— 云端服务端（Python，仅标准库）
+- 队伍分数/BP 记录：`GET /health`、`GET /team_scores.csv`、`POST /api/team_scores`（合并 + 删除墓碑）、`GET/POST /bp_records.json`、`POST /api/team_blacklist`
+- **线上双人 BP**：`POST /api/match/join`（自动匹配：有等待房就加入成 B，否则新建成 A）、`GET /api/match/{id}?side=`（轮询 + 心跳）、`POST /api/match/{id}/move`、`/undo`（只能撤自己上一手）、`/restart`、`/finish`（记胜负、累计胜场/负场）
+- **用户账号/战绩**：`users.json`（clientId → name/avatar/wins/losses）
+- **热更新**：`GET /version.json`、`GET /update/manifest.json`、`GET /update/{file}`、`GET /bp.zip`（从 `bp.zip` 读缓存后逐文件下发）
 - 环境变量 `BP_PORT`（默认 18080）、`BP_DATA_DIR`（默认 /opt/your_app/data）
 
 ## 2. 核心概念
@@ -64,14 +74,19 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - **2 体力奶妈**：6 个（维里奈/白芷/守岸人/莫宁/卜灵/穗穗），`is_2vigor=1`，可进两支队伍。组队时 `evaluateAssignment` 会枚举「0/1/2 个奶妈重复」的情况。
 - **人工录入分数 = 绝对可信**：录入后立即 `pushCloud` 同步，并自动转录到预测分数表（`setTeamOverrides` 覆盖 valid_teams）。
 - **删除墓碑**：队伍分数删除用 `dps<0` 标记，BP 记录删除用 `deleted` 墓碑。服务端按 updatedAt 合并，较新优先。
-- **版本检测**：`app.js` 里 `APP_VERSION` 对比 GitHub 上 `version.json`，不一致弹提示条。
+- **版本检测/热更新**：`app.js` 里 `APP_VERSION` 对比服务器 `/version.json`，不一致弹提示条；点「更新」从 `/update/*` 并发下载覆盖本地目录（File System Access API + 记住目录句柄）。版本号用 0.01/0.02 递进制。
+- **线上双人 BP（自动匹配）**：无房间码，先来的当 A、后来的当 B；服务器在内存 `MATCHES` 存单局 moves/used，客户端轮询同步（带 `?side=` 即心跳）。
+- **掉线判定**：每边独立心跳（`lastSeenA`/`lastSeenB`），超 15 秒判掉线清房；客户端 sessionStorage 记房间号，刷新页面自动重连。
+- **用户账号/战绩**：`clientId`（localStorage `bp_client_id`，跨版本不丢）作身份，昵称+头像存 `bp_profile`；服务器 `users.json` 累计胜场/负场，匹配到对手时展示对手面板（昵称/头像/胜率）。
 
 ## 3. 发版流程（重要）
 
-1. 改完代码后，**同时改两处版本号**（保持一致）：
-   - `js/app.js` 里 `const APP_VERSION = 'x.y.z';`
-   - `version.json` 里 `{"version": "x.y.z"}`
-2. `git add -A && git commit && git push origin main`。
+1. 改完代码后，**同时改两处版本号**（保持一致，0.01/0.02 递进制）：
+   - `js/app.js` 里 `const APP_VERSION = '0.0x';`
+   - `version.json` 里 `{"version": "0.0x"}`
+2. 打包：`node scripts/build_zip.js`（产出 staging，再用 PowerShell `Compress-Archive` 压成 `猫娘bp.zip`）。
+3. `git add -A && git commit && git push origin main`。
+4. scp 上传 `猫娘bp.zip` 和 `version.json` 到服务器 `/opt/your_app/`，重启服务。客户端打开时拉 `/version.json` 发现版本不一致就提示一键更新，从 `/update/*` 覆盖本地。
 
 ## 4. 常见坑（都踩过）
 
@@ -84,4 +99,6 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 
 - 阿里云 `your.server.example`，SSH `root`（密码记在记忆里，见记忆系统「猫娘杯BP模拟器服务器访问」）。
 - 部署：`server/team_scores_server.py` 上传到 `/opt/your_app/`，`nohup python3 team_scores_server.py > server.log 2>&1 &`。
-- 数据文件：`/opt/your_app/data/team_scores.csv`（队伍分数）、`bp_records.json`（BP 记录）。
+- 数据文件：`/opt/your_app/data/team_scores.csv`（队伍分数）、`bp_records.json`（BP 记录）、`users.json`（用户昵称/头像/胜场/负场）。
+- 热更新文件：`/opt/your_app/bp.zip`（更新包，服务端缓存后逐文件下发）、`/opt/your_app/version.json`（最新版本号）。
+- 线上对局状态在内存 `MATCHES`（单进程，重启即清，靠心跳 15 秒清理掉线房）。
