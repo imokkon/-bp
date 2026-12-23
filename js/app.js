@@ -146,6 +146,7 @@
       this.renderWeights();
       this.renderScores();
       this.renderReports();
+      this.populateManualTeamSelects();
       this.showTab('draft');
       this.autoPullCloud();
       this.autoPullRecordsCloud();
@@ -1438,28 +1439,50 @@
       return { key: key, members: entry.members.slice(), score: score, dps: dpsRounded };
     },
 
-    // 自由录入单支队伍分数（3 名队员 + 分数/DPS）
+    // 给「上传单队分数」的三个下拉框填角色（按 主C/副C/奶妈/其他 分组）
+    populateManualTeamSelects: function () {
+      const groups = { '主C': [], '副C': [], '奶妈': [], '其他': [] };
+      Data.RAW.roster.forEach(function (c) {
+        const role = roleCategory(this.model.getWeight(c.name));
+        (groups[role] || groups['其他']).push(c.name);
+      }, this);
+      const order = ['主C', '副C', '奶妈', '其他'];
+      ['manual-team-m1', 'manual-team-m2', 'manual-team-m3'].forEach(function (id) {
+        const sel = $(id);
+        if (!sel) return;
+        let html = '<option value="">— 选队员 —</option>';
+        order.forEach(function (role) {
+          const names = groups[role];
+          if (!names || !names.length) return;
+          html += '<optgroup label="' + esc(role) + '">';
+          names.forEach(function (n) { html += '<option value="' + esc(n) + '">' + esc(n) + '</option>'; });
+          html += '</optgroup>';
+        });
+        sel.innerHTML = html;
+      });
+    },
+
+    // 自由录入单支队伍分数（3 个下拉选队员 + 分数/DPS）
     submitManualTeam: function () {
-      const status = $('team-scores-status');
-      const membersInput = $('manual-team-members');
+      const status = $('manual-add-status') || $('team-scores-status');
       const scoreInput = $('manual-team-score');
-      const raw = (membersInput && membersInput.value || '').trim();
+      const s1 = $('manual-team-m1'), s2 = $('manual-team-m2'), s3 = $('manual-team-m3');
       const rawScore = (scoreInput && scoreInput.value || '').trim();
-      if (!raw || !rawScore) { if (status) status.textContent = '请填写 3 名队员和分数/DPS。'; return; }
-      const members = raw.split(/[\/|+、\s,，]+/).map(function (s) { return s.trim(); }).filter(Boolean);
-      if (members.length !== 3) { if (status) status.textContent = '需要正好 3 名队员（用 / 或空格分隔），当前解析到 ' + members.length + ' 名：' + members.join('、'); return; }
-      const roster = {};
-      Data.RAW.roster.forEach(function (c) { roster[c.name] = true; });
-      for (let i = 0; i < members.length; i++) {
-        if (!roster[members[i]]) { if (status) status.textContent = '角色名「' + members[i] + '」不在 58 名角色表内。'; return; }
-      }
-      if (members[0] === members[1] || members[1] === members[2] || members[0] === members[2]) { if (status) status.textContent = '3 名队员不能重复。'; return; }
-      const key = members.slice().sort().join('|');
+      const m1 = s1 ? s1.value : '', m2 = s2 ? s2.value : '', m3 = s3 ? s3.value : '';
+      if (!m1 || !m2 || !m3 || !rawScore) { if (status) status.textContent = '请先选满 3 名队员，再填分数/DPS。'; return; }
+      if (m1 === m2 || m1 === m3 || m2 === m3) { if (status) status.textContent = '3 名队员不能重复。'; return; }
+      const key = [m1, m2, m3].sort().join('|');
       const entry = this.model.validTeams.get(key);
-      if (!entry) { if (status) status.textContent = '该队伍不在合法配队库内（需满足 1主C + 1副C + 1奶/辅），无法上传。'; return; }
+      if (!entry) { if (status) status.textContent = '该队伍「' + m1 + ' / ' + m2 + ' / ' + m3 + '」不在合法配队库内（需满足 1主C + 1副C + 1奶/辅），无法上传。'; return; }
       const res = this.uploadSingleTeamScore(key, rawScore);
-      if (res && membersInput) membersInput.value = '';
-      if (res && scoreInput) scoreInput.value = '';
+      if (res) {
+        if (status) status.textContent = '已上传 ' + res.members.join(' / ') + ' → ' + res.score + ' 分（' + res.dps + '万 DPS），已同步云端。';
+        if (s1) s1.value = ''; if (s2) s2.value = ''; if (s3) s3.value = '';
+        if (scoreInput) scoreInput.value = '';
+      } else {
+        const ts = $('team-scores-status');
+        if (status && ts) status.textContent = ts.textContent;
+      }
     },
 
     // ================= 举报与矫正 =================

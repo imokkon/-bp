@@ -259,11 +259,13 @@
           </div>
         </div>
         <div class="manual-add-row">
-          <input type="text" id="manual-team-members" class="pool-search" placeholder="队员：主C / 副C / 奶妈（如 心 莉莉 锁暝）" autocomplete="off" />
+          <select id="manual-team-m1" class="pool-search manual-select"><option value="">— 选队员1 —</option></select>
+          <select id="manual-team-m2" class="pool-search manual-select"><option value="">— 选队员2 —</option></select>
+          <select id="manual-team-m3" class="pool-search manual-select"><option value="">— 选队员3 —</option></select>
           <input type="number" id="manual-team-score" class="pool-search" placeholder="分数或万DPS（如 5200 或 9.1）" min="0" step="any" inputmode="decimal" />
           <button id="btn-manual-add-team" class="btn" type="button">上传单队分数</button>
         </div>
-        <p class="muted">自由录入一支合法队伍（3 名队员 + 分数/DPS），直接写入「人工队分数」并同步云端。分数 ≥100 按结算分、&lt;100 按 0+1 万 DPS。</p>
+        <p class="muted" id="manual-add-status">从三个下拉里选好 3 名队员（主C / 副C / 奶妈），再填分数/DPS 点上传。分数 ≥100 按结算分、&lt;100 按 0+1 万 DPS。</p>
         <div id="team-manual-list"></div>
       </div>
       <div class="card">
