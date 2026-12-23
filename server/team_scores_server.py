@@ -13,10 +13,9 @@ CSV_PATH = os.path.join(DATA_DIR, 'team_scores.csv')
 RECORDS_PATH = os.path.join(DATA_DIR, 'bp_records.json')
 BLACKLIST_PATH = os.path.join(DATA_DIR, 'team_blacklist.json')
 
-# ---------- 线上双人 BP 对战（房间码 + 轮询） ----------
+# ---------- 线上双人 BP 对战（自动匹配 + 轮询） ----------
 MATCHES = {}
 MATCH_LOCK = threading.Lock()
-CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'  # 去掉易混淆的 I L O 0 1
 DRAFT_STEPS = [
     ('A', 'ban'), ('B', 'ban'), ('A', 'ban'), ('B', 'ban'),
     ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'),
@@ -30,18 +29,9 @@ def _now_ms():
     return int(time.time() * 1000)
 
 
-def gen_code():
-    for _ in range(100):
-        c = ''.join(secrets.choice(CODE_CHARS) for _ in range(6))
-        with MATCH_LOCK:
-            if not any(m.get('code') == c for m in MATCHES.values()):
-                return c
-    return ''.join(secrets.choice(CODE_CHARS) for _ in range(6))
-
-
 def match_public(m):
     return {
-        'id': m['id'], 'code': m['code'],
+        'id': m['id'],
         'players': m['players'], 'moves': m['moves'], 'used': m['used'],
         'finished': m['finished'], 'winner': m['winner'],
         'createdAt': m['createdAt'], 'updatedAt': m['updatedAt'],
@@ -57,35 +47,25 @@ def _cleanup_matches():
             MATCHES.pop(k, None)
 
 
-def create_match():
+def match_join():
+    """自动匹配：有等待中的对局就加入成为 B，否则新建成为 A。返回 (match, side)。"""
     _cleanup_matches()
-    mid = uuid.uuid4().hex[:12]
-    m = {
-        'id': mid, 'code': gen_code(),
-        'players': {'A': True, 'B': False},
-        'moves': [], 'used': [],
-        'finished': False, 'winner': None,
-        'createdAt': _now_ms(), 'updatedAt': _now_ms(),
-    }
     with MATCH_LOCK:
+        waiting = next((m for m in MATCHES.values() if not m['players']['B'] and not m['finished']), None)
+        if waiting:
+            waiting['players']['B'] = True
+            waiting['updatedAt'] = _now_ms()
+            return waiting, 'B'
+        mid = uuid.uuid4().hex[:12]
+        m = {
+            'id': mid,
+            'players': {'A': True, 'B': False},
+            'moves': [], 'used': [],
+            'finished': False, 'winner': None,
+            'createdAt': _now_ms(), 'updatedAt': _now_ms(),
+        }
         MATCHES[mid] = m
-    return m
-
-
-def join_match(code):
-    code = (code or '').strip().upper()
-    with MATCH_LOCK:
-        m = next((x for x in MATCHES.values() if x['code'] == code), None)
-    if not m:
-        raise ValueError('房间码不存在')
-    if m['finished']:
-        raise ValueError('该对局已结束')
-    with MATCH_LOCK:
-        if m['players']['B']:
-            raise ValueError('该房间已满')
-        m['players']['B'] = True
-        m['updatedAt'] = _now_ms()
-    return m
+        return m, 'A'
 
 
 def match_move(mid, side, name):
@@ -299,23 +279,14 @@ class H(BaseHTTPRequestHandler):
         else: self._send(404, b'not found')
     def do_POST(self):
         path = self.path.split('?')[0]
-        if path == '/api/match':
-            try:
-                m = create_match()
-                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
-            except Exception as e:
-                self._send(500, ('error: ' + str(e)).encode('utf-8'))
-            return
         if path == '/api/match/join':
             try:
-                n = int(self.headers.get('Content-Length') or '0')
-                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
-                payload = json.loads(text or '{}')
-                if not isinstance(payload, dict): raise ValueError('payload must be object')
-                m = join_match(payload.get('code'))
-                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+                m, side = match_join()
+                out = match_public(m)
+                out['side'] = side
+                self._send(200, json.dumps(out, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             except Exception as e:
-                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+                self._send(500, ('error: ' + str(e)).encode('utf-8'))
             return
         if path.startswith('/api/match/') and path.endswith('/move'):
             mid = path[len('/api/match/'):-len('/move')]

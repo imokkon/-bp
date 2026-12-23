@@ -187,7 +187,7 @@
         const mode = modeSel ? modeSel.value : 'human';
         if (mode === 'online') {
           const st = $('online-status');
-          if (st) st.textContent = '请先点「创建房间」或输入房间码点「加入房间」。';
+          if (st) st.textContent = '请点上面的「加入对战」按钮自动匹配。';
           return;
         }
         const sel = document.querySelector('input[name="human-side"]:checked');
@@ -203,8 +203,7 @@
           if ($('btn-start')) $('btn-start').textContent = isHuman ? '开始 BP' : (val === 'pvp' ? '开始双人 BP' : (isOnline ? '开始线上对战' : '开始 AI 对局'));
         });
       });
-      $('btn-create-room').addEventListener('click', function () { self.createOnlineRoom(); });
-      $('btn-join-room').addEventListener('click', function () { self.joinOnlineRoom(); });
+      $('btn-join-match').addEventListener('click', function () { self.joinOnlineMatch(); });
       $('pool-filters').addEventListener('click', function (ev) {
         const btn = ev.target.closest ? ev.target.closest('#btn-pool-toggle') : null;
         if (!btn) return;
@@ -580,29 +579,20 @@
       });
     },
 
-    createOnlineRoom: function () {
+    joinOnlineMatch: function () {
       const self = this;
       const status = $('online-status');
-      this._onlineApi('/api/match', { method: 'POST' }).then(function (m) {
+      this._onlineApi('/api/match/join', { method: 'POST' }).then(function (m) {
         self.onlineMatch = m;
-        self.onlineSide = 'A';
+        self.onlineSide = m.side;
         self.onlineApplied = 0;
-        if (status) status.textContent = '房间已创建，房间码：' + m.code + '（把房间码发给对方，等待加入…）';
-        self._startOnlinePolling();
-      }).catch(function (e) { if (status) status.textContent = '创建失败：' + e.message; });
-    },
-
-    joinOnlineRoom: function () {
-      const self = this;
-      const status = $('online-status');
-      const code = ($('room-code').value || '').trim().toUpperCase();
-      if (!code) { if (status) status.textContent = '请输入房间码。'; return; }
-      this._onlineApi('/api/match/join', { method: 'POST', body: { code: code } }).then(function (m) {
-        self.onlineMatch = m;
-        self.onlineSide = 'B';
-        self.onlineApplied = 0;
-        if (status) status.textContent = '已加入房间 ' + m.code + '，你是 B 方。';
-        self._beginOnlineGame();
+        if (m.side === 'A') {
+          if (status) status.textContent = '已加入，你是 A 方，等待对方加入…';
+          self._startOnlinePolling();
+        } else {
+          if (status) status.textContent = '已匹配，你是 B 方。';
+          self._beginOnlineGame();
+        }
       }).catch(function (e) { if (status) status.textContent = '加入失败：' + e.message; });
     },
 
@@ -644,7 +634,7 @@
         self.onlineMatch = m;
         if (!m.players.A || !m.players.B) {
           const status = $('online-status');
-          if (status) status.textContent = '房间码：' + m.code + '（等待对方加入…）';
+          if (status) status.textContent = '等待对方加入…';
           return;
         }
         if (self.mode !== 'online' || !self.draft) { self._beginOnlineGame(); return; }
