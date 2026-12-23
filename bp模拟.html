@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>猫娘杯 BP 模拟器</title>
+  <title>猫娘BP 模拟器</title>
   <link rel="icon" type="image/png" href="assets/catgirl1.png" />
   <link rel="apple-touch-icon" href="assets/catgirl1.png" />
   <link rel="stylesheet" href="css/style.css?v=20261221g" />
@@ -12,9 +12,9 @@
   <header class="app-header">
     <div class="header-inner">
       <div class="brand">
-        <img class="brand-badge brand-icon" src="assets/catgirl1.png" alt="猫娘杯图标" />
+        <img class="brand-badge brand-icon" src="assets/catgirl1.png" alt="猫娘BP图标" />
         <div>
-          <h1>猫娘杯 BP 模拟器</h1>
+          <h1>猫娘BP 模拟器</h1>
           <p class="subtitle">人机对练 · AI 最高胜率禁选 · 记录与权重录入</p>
         </div>
       </div>
@@ -60,7 +60,7 @@
     <section class="tab-panel" id="tab-draft">
       <div class="card setup-panel" id="setup-panel">
         <h2>开始新的一局</h2>
-        <p class="muted">规则：猫娘杯 S2 单局禁选（两轮，各禁 4 名、各选 9 名；第一轮 A 先手，第二轮交换顺序 B 先禁先选；本局禁选过的角色不可再选）。</p>
+        <p class="muted">规则：猫娘BP S2 单局禁选（两轮，各禁 4 名、各选 9 名；第一轮 A 先手，第二轮交换顺序 B 先禁先选；本局禁选过的角色不可再选）。</p>
         <div class="mode-choice" id="mode-choice" style="margin:.6rem 0">
           <label class="radio-card" style="display:inline-flex;margin:.2rem .6rem .2rem 0">
             <input type="radio" name="play-mode" value="human" checked />
@@ -91,6 +91,7 @@
         </div>
         <div class="online-choice" id="online-choice" hidden style="margin:.6rem 0">
           <span class="muted" id="online-status">双方都点下方「开始线上对战」即可自动匹配（先来的 A、后来的 B）</span>
+          <button id="btn-cancel-match" class="btn" type="button" hidden style="margin-left:.5rem">取消匹配</button>
         </div>
         <div class="setup-actions">
           <button id="btn-start" class="btn primary" type="button">开始 BP</button>
@@ -341,7 +342,7 @@
     <!-- ===================== 规则说明 ===================== -->
     <section class="tab-panel" id="tab-help" hidden>
       <div class="card">
-        <h2>规则：猫娘杯 S2 单局禁选</h2>
+        <h2>规则：猫娘BP S2 单局禁选</h2>
         <ul class="help-list">
           <li>两轮禁选：双方各禁 4 名、各选 9 名（共 26 步）；第一轮 A 先手，第二轮交换顺序由 B 先禁先选。</li>
           <li>本局被任一方禁用或选过的角色不可再选。</li>
@@ -400,7 +401,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>猫娘杯 BP 模拟器 · 本地单机运行 · 数据保存在浏览器 localStorage</span>
+    <span>猫娘BP 模拟器 · 本地单机运行 · 数据保存在浏览器 localStorage</span>
   </footer>
 
   <script src="js/data.js?v=20261221g"></script>

@@ -51,8 +51,9 @@ test('buildManualModel：只用人工队伍建模型', () => {
   assert.strictEqual(model.validTeams.size, 2);
   const key = ['千咲', '秧秧·玄翎', '穗穗'].sort().join('|');
   assert.ok(model.validTeams.has(key));
-  // 未收录队伍应 invalid
-  assert.strictEqual(model.teamPower(['凌阳', '白芷', '釉瑚']).valid, false);
+  // 未收录队伍默认 3000 分弱队（valid=true, weak=true）
+  assert.strictEqual(model.teamPower(['凌阳', '白芷', '釉瑚']).valid, true);
+  assert.strictEqual(model.teamPower(['凌阳', '白芷', '釉瑚']).weak, true);
 });
 
 test('runTraining：跑 AI 模拟返回完整统计', () => {

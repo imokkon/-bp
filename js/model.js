@@ -187,21 +187,38 @@
       this.teamCache.set(key, info);
       return info;
     }
-    // 不在合法配队库里的组合：没有 DPS 数据，记 0 分（AI 会避免）
+    // 主 C 判定：三人中 mainScore 最高者
     let main = team[0], bestMs = -Infinity;
     for (let i = 0; i < 3; i++) {
       const ms = this.mainScore(team[i]);
       if (ms > bestMs) { bestMs = ms; main = team[i]; }
     }
-    // 未收录或不符合定位规则（双奶妈/同定位重复/千咲非效应队等）的组合：不计入 AI 可用队伍
+    // 被举报拉黑（队伍不可能）的队伍：仍然排除，不算可用队伍
+    if (this.teamBlacklist && this.teamBlacklist.has(key)) {
+      const info = {
+        dps: 0,
+        main: main,
+        mainElement: this.getWeight(main).element,
+        members: team.slice(),
+        mainScore: this.mainScore(main),
+        valid: false,
+        weak: false,
+        source: 'blacklisted',
+        conf: 'none'
+      };
+      this.teamCache.set(key, info);
+      return info;
+    }
+    // 不在合法配队库里的组合：默认记 3000 分（弱队，AI 极端情况仍可选用）
+    const defaultDps = 3000 / (10000 * this.k * 0.000834 * 120);
     const info = {
-      dps: 0,
+      dps: defaultDps,
       main: main,
       mainElement: this.getWeight(main).element,
       members: team.slice(),
       mainScore: this.mainScore(main),
-      valid: false,
-      weak: false,
+      valid: true,
+      weak: true,
       source: 'invalid',
       conf: 'none'
     };

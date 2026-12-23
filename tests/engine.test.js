@@ -220,15 +220,21 @@ test('Model：合法配队白名单（定位规则：1主C+1副C+1奶/辅、千�
   const sx = model.teamPower(['锁暝', '散华', '守岸人']);
   assert.strictEqual(sx.valid, true);
   assert.ok(sx.dps > 8, '锁暝/散华/守岸人应有拉表 DPS，实际 ' + sx.dps);
-  // 用户校对：秧秧+琳奈、椿非散华 不合法
-  assert.strictEqual(model.teamPower(['秧秧·玄翎', '琳奈', '莉莉']).valid, false);
-  assert.strictEqual(model.teamPower(['椿', '洛可可', '守岸人']).valid, false);
-  // 双奶妈/同定位重复 不合法
-  assert.strictEqual(model.teamPower(['景燃', '守岸人', '维里奈']).valid, false);
-  assert.strictEqual(model.teamPower(['景燃', '守岸人', '维里奈']).dps, 0);
-  // 千咲只能进效应队
-  assert.strictEqual(model.teamPower(['景燃', '尤诺', '千咲']).valid, false);
-  assert.strictEqual(model.teamPower(['椿', '散华', '千咲']).valid, false);
+  // 用户校对：秧秧+琳奈、椿非散华 不合法 → 默认 3000 分弱队
+  const invalidDps = 3000 / (10000 * model.k * 0.000834 * 120);
+  assert.strictEqual(model.teamPower(['秧秧·玄翎', '琳奈', '莉莉']).valid, true);
+  assert.strictEqual(model.teamPower(['秧秧·玄翎', '琳奈', '莉莉']).weak, true);
+  assert.strictEqual(model.teamPower(['椿', '洛可可', '守岸人']).valid, true);
+  assert.strictEqual(model.teamPower(['椿', '洛可可', '守岸人']).weak, true);
+  // 双奶妈/同定位重复 不合法 → 默认 3000 分弱队
+  assert.strictEqual(model.teamPower(['景燃', '守岸人', '维里奈']).valid, true);
+  assert.strictEqual(model.teamPower(['景燃', '守岸人', '维里奈']).weak, true);
+  assert.ok(Math.abs(model.teamPower(['景燃', '守岸人', '维里奈']).dps - invalidDps) < 0.01, '不合法默认3000分 DPS: ' + model.teamPower(['景燃', '守岸人', '维里奈']).dps);
+  // 千咲只能进效应队，其余默认 3000 分弱队
+  assert.strictEqual(model.teamPower(['景燃', '尤诺', '千咲']).valid, true);
+  assert.strictEqual(model.teamPower(['景燃', '尤诺', '千咲']).weak, true);
+  assert.strictEqual(model.teamPower(['椿', '散华', '千咲']).valid, true);
+  assert.strictEqual(model.teamPower(['椿', '散华', '千咲']).weak, true);
   assert.strictEqual(model.teamPower(['爱弥斯', '达妮娅', '千咲']).valid, true);
   // 合法但未知分数：默认 4000 分档（DST 约 7.012 万）
   const cs = model.teamPower(['卜灵', '漂泊者', '菲比']);

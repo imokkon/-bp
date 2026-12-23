@@ -109,13 +109,13 @@ test('人机对局 12 局完整流程：选先后手、点击选人、AI 自动�
     }
     assert.ok(App.draft.finished, 'draft should finish');
     autoFillBuilders(ctx);
-    assert.strictEqual(App.draft.picks.A.length, 10);
-    assert.strictEqual(App.draft.picks.B.length, 10);
-    assert.strictEqual(App.draft.bans.A.length, 3);
-    assert.strictEqual(App.draft.bans.B.length, 3);
+    assert.strictEqual(App.draft.picks.A.length, 9);
+    assert.strictEqual(App.draft.picks.B.length, 9);
+    assert.strictEqual(App.draft.bans.A.length, 4);
+    assert.strictEqual(App.draft.bans.B.length, 4);
     const all = App.draft.bans.A.concat(App.draft.bans.B, App.draft.picks.A, App.draft.picks.B);
     assert.strictEqual(new Set(all).size, 26, '26 unique used chars');
-    // 人类实际点击次数 = 人类侧 ban3 + pick10 = 13（每次点击经过 AI 响应后到下一次）
+    // 人类实际点击次数 = 人类侧 ban4 + pick9 = 13（每次点击经过 AI 响应后到下一次）
     assert.strictEqual(humanClicks, 13, 'human should make 13 ban/pick clicks');
     // 结果面板
     assert.strictEqual(ctx.document.getElementById('result-panel').hidden, false);
@@ -136,8 +136,8 @@ test('人机对局 12 局完整流程：选先后手、点击选人、AI 自动�
     const saved = App.storage.loadRecords()[0];
     assert.strictEqual(saved.note, '自动测试第 ' + (g + 1) + ' 局');
     assert.strictEqual(saved.humanSide, humanSide);
-    assert.strictEqual(saved.picks.A.length, 10);
-    assert.strictEqual(saved.picks.B.length, 10);
+    assert.strictEqual(saved.picks.A.length, 9);
+    assert.strictEqual(saved.picks.B.length, 9);
     assert.strictEqual(saved.history.length, 26);
     // 再次点击已禁用按钮不会重复保存
     ctx.document.getElementById('btn-save-record').click();
@@ -351,7 +351,7 @@ test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框/大头像、角
       assert.ok(!doc.getElementById('bans-B').classList.contains('ban-row-active'));
       assert.ok(/禁用/.test(doc.getElementById('pool-hint').textContent));
       const banSlots = doc.querySelectorAll('#bans-A .slot.ban-slot');
-      assert.strictEqual(banSlots.length, 3);
+      assert.strictEqual(banSlots.length, 4);
       assert.ok(doc.getElementById('bans-A').querySelectorAll('.slot.ban-slot.filled img.slot-avatar.ban-avatar').length >= 1 || App.draft.bans.A.length === 0);
       if (doc.getElementById('bans-A').querySelectorAll('.slot.ban-slot.filled img.slot-avatar.ban-avatar').length > 0) { filledBanSeen = true; assert.ok(doc.querySelector('#bans-A .ban-x')); }
     } else {
@@ -377,10 +377,10 @@ test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框/大头像、角
   }
   assert.ok(App.draft.finished, 'draft should finish');
   assert.ok(sawBanPhase && sawPickPhase, 'should see both ban and pick phases');
-  // 结算页禁用区：6 个大头像红框 + 角色名
+  // 结算页禁用区：8 个大头像红框 + 角色名
   const chips = doc.querySelectorAll('#result-bans .result-ban-chip');
-  assert.strictEqual(chips.length, 6, 'result should show 6 big ban avatars');
-  assert.strictEqual(doc.querySelectorAll('#result-bans .result-ban-avatar').length, 6);
+  assert.strictEqual(chips.length, 8, 'result should show 8 big ban avatars');
+  assert.strictEqual(doc.querySelectorAll('#result-bans .result-ban-avatar').length, 8);
   const bansText = doc.getElementById('result-bans').textContent;
   App.draft.bans.A.concat(App.draft.bans.B).forEach(function (n) { assert.ok(bansText.indexOf(n) !== -1); });
   // 样式表确认：禁用栏红框 + 大头像规则存在
@@ -481,8 +481,8 @@ test('AI vs AI 模式：双方自动禁选、自动出结果并可保存记录',
   assert.strictEqual(App.humanSide, null);
   assert.strictEqual(App.draft.finished, true);
   assert.strictEqual(App.draft.history.length, 26);
-  assert.strictEqual(App.draft.picks.A.length, 10);
-  assert.strictEqual(App.draft.picks.B.length, 10);
+  assert.strictEqual(App.draft.picks.A.length, 9);
+  assert.strictEqual(App.draft.picks.B.length, 9);
   assert.strictEqual(ctx.document.getElementById('result-panel').hidden, false);
   assert.ok(ctx.document.getElementById('result-sub').textContent.indexOf('AI vs AI') !== -1);
   const bansText = ctx.document.getElementById('result-bans').textContent;
@@ -493,7 +493,7 @@ test('AI vs AI 模式：双方自动禁选、自动出结果并可保存记录',
   ctx.document.getElementById('record-note').value = 'AI 对局记录';
   ctx.document.getElementById('btn-save-record').click();
   const rec = App.storage.loadRecords()[0];
-  assert.ok(rec && rec.humanSide === null && rec.picks.A.length === 10 && rec.picks.B.length === 10);
+  assert.ok(rec && rec.humanSide === null && rec.picks.A.length === 9 && rec.picks.B.length === 9);
   // 记录页正常显示
   ctx.document.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
   assert.ok(/AI vs AI/.test(ctx.document.getElementById('records-list').textContent));
@@ -730,7 +730,8 @@ test('队伍分数上传：CSV/JSON/文件上传、分数与DPS自动识别、�
   assert.ok(Math.abs(App.model.teamPower(['清宵', '达妮娅', '莫宁']).dps - 9.5) < 1e-6);
   const weak1 = App.model.teamPower(['相里要', '琳奈', '守岸人']);
   assert.strictEqual(weak1.weak, true, '3000 score should be marked weak (<3500)');
-  assert.strictEqual(App.model.teamPower(['景燃', '守岸人', '维里奈']).valid, false);
+  assert.strictEqual(App.model.teamPower(['景燃', '守岸人', '维里奈']).valid, true);
+  assert.strictEqual(App.model.teamPower(['景燃', '守岸人', '维里奈']).weak, true);
   const ov = App.storage.loadTeamScoreOverrides();
   assert.strictEqual(Object.keys(ov).length, 3);
   assert.ok(ctx.document.getElementById('team-scores-list').textContent.indexOf('爱弥斯 / 琳奈 / 莫宁') !== -1);
@@ -1137,12 +1138,12 @@ test('BP 记录上传实测分数、×3 高学习率、记录自动同步服务�
   const pvpRadio = doc.querySelector('input[name="play-mode"][value="pvp"]');
   pvpRadio.checked = true; pvpRadio.dispatchEvent(new win.Event('change', { bubbles: true }));
   doc.getElementById('btn-start').click();
-  // 选取两组可组成 3 支合法队的 10 人，并配 6 个 BAN 位
+  // 选取两组可组成 3 支合法队的 9 人，并配 8 个 BAN 位（各禁 4 选 9）
   const picksPlan = {
-    A: ['千咲', '秧秧·玄翎', '穗穗', '心', '莉莉', '锁暝', '清宵', '莫宁', '达妮娅', '维里奈'],
-    B: ['卜灵', '尤诺', '景燃', '仇远', '守岸人', '西格莉卡', '漂泊者', '菲比', '赞妮', '白芷']
+    A: ['千咲', '秧秧·玄翎', '穗穗', '心', '莉莉', '锁暝', '清宵', '莫宁', '达妮娅'],
+    B: ['卜灵', '尤诺', '景燃', '仇远', '守岸人', '西格莉卡', '漂泊者', '菲比', '赞妮']
   };
-  const banPlan = { A: ['丹瑾', '桃祈', '椿'], B: ['灯灯', '釉瑚', '珂莱塔'] };
+  const banPlan = { A: ['丹瑾', '桃祈', '椿', '散华'], B: ['灯灯', '釉瑚', '珂莱塔', '折枝'] };
   const pi = { A: 0, B: 0 }, bi = { A: 0, B: 0 };
   let guard = 0;
   while (!App.draft.finished && guard < 60) {

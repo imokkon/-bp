@@ -7,7 +7,7 @@
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.03';
+  const APP_VERSION = '0.06';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -21,6 +21,10 @@
   function otherSide(s) { return s === 'A' ? 'B' : 'A'; }
   const AVATAR_BY_NAME = {};
   Data.RAW.roster.forEach(function (c) { AVATAR_BY_NAME[c.name] = c.avatar || ''; });
+  // 禁选槽位数（从 data.js DRAFT_STEPS 推导：每方各禁 4 选 9，共 26 步）
+  const BAN_SLOTS = (Data.DRAFT_STEPS || []).filter(function (s) { return s.action === 'ban' && s.side === 'A'; }).reduce(function (n, s) { return n + (s.count || 1); }, 0);
+  const PICK_SLOTS = (Data.DRAFT_STEPS || []).filter(function (s) { return s.action === 'pick' && s.side === 'A'; }).reduce(function (n, s) { return n + (s.count || 1); }, 0);
+  const TOTAL_STEPS = (Data.DRAFT_STEPS || []).length;
   function avatarImg(name, cls) {
     const src = AVATAR_BY_NAME[name];
     if (!src) return '';
@@ -123,6 +127,7 @@
     onlineSide: null,
     onlineTimer: null,
     onlineApplied: 0,
+    _optimisticPending: false,
 
     _initialized: false,
 
@@ -338,6 +343,7 @@
         const sel = document.querySelector('input[name="human-side"]:checked');
         self.startGame(sel ? sel.value : 'A', mode);
       });
+      $('btn-cancel-match').addEventListener('click', function () { self.cancelMatchmaking(); });
       document.querySelectorAll('input[name="play-mode"]').forEach(function (r) {
         r.addEventListener('change', function () {
           const val = document.querySelector('input[name="play-mode"]:checked').value;
@@ -714,7 +720,11 @@
         return res.text().then(function (txt) {
           let d = null;
           try { d = JSON.parse(txt); } catch (e) { d = null; }
-          if (!res.ok) throw new Error((d && d.error) || txt || ('HTTP ' + res.status));
+          if (!res.ok) {
+            const err = new Error((d && d.error) || txt || ('HTTP ' + res.status));
+            err.status = res.status;
+            throw err;
+          }
           return d;
         });
       });
@@ -733,7 +743,9 @@
         self.onlineApplied = 0;
         self._saveOnlineSession(m.id, m.side);
         if (m.side === 'A') {
-          if (status) status.textContent = '已加入，你是 A 方，等待对方加入…';
+          if (status) status.textContent = '正在寻找对手中…（你是 A 方，等待对方加入）';
+          const cancel = $('btn-cancel-match');
+          if (cancel) cancel.hidden = false;
           self._startOnlinePolling();
         } else {
           if (status) status.textContent = '已匹配，你是 B 方。';
@@ -833,22 +845,36 @@
         '<span class="opp-stat">' + (profile.wins || 0) + ' 胜 ' + (profile.losses || 0) + ' 负 · 胜率 ' + rate + '%</span>';
     },
     _saveOnlineSession: function (id, side) {
-      try { sessionStorage.setItem('bp_online_match', JSON.stringify({ id: id, side: side })); } catch (e) {}
+      try { localStorage.setItem('bp_online_match', JSON.stringify({ id: id, side: side, clientId: this._clientId() })); } catch (e) {}
     },
     _clearOnlineSession: function () {
-      try { sessionStorage.removeItem('bp_online_match'); } catch (e) {}
+      try { localStorage.removeItem('bp_online_match'); } catch (e) {}
     },
-    // 刷新页面后重连：sessionStorage 里记住了房间号和 side，恢复轮询即可
+    // 刷新/关闭标签页后重连：localStorage 记住了房间号 + side，用 clientId 向服务器确认并恢复
     _tryReconnectOnline: function () {
       let saved = null;
-      try { saved = JSON.parse(sessionStorage.getItem('bp_online_match')); } catch (e) {}
-      if (!saved || !saved.id || !saved.side) return;
+      try { saved = JSON.parse(localStorage.getItem('bp_online_match')); } catch (e) {}
+      if (!saved || !saved.id) return;
       this.onlineMatch = { id: saved.id };
-      this.onlineSide = saved.side;
+      this.onlineSide = saved.side || 'A';
       this.onlineApplied = 0;
       const status = $('online-status');
       if (status) status.textContent = '正在重连对局…';
       this._startOnlinePolling();
+    },
+    cancelMatchmaking: function () {
+      this._stopOnlinePolling();
+      this._clearOnlineSession();
+      this.onlineMatch = null;
+      this.onlineSide = null;
+      this.onlineApplied = 0;
+      this._optimisticPending = false;
+      const btn = $('btn-start');
+      if (btn) { btn.disabled = false; btn.textContent = '开始线上对战'; }
+      const cancel = $('btn-cancel-match');
+      if (cancel) cancel.hidden = true;
+      const status = $('online-status');
+      if (status) status.textContent = '已取消匹配。';
     },
 
     _beginOnlineGame: function () {
@@ -883,15 +909,26 @@
     },
 
     // 以服务器 moves 为准同步本地 draft：撤回/重开（数量变少）或最后一手变了就整体重建，否则只追加
-    _resyncOnlineDraft: function (m) {
-      const lastRemote = m.moves.length ? m.moves[m.moves.length - 1].name : null;
-      const lastLocal = this.draft.history.length ? this.draft.history[this.draft.history.length - 1].name : null;
-      const replaced = m.moves.length === this.onlineApplied && lastRemote && lastLocal && lastRemote !== lastLocal;
-      if (m.moves.length < this.onlineApplied || replaced) {
-        this.draft = new Rules.DraftState();
-        this.onlineApplied = 0;
+    _rebuildDraftFrom: function (m) {
+      this.draft = new Rules.DraftState();
+      this.onlineApplied = 0;
+      const moves = (m && m.moves) || [];
+      while (this.onlineApplied < moves.length) {
+        this.draft.apply(moves[this.onlineApplied].name);
+        this.onlineApplied++;
       }
-      while (this.onlineApplied < m.moves.length) {
+    },
+    _resyncOnlineDraft: function (m) {
+      // 有未确认的乐观落子在途：别用旧服务器状态覆盖本地（等 POST 回来再对齐）
+      if (this._optimisticPending) { this.onlineMatch = m; return; }
+      const serverCount = m.moves.length;
+      const lastRemote = serverCount ? m.moves[serverCount - 1].name : null;
+      const lastLocal = this.draft.history.length ? this.draft.history[this.draft.history.length - 1].name : null;
+      const replaced = serverCount === this.onlineApplied && lastRemote && lastLocal && lastRemote !== lastLocal;
+      if (serverCount < this.onlineApplied || replaced) {
+        this._rebuildDraftFrom(m);
+      }
+      while (this.onlineApplied < serverCount) {
         this.draft.apply(m.moves[this.onlineApplied].name);
         this.onlineApplied++;
       }
@@ -900,13 +937,15 @@
     _pollOnlineMatch: function () {
       const self = this;
       if (!this.onlineMatch) return;
-      this._onlineApi('/api/match/' + this.onlineMatch.id + '?side=' + this.onlineSide).then(function (m) {
+      const q = '?clientId=' + encodeURIComponent(this._clientId()) + '&side=' + (this.onlineSide || 'A');
+      this._onlineApi('/api/match/' + this.onlineMatch.id + q).then(function (m) {
         self.onlineMatch = m;
+        if (m.side) self.onlineSide = m.side;  // 服务器确认自己这边（重连恢复 side）
         const opp = self.onlineSide === 'A' ? m.profileB : m.profileA;
         self._renderOpponentPanel(opp);
         if (!m.players.A || !m.players.B) {
           const status = $('online-status');
-          if (status) status.textContent = '等待对方加入…';
+          if (status) status.textContent = '正在寻找对手中…（已进入房间，等待对方加入）';
           return;
         }
         if (self.mode !== 'online' || !self.draft) { self._beginOnlineGame(); return; }
@@ -914,12 +953,17 @@
         if (m.finished || self.draft.finished) { self._stopOnlinePolling(); self.finishGame(); return; }
         self.renderDraft();
       }).catch(function (e) {
-        if (e && e.message && e.message.indexOf('404') >= 0) {
+        if (e && (e.status === 404 || (e.message && e.message.indexOf('404') >= 0))) {
           self._stopOnlinePolling();
           self._clearOnlineSession();
           self.onlineMatch = null;
+          self.onlineSide = null;
           const status = $('online-status');
           if (status) status.textContent = '房间已解散（对方离开了）。';
+          const btn = $('btn-start');
+          if (btn) { btn.disabled = false; btn.textContent = '开始线上对战'; }
+          const cancel = $('btn-cancel-match');
+          if (cancel) cancel.hidden = true;
         }
       });
     },
@@ -930,12 +974,23 @@
       const act = this.draft.getNextAction();
       if (!act || act.side !== this.onlineSide) return false;
       if (!this.draft.isValidMove(name)) return false;
+      // 乐观更新：本地立即生效（消除网络延迟的卡顿），后台同步服务器
+      this.draft.apply(name);
+      this.onlineApplied++;
+      this._optimisticPending = true;
+      this.renderDraft();
       this._onlineApi('/api/match/' + this.onlineMatch.id + '/move', { method: 'POST', body: { side: this.onlineSide, name: name } }).then(function (m) {
         self.onlineMatch = m;
-        self._resyncOnlineDraft(m);
+        self._optimisticPending = false;
+        if (self.onlineApplied !== m.moves.length) self._rebuildDraftFrom(m);  // 以服务器为准对齐
         if (m.finished || self.draft.finished) { self._stopOnlinePolling(); self.finishGame(); }
         else self.renderDraft();
       }).catch(function (e) {
+        self._optimisticPending = false;
+        // 服务器没接受：回滚到服务器状态
+        self._rebuildDraftFrom(self.onlineMatch || { moves: [] });
+        self.renderDraft();
+        self._pollOnlineMatch();
         const st = $('save-status');
         if (st) st.textContent = '落子失败：' + e.message;
       });
@@ -949,9 +1004,9 @@
         const hasHist = !!(this.draft && this.draft.history && this.draft.history.length > 0);
         let canUndo = hasHist && this.mode !== 'aivai';
         if (this.mode === 'online' && hasHist) {
-          // 线上只允许撤回自己刚下的那一手
-          const lastSide = this.draft.history[this.draft.history.length - 1].side;
-          canUndo = lastSide === this.onlineSide;
+          // 线上：只要自己落过子就能撤回（即使现在轮到对方）
+          const self = this;
+          canUndo = this.draft.history.some(function (h) { return h.side === self.onlineSide; });
         }
         undoBtn.disabled = !canUndo;
         undoBtn.title = this.mode === 'aivai' ? 'AI vs AI 自动对局不支持撤回，请使用重开' : (canUndo ? '撤回上一步' : '当前没有可撤回的操作');
@@ -1131,7 +1186,7 @@
         phaseChip.textContent = act.side + ' 方 ' + (isBan ? 'BAN' : 'PICK');
         phaseChip.className = 'phase-chip ' + (isBan ? 'ban' : 'pick') + ' side-' + act.side;
       }
-      $('status-step').textContent = '第 ' + act.stepNo + '/18 步 · 第' + act.round + '轮';
+      $('status-step').textContent = '第 ' + act.stepNo + '/' + TOTAL_STEPS + ' 步 · 第' + act.round + '轮';
       $('status-action').textContent = act.side + ' · ' + act.action.toUpperCase() + ' ' + act.count +
         (act.count > 1 ? '（还需选择 ' + act.remainingInStep + ' 名）' : '');
       $('status-action').className = 'status-action ' + (isBan ? 'ban' : 'pick') + ' side-' + act.side;
@@ -1191,14 +1246,14 @@
       const activeBan = !!(act && act.side === side && act.action === 'ban');
       const activePick = !!(act && act.side === side && act.action === 'pick');
       let html = '';
-      for (let i = 0; i < 3; i++) {
+      for (let i = 0; i < BAN_SLOTS; i++) {
         const n = bans[i];
         html += n ? ('<span class="slot ban-slot filled ban-filled" title="禁用：' + esc(n) + '">' + avatarImg(n, 'slot-avatar ban-avatar') + '<span class="slot-name">' + esc(n) + '</span><span class="ban-x">✕</span></span>')
                   : '<span class="slot ban-slot' + (activeBan ? ' active-empty' : '') + '" title="禁用位 ' + (i + 1) + '">' + (activeBan ? '<span class="slot-empty-label">禁</span>' : '—') + '</span>';
       }
       bansEl.innerHTML = html;
       html = '';
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < PICK_SLOTS; i++) {
         const n = picks[i];
         html += n ? ('<span class="slot pick-slot filled" title="选择：' + esc(n) + '">' + avatarImg(n, 'slot-avatar pick-avatar') + '<span class="slot-name">' + esc(n) + '</span></span>')
                   : '<span class="slot pick-slot' + (activePick && i === picks.length ? ' active-empty' : '') + '" title="选择位 ' + (i + 1) + '">' + (activePick && i === picks.length ? '<span class="slot-empty-label">选</span>' : '—') + '</span>';
@@ -1466,7 +1521,7 @@
         let desc = '';
         if (team.length < 3) desc = '还需 ' + (3 - team.length) + ' 人';
         else if (info) {
-          desc = info.valid === false ? '不合法组合（AI不可用）' : (info.weak ? '低于3500档 · ' : '') + 'DPS ' + r1(info.dps) + '万';
+          desc = info.valid === false ? '不合法组合（已拉黑）' : (info.source === 'invalid' ? '不合法组合 · 默认3000分' : (info.weak ? '低于3500档 · ' : '') + 'DPS ' + r1(info.dps) + '万');
         }
         const manualOn = (function () { const v = parseFloat(manualVal); return isFinite(v) && v >= 0; })();
         html += '<div class="team-box tier-row tier-' + (i + 1) + '" data-tidx="' + i + '">' +
@@ -1503,7 +1558,7 @@
         (complete ? (' · 模型估算胜率 A ' + (wp * 100).toFixed(1) + '%') : ' · 请先完成双方组队');
       const sideCard = function (side) {
         const mr = this.manualResults[side];
-        const role = (this.mode === 'aivai' ? 'AI' : (this.mode === 'pvp' ? ('玩家' + side) : (this.humanSide === side ? '你' : 'AI')));
+        const role = (this.mode === 'aivai' ? 'AI' : (this.mode === 'pvp' ? ('玩家' + side) : (this.mode === 'online' ? (this.onlineSide === side ? '你' : '对方') : (this.humanSide === side ? '你' : 'AI'))));
         if (!mr) {
           const st = this.builders[side];
           const cnt = st.teams.map(function (t) { return t.length + '/3'; }).join(' · ');
@@ -1532,7 +1587,7 @@
         let inner = '';
         if (list.length) list.forEach(function (n) { inner += banChip(n); });
         else inner = '<span class="muted">—</span>';
-        return '<div class="result-ban-side side-' + side + '"><strong>' + label + ' 禁用（' + list.length + '/3）：</strong><div class="result-ban-chips">' + inner + '</div></div>';
+        return '<div class="result-ban-side side-' + side + '"><strong>' + label + ' 禁用（' + list.length + '/' + BAN_SLOTS + '）：</strong><div class="result-ban-chips">' + inner + '</div></div>';
       };
       $('result-bans').innerHTML = '<div class="assign-block result-bans-inner" style="margin-bottom:.7rem">' +
         renderBanSide('A', bansA, 'A') + renderBanSide('B', bansB, 'B') + '</div>';
@@ -1569,7 +1624,7 @@
           const team = st.teams[i];
           if (!team || team.length !== 3) continue;
           const info = self.model.teamPower(team);
-          if (!info || info.valid === false) { skipped.push(team.join('/') + '（不合法队伍）'); continue; }
+          if (!info || info.valid === false || info.source === 'invalid') { skipped.push(team.join('/') + '（不合法队伍）'); continue; }
           const score = Math.round(mr.teamScores[i].score);
           const dps = Math.round((score / k) * 1000) / 1000;
           if (!(dps > 0) || !(score > 0)) { skipped.push(team.join('/') + '（分数无效）'); continue; }
@@ -1682,7 +1737,7 @@
           const score = (typeof raw === 'number' && isFinite(raw) && raw > 0) ? raw : null;
           if (score == null) { missing.push(side + ' T' + (i + 1) + ' ' + team.join('/')); continue; }
           const info = App.model.teamPower(team);
-          if (!info || info.valid === false) { skipped.push(team.join('/') + '（不合法/已拉黑队伍）'); continue; }
+          if (!info || info.valid === false || info.source === 'invalid') { skipped.push(team.join('/') + '（不合法/已拉黑队伍）'); continue; }
           const dps = Math.round((score / k) * 1000) / 1000;
           if (!(dps > 0)) { skipped.push(team.join('/') + '（分数无效）'); continue; }
           entries.push({

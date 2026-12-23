@@ -38,7 +38,7 @@ keptAvatars.forEach(function (a) { copy(path.join(ROOT, a), path.join(STAGE, a))
 
 // 双击启动说明
 fs.writeFileSync(path.join(STAGE, '双击启动.txt'),
-  '双击 bp模拟.html 即可启动猫娘杯 BP 模拟器\n（用 Chrome / Edge 浏览器打开，无需安装任何东西）\n', 'utf8');
+  '双击 bp模拟.html 即可启动猫娘BP 模拟器\n（用 Chrome / Edge 浏览器打开，无需安装任何东西）\n', 'utf8');
 
 function countFiles(dir) {
   let n = 0;

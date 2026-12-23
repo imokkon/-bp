@@ -44,7 +44,7 @@ DRAFT_STEPS = [
     ('B', 'ban'), ('A', 'ban'), ('B', 'ban'), ('A', 'ban'),
     ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'),
 ]
-MATCH_TTL_SEC = 15  # 15 秒没心跳就判定掉线
+MATCH_TTL_SEC = 60  # 60 秒没心跳才判定掉线（给刷新/断线重连留时间）
 USERS_PATH = os.path.join(DATA_DIR, 'users.json')
 
 
@@ -115,8 +115,8 @@ def record_result(winner_cid, loser_cid):
     save_users(users)
 
 
-def match_public(m):
-    return {
+def match_public(m, viewer_client_id=None):
+    out = {
         'id': m['id'],
         'players': m['players'], 'moves': m['moves'], 'used': m['used'],
         'finished': m['finished'], 'winner': m['winner'],
@@ -125,6 +125,13 @@ def match_public(m):
         'profileA': get_user(m.get('clientA')),
         'profileB': get_user(m.get('clientB')),
     }
+    # 返回「查看者」在哪一边，客户端据此恢复自己的 side（重连关键）
+    if viewer_client_id:
+        if m.get('clientA') == viewer_client_id:
+            out['side'] = 'A'
+        elif m.get('clientB') == viewer_client_id:
+            out['side'] = 'B'
+    return out
 
 
 def _touch_side(m, side):
@@ -153,12 +160,24 @@ def _cleanup_matches():
 
 
 def match_join(client_id='', name='', avatar=''):
-    """自动匹配：有等待中的对局就加入成为 B，否则新建成为 A。返回 (match, side)。"""
+    """自动匹配 / 断线重连：该 clientId 若已在进行中的对局里则直接重连返回原房间，否则匹配或新建。"""
     client_id = (client_id or '').strip()
     if client_id:
         update_user(client_id, name, avatar)
     _cleanup_matches()
     with MATCH_LOCK:
+        # 重连：同 clientId 已在某个未结束对局里（刷新/断线后点「开始线上对战」即可回到原房间）
+        if client_id:
+            for m in MATCHES.values():
+                if m.get('finished'):
+                    continue
+                if m.get('clientA') == client_id:
+                    _touch_side(m, 'A')
+                    return m, 'A'
+                if m.get('clientB') == client_id:
+                    _touch_side(m, 'B')
+                    return m, 'B'
+        # 正常自动匹配
         waiting = next((m for m in MATCHES.values() if not m['players']['B'] and not m['finished']), None)
         if waiting:
             if client_id and client_id == waiting.get('clientA'):
@@ -202,26 +221,32 @@ def match_move(mid, side, name):
         m['moves'].append({'step': idx, 'side': side, 'action': exp_action, 'name': name})
         m['used'].append(name)
         _touch_side(m, side)
+        m['updatedAt'] = _now_ms()
         if len(m['moves']) >= len(DRAFT_STEPS):
             m['finished'] = True
     return m
 
 
 def match_undo(mid, side):
-    """撤回：只能撤回自己刚下的那一手。"""
+    """撤回：撤回到自己最后一手之前（若对手已抢下下一手，一并撤回对手那一手，给「选完立刻后悔」留空间）。"""
     with MATCH_LOCK:
         m = MATCHES.get(mid)
         if not m:
             raise ValueError('对局不存在')
         if not m['moves']:
             raise ValueError('没有可撤回的')
-        last = m['moves'][-1]
-        if last['side'] != side:
-            raise ValueError('只能撤回自己的上一手')
-        m['moves'].pop()
-        if m['used']:
-            m['used'].pop()
+        # 找到自己最后一手的位置
+        idx = -1
+        for i in range(len(m['moves']) - 1, -1, -1):
+            if m['moves'][i]['side'] == side:
+                idx = i
+                break
+        if idx < 0:
+            raise ValueError('你还没有落子，无法撤回')
+        m['moves'] = m['moves'][:idx]
+        m['used'] = [mv['name'] for mv in m['moves']]
         m['finished'] = False
+        m['updatedAt'] = _now_ms()
         _touch_side(m, side)
     return m
 
@@ -235,6 +260,7 @@ def match_restart(mid, side):
         m['moves'] = []
         m['used'] = []
         m['finished'] = False
+        m['updatedAt'] = _now_ms()
         _touch_side(m, side)
     return m
 
@@ -473,12 +499,19 @@ class H(BaseHTTPRequestHandler):
             mid = path[len('/api/match/'):]
             qs = parse_qs(self.path.split('?', 1)[1]) if '?' in self.path else {}
             side = (qs.get('side') or [''])[0]
+            cid = (qs.get('clientId') or [''])[0]
             with MATCH_LOCK:
                 m = MATCHES.get(mid)
                 if m:
+                    # 用 clientId 定位自己这一边（重连时客户端可能记不清 side）
+                    if cid:
+                        if m.get('clientA') == cid:
+                            side = 'A'
+                        elif m.get('clientB') == cid:
+                            side = 'B'
                     _touch_side(m, side)  # 轮询即心跳，刷新掉线计时
             if m:
-                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+                self._send(200, json.dumps(match_public(m, cid or None), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             else:
                 self._send(404, b'not found')
         else: self._send(404, b'not found')
@@ -599,5 +632,15 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     os.makedirs(DATA_DIR, exist_ok=True)
+
+    def _cleanup_loop():
+        while True:
+            try:
+                _cleanup_matches()
+            except Exception:
+                pass
+            time.sleep(10)
+
+    threading.Thread(target=_cleanup_loop, daemon=True).start()
     print('serving on 0.0.0.0:%d, data=%s' % (PORT, CSV_PATH))
     ThreadingHTTPServer(('0.0.0.0', PORT), H).serve_forever()

@@ -1,63 +1,61 @@
 # 交接说明（给下一个接手的人 / 新会话看）
 
-> 这是交接文件：记录项目**当前状态、还没做完的事、已知问题、下次从哪里继续**。
-> 技术细节/模块结构看 `ARCHITECTURE.md`，怎么用看 `README.md`，服务器/git 地址也在本文件末尾。
+> 交接文件：记录项目**当前状态、没做完的事、已知问题、下次从哪继续**。
+> 技术细节看 `ARCHITECTURE.md`，用法看 `README.md`，服务器/git 地址在本文件末尾。
 
 ## 1. 当前状态（截至 2026-12-23）
 
-- **版本**：`0.03`（线上热更新已上线，版本号 0.01/0.02 递进制，见 ARCHITECTURE.md 发版流程）。
-- **规则**：猫娘杯 S2，各禁 4 选 9（26 步），2 体力奶妈（维里奈/白芷/守岸人/莫宁/卜灵/穗穗）可出场两次。
-- **矩阵**：已切到 S3P1（第10期），BOSS 无常凶鹭/海维夏/飞廉之猩/天演溯心/矩阵奇藏，胜率斜率 k=4。
-- **队伍库**：372 支合法队伍。本轮按用户 meta 规则大清理：凌阳/秋水/丹瑾/炽霞/桃祈全删；今汐禁带桃祈/渊武/长离；安可只留露帕三火或安散维/安散守；菲比主C必须带千咲或漂泊者；西格莉卡禁带坎特蕾拉/夏空；清宵只留实测；相里要只留相琳/相离（相琳莫=琳奈+相里要+莫宁 7w 最强）。另应用黑名单 36 支。
-- **云端同步**：队伍分数「录入/删除立即同步」已实现（删除用 `dps<0` 墓碑），服务器已部署含墓碑逻辑。
-- **线上双人 BP**：新增「线上双人 BP」模式（自动匹配，先来的 A、后来的 B，无房间码），服务器在 `server/team_scores_server.py` 里新增 `/api/match/join`、`/api/match/{id}`(轮询)、`/move`、`/undo`、`/restart`、`/finish` 接口。
-- **用户账号/战绩**：每用户一个 `clientId`（localStorage `bp_client_id`，跨版本更新不丢）+ 昵称/头像（localStorage `bp_profile`），服务器 `users.json` 存各 clientId 的胜场/负场；匹配到对手时展示对手面板（昵称/头像/胜率）。
-- **掉线/重连**：每边独立心跳（客户端轮询带 `?side=`，服务器记 `lastSeenA`/`lastSeenB`，超 15 秒判掉线清房）；客户端 sessionStorage 记住房间号，刷新页面自动重连。
-- **热更新**：`checkUpdate` 拉服务器 `/version.json`，点「更新」从 `/update/*` 并发下载覆盖本地目录（File System Access API + 记住目录句柄）。
-- **测试**：引擎 9 项 + 训练模块 7 项全过。`tests/ui.test.js` 有旧的断言没更新（见「已知问题」）。
+- **版本**：`0.06`（0.01/0.02 递进制）。产品名已从「猫娘杯 BP 模拟器」改为「猫娘BP 模拟器」。
+- **规则**：各禁 4 选 9（26 步蛇形），2 体力奶妈可出场两次。
+- **矩阵**：S3P1（第10期），BOSS 无常凶鹭/海维夏/飞廉之猩/天演溯心/矩阵奇藏，胜率斜率 k=4。
+- **队伍库**：372 支合法队伍 + 应用黑名单。**不合法/未收录组合默认 3000 分弱队**（`teamPower` 里 `source:'invalid'` → `valid:true, weak:true, dps=3000分`）；被举报拉黑（`source:'blacklisted'`）才 `valid:false`。
+- **线上双人 BP**：自动匹配（先来的 A、后来的 B，无房间码）。服务器 `server/team_scores_server.py` 提供 `/api/match/join`、`/api/match/{id}`(轮询兼心跳)、`/move`、`/undo`、`/restart`、`/finish`。
+- **用户账号/战绩**：clientId（localStorage `bp_client_id`）+ 昵称/头像（localStorage `bp_profile`），服务器 `users.json` 存胜场/负场；匹配后展示对手面板。
+- **掉线/重连（已重做）**：房间号+side 存 **localStorage `bp_online_match`**（关标签页不丢）；服务器**按 clientId 重连**（`match_join` 先查同 clientId 是否已在未结束对局里，是则原房间原 side 返回）；掉线判定 60 秒，后台守护线程每 10 秒清理。
+- **撤回（已重做）**：客户端只要自己落过子就可撤（即使轮到对方）；服务器 `match_undo` 撤回到自己最后一手之前（对手已抢下一手则连对手那手一起撤）。
+- **乐观更新（隐性优化）**：线上落子**本地立即生效**再后台 POST 同步（`onlineMove` 里先 `draft.apply` + `_optimisticPending` 标记，失败回滚）；消除选人卡顿。
+- **匹配等待提示**：A 方等待对手时显示「正在寻找对手中…」，并有「取消匹配」按钮（客户端取消，房间靠 TTL 清）。
+- **热更新**：`checkUpdate` 拉 `/version.json`，点「更新」从 `/update/*` 并发下载覆盖（File System Access API + IndexedDB 记住目录句柄）。
+- **测试**：引擎 9 项 + 训练 7 项全过；线上 PvP 已用 3 个智能体实测通过（重连 16/16、撤回 5/5、乐观更新+完整 26 步）。
 
 ## 2. 还没做完 / 待办
 
-1. **2 体力奶妈的手动拖拽复用不完善**（最该补的）：
-   - AI 一键分配（`evaluateAssignment`）和 AI 评分（`quickPoolScore`）都支持 2 体力复用了。
-   - 但**手动拖拽组队**的复用有边界问题：`moveChar` 是「移动」（先移除再放置），把已经进队的 2 体力奶妈拖到另一队时，会把它从原队**移除**而不是**复制**。当前靠「池子里给 2 体力奶妈两个头像」来实现复用（`initBuilders` 的 `buildPool` 里 push 两次），但一旦奶妈进了队、池子里没第二个头像了，就没法再复制到第二队。需要一个「复制到另一队」的交互（比如队里点奶妈头像出「+复制」按钮）。
-
-2. **权重学习没真实数据测过**：`applyTrustedRecords` 功能在，但用户明确说「暂时不要改权重」（因为还没有真实人工实测分数）。等人工队分数录够后再启用测试。
-
-3. **`tests/ui.test.js` 过时**：这轮把引擎从「10 选 + 弃 1」改成了「9 选 + 2 体力复用」，但 ui.test.js 里还有旧的流程断言（10 pick、旧按钮 id、`buildTeamCsv` 等已被删的方法）。引擎测试和训练测试都过了，但 ui.test.js 跑起来会挂，需要更新。
-
-4. **手动组队界面细节**：替补数不固定（2 体力复用时会有 0~2 名替补），界面上「替补」是拿池子里剩下的头像来显示的（`renderBuilder` 里 `st.pool`），逻辑能跑但没仔细打磨。
+1. **【最重要】匹配后先手/后手自选 + 掷骰子**：用户要求——匹配成功后双方各选「先手/后手」，选得不同直接分，选得一样则各掷 1~100 骰子、**点数大的当后手**，平局重掷。需要：服务器加「选边」阶段（phase：waiting→picking→playing）+ `/pref` 接口 + 骰子；客户端加选边弹窗。**这块还没动工**。
+2. **`/finish` 幂等**：双方同时点结算时，后到的一方收到 400「已结算过」（客户端已静默吞掉、无用户影响）。可把服务器 `/finish` 对「已结算」改成返回 200 幂等，或客户端先去重。
+3. **2 体力奶妈手动拖拽复用**：手动 `moveChar` 是「移动」不是「复制」，奶妈进队后想再复制到第二队缺交互。靠池子给两个头像实现复用，但进队后就没第二个头像了。需要「复制到另一队」按钮。
+4. **`tests/ui.test.js` 过时**：已把 10选/3禁 的旧断言改成 9选/4禁，但仍有个别旧断言（导入导出、头像、角色池）没跟上，跑起来会挂。引擎/训练测试是主要关卡。
+5. **权重学习**：`applyTrustedRecords` 在，但用户说暂时不改权重，等真实人工分数录够再测。
 
 ## 3. 已知问题 / 风险
 
-- **GitHub 限速**：本机 `git fetch`/`clone` github.com 报 `invalid index-pack output`，必须用 gh-proxy 前缀（见 ARCHITECTURE.md）。
-- **clean/、tools/ 已从公开仓库移除**（gitignore，本地保留）。如果以后要重新生成 data.js 数据，clean/ 的源数据还在本地。
-- **服务器密码**在记忆系统里（`wuwa-bp-server-access`），不在任何项目文件里。
+- **GitHub 限速**：本机 `git fetch`/`clone` github.com 报 `invalid index-pack output`，用 gh-proxy 前缀；`git push` 直连正常。
+- **`clean/`、`tools/` 已 gitignore**（本地保留）。
+- **服务器密码**在记忆系统（`wuwa-bp-server-access`），不在项目文件里。
+- **file:// 下 localStorage 跨目录共享**：Chrome 里所有 file:// 页面共用同一 localStorage（同一个 `bp_client_id`），所以自测 PvP 必须用两个不同浏览器/两个 Chrome 用户配置，否则「不能和自己对战」。
+- **测试残留目录**：`<local_path>`（41MB）、`<local_path>`（25MB）是智能体测试残留，纯垃圾可手删（自动删除被安全检查拦了）。
 
-## 4. 关键决策记录（为什么这么设计）
+## 4. 关键决策记录
 
-- **人工录入分数 = 绝对可信**：录入立即同步云端，并自动转录覆盖「预测分数表」（`setTeamOverrides` 覆盖 valid_teams）。
-- **删除用墓碑而非直接删**：服务端按 key + updatedAt 合并（较新优先），删除用 `dps<0`（队伍分数）或 `deleted` 墓碑（BP 记录），避免多设备互相覆盖。
-- **胜率斜率 k 从 10 改成 4**：跟远程 S3P1 版一致（远程 commit「胜率斜率 k 调为 4」）。
-- **2 体力实现用 `is_2vigor` 标记**（本地的做法），远程旧版用的是 `double_healer_names` 列表——两套不要混用，本项目统一用 `is_2vigor`。
-- **不能当主C（`is_main` 必须为 0）的角色清单**：秋水、灯灯、炽霞、散华、丹瑾、长离。这些是副C/辅助，用户逐个纠正过。改数据时别把它们 `is_main` 设回 1，也别在 `valid_teams` 的 `main` 字段里写它们（`main` 要指向真正的主C，或按「is_main=1 成员 → 否则最高 base 副C」规则来定）。
-- **四增幅回路 buff**：`data.js` 的 `buffs`（43通用/44谐度破坏/45基础伤害/46异常效应）+ `model.js` 的 `buffMultiplier`/`bestBuffFor`/`genericBuffMultiplier`。计分 = `DPS × buff × 抗性 × BOSS特性`。改 BOSS 特性/抗性/buff 时要联动改 `traitMultiplier`/`resMultiplier`/`buffMultiplier`。
-- **线上 BP 自动匹配无房间码**：先来的当 A、后来的当 B，服务器单局在内存 `MATCHES` 存 moves/used，客户端轮询（带 `?side=`）兼作心跳。
-- **掉线判据 15 秒**：`lastSeenA`/`lastSeenB` 各自独立计时，超 15 秒清房；客户端 sessionStorage 记房间号实现刷新重连。
-- **账号身份用 localStorage clientId**：`bp_client_id`/`bp_profile` 都存 localStorage，版本更新只覆盖前端文件、不动 localStorage，所以账号/战绩不丢。
-- **热更新用 File System Access API**：目录句柄存 IndexedDB 复用，无需每次重选目录。
+- **不合法队伍默认 3000 分**：未收录/定位不合规的组合不再是「不可用」，而是 3000 分弱队（`valid:true, weak:true`）；只有「举报-队伍不可能」拉黑的才 `valid:false`。手动上传分数仍跳过 `source:'invalid'` 和 `source:'blacklisted'` 的队伍。
+- **重连 = localStorage + 服务器 clientId 回查**：客户端记住 `{id, side}`；服务器 `match_join` 和 GET 轮询都支持按 clientId 定位 side，所以即使客户端记不清 side 也能恢复。
+- **掉线判据 60 秒 + 后台清理线程**：比原来 15 秒宽很多，给刷新/断线留时间；清理从「只在 join 时触发」改成守护线程每 10 秒一次。
+- **乐观更新**：`onlineMove` 先本地 `draft.apply` 并 `onlineApplied++`，`_optimisticPending=true`；POST 成功 `_optimisticPending=false` 并对齐服务器，失败 `_rebuildDraftFrom` 回滚。轮询 `_resyncOnlineDraft` 遇到 `_optimisticPending` 直接跳过（不覆盖本地）。
+- **撤回语义**：`match_undo` 找自己最后一手的位置，`moves[:idx]` 截断（对手后续手一并去掉），`used` 从 moves 重建。
+- **账号身份 localStorage clientId**：版本更新只覆盖前端文件、不动 localStorage，账号/战绩不丢。
+- **禁选槽位数从 data.js 推导**：`BAN_SLOTS`/`PICK_SLOTS`/`TOTAL_STEPS` 在 app.js 顶部从 `Data.DRAFT_STEPS` 算，避免再出现「棋盘 3/10 与规则 4/9 不符」这类硬编码漂移。
 
 ## 5. 下次从哪里继续
 
-1. 补 2 体力奶妈的手动拖拽「复制到第二队」交互（见待办 1）。
-2. 更新 `tests/ui.test.js` 适配新规则（见待办 3）。
-3. 等有真实人工分数后，启用并测试权重学习。
-4. 之后每次发版记得：改 `app.js` 的 `APP_VERSION` + `version.json` 两处 → `node scripts/build_zip.js` 打包 → git push → scp 上传 `猫娘bp.zip` + `version.json` 到服务器并重启服务。
+1. 做「先手/后手自选 + 掷骰子」（见待办 1，最大的一块）。
+2. `/finish` 幂等化（小改动）。
+3. 补 2 体力奶妈手动「复制到第二队」交互。
+4. 更新 `tests/ui.test.js` 剩余旧断言。
+5. 每次发版：改 `app.js` 的 `APP_VERSION` + `version.json` 两处 → `node scripts/build_zip.js` 打包（PowerShell Compress-Archive 成 `猫娘bp.zip`）→ git push → scp 上传 `bp.zip` + `version.json`（+ 若改了服务端也要传 `server/team_scores_server.py`）到 `root@your.server.example:/opt/your_app/` → 重启服务（`pkill -f team_scores_server.py; setsid nohup python3 team_scores_server.py > server.log 2>&1 &`，在 /opt/your_app 下）。**重启必须做**，否则 `/update/*` 的 zip 内存缓存还是旧的（`get_zip_entries` 缓存）。
 
 ## 6. 关键地址速查
 
-- **GitHub 仓库**：`https://github.com/imokkon/-bp`（owner imokkon，仓库名 `-bp`，分支 main）。
-- **云服务器**：`your.server.example:18080`（SSH root，密码在记忆系统「猫娘杯BP模拟器服务器访问」）。
-- **服务器数据**：`/opt/your_app/data/team_scores.csv`（队伍分数）、`bp_records.json`（BP 记录）、`users.json`（用户昵称/头像/胜场/负场）。
-- **热更新文件**：`/opt/your_app/bp.zip`（更新包）、`/opt/your_app/version.json`（最新版本号）。
-- **本地项目**：`<local_path>`（根目录即本体，启动器 `bp模拟.html` 在根目录，`js/`、`css/`、`assets/` 同层）。
+- **GitHub**：`https://github.com/imokkon/-bp`（owner imokkon，仓库 `-bp`，分支 main）。
+- **云服务器**：`your.server.example:18080`（SSH root，密码在记忆系统）。
+- **服务器数据**：`/opt/your_app/data/team_scores.csv`、`bp_records.json`、`users.json`。
+- **热更新文件**：`/opt/your_app/bp.zip`、`/opt/your_app/version.json`。
+- **本地项目**：`<local_path>`（**即将改名为 `<local_path>`**，等测试完改名；启动器 `bp模拟.html` 在根目录）。E 盘还有测试副本 `猫娘bp测试`、`猫娘bp-PVP测试`、`猫娘bp-热更新测试`、`猫娘bp.zip`。
