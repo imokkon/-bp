@@ -7,7 +7,7 @@
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '1.3.0';
+  const APP_VERSION = '0.02';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
