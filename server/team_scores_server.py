@@ -285,6 +285,14 @@ def match_finish(mid, winner_side):
     elif winner_side == 'B':
         record_result(wb, wa)
     return m
+
+
+def match_close(mid):
+    """强制关闭对局：任一方都可发起，直接移除该房间，另一方轮询会收到 404 提示房间已解散。"""
+    with MATCH_LOCK:
+        return MATCHES.pop(mid, None)
+
+
 PORT = int(os.environ.get('BP_PORT', '18080'))
 HEADER = ['key', 'members', 'dps', 'score', 'source', 'updatedAt']
 
@@ -575,6 +583,18 @@ class H(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict): payload = {}
                 m = match_finish(mid, payload.get('winner'))
                 self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
+        if path.startswith('/api/match/') and path.endswith('/close'):
+            mid = path[len('/api/match/'):-len('/close')]
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): payload = {}
+                match_close(mid)
+                self._send(200, json.dumps({'closed': True}, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             except Exception as e:
                 self._send(400, ('error: ' + str(e)).encode('utf-8'))
             return

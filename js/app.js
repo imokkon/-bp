@@ -7,7 +7,7 @@
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.06';
+  const APP_VERSION = '0.07';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -157,7 +157,7 @@
       this.autoPullRecordsCloud();
       this.autoPullBlacklistCloud();
       this.checkUpdate();
-      this._tryReconnectOnline();
+      // 自动重连已按用户要求移除（刷新后不再自动回到原对局，避免「正在重连中」卡住）
     },
 
     // 打开时自动检测是否有新版本（从服务器拉取最新 version.json 对比）
@@ -344,6 +344,7 @@
         self.startGame(sel ? sel.value : 'A', mode);
       });
       $('btn-cancel-match').addEventListener('click', function () { self.cancelMatchmaking(); });
+      $('btn-close-match').addEventListener('click', function () { self.forceCloseMatch(); });
       document.querySelectorAll('input[name="play-mode"]').forEach(function (r) {
         r.addEventListener('change', function () {
           const val = document.querySelector('input[name="play-mode"]:checked').value;
@@ -876,6 +877,37 @@
       const status = $('online-status');
       if (status) status.textContent = '已取消匹配。';
     },
+    forceCloseMatch: function () {
+      const self = this;
+      if (!this.onlineMatch) return;
+      if (!window.confirm('确定要强制关闭本局吗？双方都会退出。')) return;
+      this._onlineApi('/api/match/' + this.onlineMatch.id + '/close', { method: 'POST' }).then(function () {
+        self._stopOnlinePolling();
+        self._clearOnlineSession();
+        self.onlineMatch = null;
+        self.onlineSide = null;
+        self.onlineApplied = 0;
+        self._optimisticPending = false;
+        self.mode = 'human';
+        self.draft = null;
+        self.result = null;
+        self.pendingRecord = null;
+        self.builders = null;
+        self.manualResults = { A: null, B: null };
+        $('setup-panel').hidden = false;
+        $('draft-panel').hidden = true;
+        $('result-panel').hidden = true;
+        const closeBtn = $('btn-close-match');
+        if (closeBtn) closeBtn.hidden = true;
+        const btn = $('btn-start');
+        if (btn) { btn.disabled = false; btn.textContent = '开始线上对战'; }
+        const status = $('online-status');
+        if (status) status.textContent = '已关闭本局。';
+      }).catch(function (e) {
+        const st = $('save-status');
+        if (st) st.textContent = '关闭失败：' + e.message;
+      });
+    },
 
     _beginOnlineGame: function () {
       this.mode = 'online';
@@ -891,6 +923,8 @@
       $('setup-panel').hidden = true;
       $('draft-panel').hidden = false;
       $('result-panel').hidden = true;
+      const closeBtn = $('btn-close-match');
+      if (closeBtn) closeBtn.hidden = false;
       $('record-note').value = '';
       if ($('save-status')) $('save-status').textContent = '';
       this.renderDraft();
@@ -922,10 +956,22 @@
       // 有未确认的乐观落子在途：别用旧服务器状态覆盖本地（等 POST 回来再对齐）
       if (this._optimisticPending) { this.onlineMatch = m; return; }
       const serverCount = m.moves.length;
+      if (serverCount < this.onlineApplied) {
+        // 本地比服务器多子：先容忍一轮（过期轮询快照下一轮会自愈），下一轮仍少子才重建（真撤回/重开/被拒）
+        if (!this._gapPending) {
+          this._gapPending = true;
+          this.onlineMatch = m;
+          return;
+        }
+        this._gapPending = false;
+        this._rebuildDraftFrom(m);
+        return;
+      }
+      this._gapPending = false;
       const lastRemote = serverCount ? m.moves[serverCount - 1].name : null;
       const lastLocal = this.draft.history.length ? this.draft.history[this.draft.history.length - 1].name : null;
       const replaced = serverCount === this.onlineApplied && lastRemote && lastLocal && lastRemote !== lastLocal;
-      if (serverCount < this.onlineApplied || replaced) {
+      if (replaced) {
         this._rebuildDraftFrom(m);
       }
       while (this.onlineApplied < serverCount) {
@@ -1212,9 +1258,11 @@
       this._renderBoard('A');
       this._renderBoard('B');
       this._renderPool(isHumanTurn);
-      this._renderTop5(act);
       this._renderLog();
       this._updateDraftSideButtons();
+      // AI 前五排名耗时大（同步会卡 ~0.5-1s），延后异步渲染，让棋盘/角色池先即时更新
+      const selfR = this;
+      setTimeout(function () { try { selfR._renderTop5(act); } catch (e) {} }, 0);
     },
 
     _renderTop5: function (act) {
@@ -1285,26 +1333,12 @@
         if (sa !== sb) return sb - sa;
         return a.name.localeCompare(b.name, 'zh');
       });
-      // 听牌高亮：给当前行动方推荐的前 5 个角色加粉色框
-      let listenSet = null;
-      if (isHumanTurn && this.draft && !this.draft.finished) {
-        const curAct = this.draft.getNextAction();
-        if (curAct) {
-          const opp = curAct.side === 'A' ? 'B' : 'A';
-          const picks = curAct.action === 'ban' ? this.draft.picks[opp] : this.draft.picks[curAct.side];
-          const scored = filtered.filter(function (c) { return !used.has(c.name); }).map(function (c) {
-            return { name: c.name, prio: App.model.pickPriority(picks, c.name) };
-          });
-          scored.sort(function (a, b) { return b.prio - a.prio; });
-          listenSet = new Set(scored.slice(0, 5).map(function (x) { return x.name; }));
-        }
-      }
       // 对战池不折叠：禁选时最强的先被禁选，折叠会让人选不到剩下的角色
       const visible = filtered;
       let html = '<div class="pool">';
       visible.forEach(function (c) {
         const isUsed = used.has(c.name);
-        html += '<button type="button" class="char-btn' + (listenSet && listenSet.has(c.name) ? ' listen' : '') + '" data-name="' + esc(c.name) + '"' +
+        html += '<button type="button" class="char-btn" data-name="' + esc(c.name) + '"' +
           (isUsed || !isHumanTurn ? ' disabled' : '') + ' title="' + esc(c.name + ' · ' + c.element + ' · 最高队 ' + App.model.charBestDps(c.name).toFixed(2) + '万') + '">' +
           avatarImg(c.name, 'char-avatar') +
           '<span class="char-name">' + esc(c.name) + '</span></button>';
@@ -1312,6 +1346,27 @@
       html += '</div>';
       if (!visible.length) html = '<div class="empty-tip">没有符合筛选条件的角色</div>';
       $('pool').innerHTML = html;
+      // 听牌高亮：异步计算再加粉色框（pickPriority 对全角色跑一遍很耗时，不能阻塞池子即时渲染）
+      if (isHumanTurn && this.draft && !this.draft.finished) {
+        const curAct = this.draft.getNextAction();
+        if (curAct) {
+          const opp = curAct.side === 'A' ? 'B' : 'A';
+          const picks = curAct.action === 'ban' ? this.draft.picks[opp] : this.draft.picks[curAct.side];
+          const poolEl = $('pool');
+          setTimeout(function () {
+            try {
+              const scored = filtered.filter(function (c) { return !used.has(c.name); }).map(function (c) {
+                return { name: c.name, prio: App.model.pickPriority(picks, c.name) };
+              });
+              scored.sort(function (a, b) { return b.prio - a.prio; });
+              scored.slice(0, 5).forEach(function (x) {
+                const btn = poolEl.querySelector('.char-btn[data-name="' + x.name + '"]');
+                if (btn) btn.classList.add('listen');
+              });
+            } catch (e) {}
+          }, 0);
+        }
+      }
       if ($('pool-filter-count')) $('pool-filter-count').textContent = '显示 ' + visible.length + ' / ' + filtered.length + ' 名角色';
       const curAct = this.draft.getNextAction();
       const curIsBan = curAct && curAct.action === 'ban';

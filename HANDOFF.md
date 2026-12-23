@@ -5,15 +5,17 @@
 
 ## 1. 当前状态（截至 2026-12-23）
 
-- **版本**：`0.06`（0.01/0.02 递进制）。产品名已从「猫娘杯 BP 模拟器」改为「猫娘BP 模拟器」。
+- **版本**：`0.07`（0.01/0.02 递进制）。产品名已从「猫娘杯 BP 模拟器」改为「猫娘BP 模拟器」。
 - **规则**：各禁 4 选 9（26 步蛇形），2 体力奶妈可出场两次。
 - **矩阵**：S3P1（第10期），BOSS 无常凶鹭/海维夏/飞廉之猩/天演溯心/矩阵奇藏，胜率斜率 k=4。
 - **队伍库**：372 支合法队伍 + 应用黑名单。**不合法/未收录组合默认 3000 分弱队**（`teamPower` 里 `source:'invalid'` → `valid:true, weak:true, dps=3000分`）；被举报拉黑（`source:'blacklisted'`）才 `valid:false`。
 - **线上双人 BP**：自动匹配（先来的 A、后来的 B，无房间码）。服务器 `server/team_scores_server.py` 提供 `/api/match/join`、`/api/match/{id}`(轮询兼心跳)、`/move`、`/undo`、`/restart`、`/finish`。
 - **用户账号/战绩**：clientId（localStorage `bp_client_id`）+ 昵称/头像（localStorage `bp_profile`），服务器 `users.json` 存胜场/负场；匹配后展示对手面板。
-- **掉线/重连（已重做）**：房间号+side 存 **localStorage `bp_online_match`**（关标签页不丢）；服务器**按 clientId 重连**（`match_join` 先查同 clientId 是否已在未结束对局里，是则原房间原 side 返回）；掉线判定 60 秒，后台守护线程每 10 秒清理。
+- **掉线/重连（自动重连已按用户要求移除）**：不再在页面加载时自动重连回原对局（避免「正在重连中」卡住）。服务器仍保留 clientId 回查（防止同一 clientId 同时占两房）+ 掉线判定 60 秒 + 后台守护线程每 10 秒清理。
 - **撤回（已重做）**：客户端只要自己落过子就可撤（即使轮到对方）；服务器 `match_undo` 撤回到自己最后一手之前（对手已抢下一手则连对手那手一起撤）。
-- **乐观更新（隐性优化）**：线上落子**本地立即生效**再后台 POST 同步（`onlineMove` 里先 `draft.apply` + `_optimisticPending` 标记，失败回滚）；消除选人卡顿。
+- **乐观更新（隐性优化）**：线上落子**本地立即生效**再后台 POST 同步（`onlineMove` 里先 `draft.apply` + `_optimisticPending` 标记，失败回滚）。修复了「过期轮询快照把乐观落子弹回来」的竞态（`_resyncOnlineDraft` 对本地多一手的缺口先容忍一轮再重建）。
+- **渲染提速**：AI 前五排名（`_renderTop5` 的 `rankMoves`）和听牌高亮（`_renderPool` 的 `pickPriority`）改成 `setTimeout(0)` **异步渲染**，不再阻塞棋盘/角色池的即时更新（原来同步卡 ~0.8-1s，是「选角色卡卡的」主因）。
+- **强制关闭对局**：对局中任一方点「✕ 关闭对局」即 `/close` 移除房间，另一方轮询收到 404 提示「房间已解散」。
 - **匹配等待提示**：A 方等待对手时显示「正在寻找对手中…」，并有「取消匹配」按钮（客户端取消，房间靠 TTL 清）。
 - **热更新**：`checkUpdate` 拉 `/version.json`，点「更新」从 `/update/*` 并发下载覆盖（File System Access API + IndexedDB 记住目录句柄）。
 - **测试**：引擎 9 项 + 训练 7 项全过；线上 PvP 已用 3 个智能体实测通过（重连 16/16、撤回 5/5、乐观更新+完整 26 步）。
@@ -37,7 +39,7 @@
 ## 4. 关键决策记录
 
 - **不合法队伍默认 3000 分**：未收录/定位不合规的组合不再是「不可用」，而是 3000 分弱队（`valid:true, weak:true`）；只有「举报-队伍不可能」拉黑的才 `valid:false`。手动上传分数仍跳过 `source:'invalid'` 和 `source:'blacklisted'` 的队伍。
-- **重连 = localStorage + 服务器 clientId 回查**：客户端记住 `{id, side}`；服务器 `match_join` 和 GET 轮询都支持按 clientId 定位 side，所以即使客户端记不清 side 也能恢复。
+- **重连已移除**：用户觉得没必要。`_tryReconnectOnline` 的自动调用已从 `init` 去掉，方法保留但不再触发；服务器 clientId 回查保留（防同 clientId 占两房）。
 - **掉线判据 60 秒 + 后台清理线程**：比原来 15 秒宽很多，给刷新/断线留时间；清理从「只在 join 时触发」改成守护线程每 10 秒一次。
 - **乐观更新**：`onlineMove` 先本地 `draft.apply` 并 `onlineApplied++`，`_optimisticPending=true`；POST 成功 `_optimisticPending=false` 并对齐服务器，失败 `_rebuildDraftFrom` 回滚。轮询 `_resyncOnlineDraft` 遇到 `_optimisticPending` 直接跳过（不覆盖本地）。
 - **撤回语义**：`match_undo` 找自己最后一手的位置，`moves[:idx]` 截断（对手后续手一并去掉），`used` 从 moves 重建。
