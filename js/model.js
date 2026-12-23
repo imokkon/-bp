@@ -128,6 +128,14 @@
     return this.weights[name] || { base: 4.0, f2: 1.0, f3: 1.0, element: '多属性' };
   };
 
+  // 角色强度 = 该角色参与的最高队伍 DPS（用于「按强度排序」；0 表示已无任何合法队伍）
+  ScoreModel.prototype.charBestDps = function (name) {
+    const list = this.validTeamsByChar.get(name) || [];
+    let best = 0;
+    for (let i = 0; i < list.length; i++) if (list[i].dps > best) best = list[i].dps;
+    return best;
+  };
+
   ScoreModel.prototype.setOverrides = function (overrides) {
     this.weights = deepCopy(this.raw.weights);
     if (overrides) {

@@ -122,11 +122,8 @@
             </div>
           </div>
           <div class="pool-filters" id="pool-filters">
-            <button type="button" class="filter-btn active" data-role-filter="all">全部</button>
-            <button type="button" class="filter-btn" data-role-filter="主C">主C</button>
-            <button type="button" class="filter-btn" data-role-filter="副C">副C</button>
-            <button type="button" class="filter-btn" data-role-filter="奶妈">奶妈</button>
             <input type="search" id="pool-search" class="pool-search" placeholder="搜索角色名 / 首字母（如 ams）…" autocomplete="off" />
+            <button type="button" id="btn-pool-toggle" class="btn btn-sm">展开全部</button>
             <span class="muted" id="pool-filter-count"></span>
           </div>
           <div class="pool-groups" id="pool">
@@ -254,18 +251,25 @@
         <div class="section-head">
           <h2>人工队分数</h2>
           <div class="inline-actions">
-            <button id="btn-refresh-cloud" class="btn" type="button">刷新（拉取+同步云端）</button>
+            <button id="btn-refresh-cloud" class="btn" type="button">刷新</button>
             <span class="muted">已录入的实测队伍（绝对可信，按主C分组）</span>
           </div>
         </div>
         <div class="manual-add-row">
-          <select id="manual-team-m1" class="pool-search manual-select"><option value="">— 选队员1 —</option></select>
-          <select id="manual-team-m2" class="pool-search manual-select"><option value="">— 选队员2 —</option></select>
-          <select id="manual-team-m3" class="pool-search manual-select"><option value="">— 选队员3 —</option></select>
+          <div class="manual-slots">
+            <button type="button" class="manual-slot" id="manual-slot-1" title="点已选队员可取消"><span class="manual-slot-ph">队员1</span></button>
+            <button type="button" class="manual-slot" id="manual-slot-2" title="点已选队员可取消"><span class="manual-slot-ph">队员2</span></button>
+            <button type="button" class="manual-slot" id="manual-slot-3" title="点已选队员可取消"><span class="manual-slot-ph">队员3</span></button>
+          </div>
           <input type="number" id="manual-team-score" class="pool-search" placeholder="分数或万DPS（如 5200 或 9.1）" min="0" step="any" inputmode="decimal" />
           <button id="btn-manual-add-team" class="btn" type="button">上传单队分数</button>
         </div>
-        <p class="muted" id="manual-add-status">从三个下拉里任选 3 名队员（任意组合都可以，不限合法配队），再填分数/DPS 点上传。分数 ≥100 按结算分、&lt;100 按 0+1 万 DPS。</p>
+        <div class="manual-pool-head">
+          <span class="muted">点头像选队员（按强度排序）</span>
+          <button type="button" id="btn-manual-pool-toggle" class="btn btn-sm">展开全部</button>
+        </div>
+        <div class="manual-pool" id="manual-team-pool"></div>
+        <p class="muted" id="manual-add-status">从下面头像里点选 3 名队员（按强度排序，点已选队员可取消），再填分数/DPS 点上传。分数 ≥100 按结算分、&lt;100 按 0+1 万 DPS。</p>
         <div id="team-manual-list"></div>
       </div>
       <div class="card">

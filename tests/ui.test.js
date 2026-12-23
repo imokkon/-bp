@@ -282,13 +282,15 @@ test('边界情况：非人类回合/已用角色/重复点击无效操作不改
   ctx.dom.window.close();
 });
 
-test('头像资源：58 名角色池与禁选板/结果面板均渲染本地头像，文件存在', () => {
+test('头像资源：角色池与禁选板/结果面板均渲染本地头像，文件存在', () => {
   const ctx = createApp();
   const App = ctx.App;
   ctx.document.querySelector('input[name="human-side"][value="A"]').checked = true;
   ctx.document.getElementById('btn-start').click();
+  // 默认收起，展开后看全部非已删角色
+  ctx.document.getElementById('btn-pool-toggle').click();
   const poolButtons = Array.from(ctx.document.querySelectorAll('#pool .char-btn'));
-  assert.strictEqual(poolButtons.length, 58);
+  assert.strictEqual(poolButtons.length, 52);
   let avatarCount = 0;
   poolButtons.forEach(function (btn) {
     const img = btn.querySelector('img.char-avatar');
@@ -298,7 +300,7 @@ test('头像资源：58 名角色池与禁选板/结果面板均渲染本地头�
     assert.ok(fs.existsSync(filePath) && fs.statSync(filePath).size > 2000, 'avatar file missing/empty: ' + filePath);
     avatarCount++;
   });
-  assert.strictEqual(avatarCount, 58);
+  assert.strictEqual(avatarCount, 52);
   // 走几步后禁选板应出现头像
   let clicks = 0, guard = 0;
   while (!App.draft.finished && guard < 40 && clicks < 4) {

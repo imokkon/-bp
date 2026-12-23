@@ -125,6 +125,9 @@
     teamFilter: 'all',
     builders: null,
     manualResults: { A: null, B: null },
+    manualPicks: [],
+    manualPoolExpanded: false,
+    poolExpanded: false,
 
     _initialized: false,
 
@@ -146,7 +149,8 @@
       this.renderWeights();
       this.renderScores();
       this.renderReports();
-      this.populateManualTeamSelects();
+      this.renderManualTeamPool();
+      this.renderManualTeamSlots();
       this.showTab('draft');
       this.autoPullCloud();
       this.autoPullRecordsCloud();
@@ -197,11 +201,10 @@
         });
       });
       $('pool-filters').addEventListener('click', function (ev) {
-        const btn = ev.target.closest ? ev.target.closest('.filter-btn') : null;
+        const btn = ev.target.closest ? ev.target.closest('#btn-pool-toggle') : null;
         if (!btn) return;
-        self.poolFilterRole = btn.dataset.roleFilter || 'all';
-        document.querySelectorAll('.filter-btn').forEach(function (b) { b.classList.toggle('active', b === btn); });
-        self.renderDraft ? (self.draft && !self.draft.finished ? self._renderPool(self._isHumanTurn()) : null) : null;
+        self.poolExpanded = !self.poolExpanded;
+        if (self.draft && !self.draft.finished) self._renderPool(self._isHumanTurn());
       });
       $('pool-search').addEventListener('input', function (ev) {
         self.poolSearch = (ev.target.value || '').trim();
@@ -248,6 +251,21 @@
       $('btn-manual-add-team').addEventListener('click', function () { self.submitManualTeam(); });
       $('manual-team-score').addEventListener('keydown', function (ev) {
         if (ev.key === 'Enter') { ev.preventDefault(); self.submitManualTeam(); }
+      });
+      $('btn-manual-pool-toggle').addEventListener('click', function () {
+        self.manualPoolExpanded = !self.manualPoolExpanded;
+        self.renderManualTeamPool();
+      });
+      $('manual-team-pool').addEventListener('click', function (ev) {
+        const btn = ev.target.closest ? ev.target.closest('.manual-pool-char') : null;
+        if (!btn) return;
+        self.manualPickChar(btn.dataset.name);
+      });
+      ['manual-slot-1', 'manual-slot-2', 'manual-slot-3'].forEach(function (id) {
+        $(id).addEventListener('click', function () {
+          const name = this.dataset.name;
+          if (name) self.manualUnpickChar(name);
+        });
       });
       $('team-table-groups').addEventListener('click', function (ev) {
         const head = ev.target.closest ? ev.target.closest('.team-main-head') : null;
@@ -759,51 +777,32 @@
     _renderPool: function (isHumanTurn) {
       const used = this.draft.used;
       const self = this;
-      const roleOrder = ['主C', '副C', '奶妈', '其他'];
-      const groups = {};
       const filtered = Data.RAW.roster.filter(function (c) {
-        const w = App.model.getWeight(c.name);
-        const cat = roleCategory(w);
-        if (self.poolFilterRole !== 'all' && cat !== self.poolFilterRole) return false;
+        if (c.removed) return false; // 已删除的角色不显示
         if (self.poolSearch && !matchNameQuery(c.name, self.poolSearch)) return false;
         return true;
       });
-      filtered.forEach(function (c) {
-        const w = App.model.getWeight(c.name);
-        const cat = roleCategory(w);
-        if (!groups[cat]) groups[cat] = [];
-        groups[cat].push(c);
+      filtered.sort(function (a, b) {
+        const sa = App.model.charBestDps(a.name), sb = App.model.charBestDps(b.name);
+        if (sa !== sb) return sb - sa;
+        return a.name.localeCompare(b.name, 'zh');
       });
-      let totalShown = 0;
-      let html = '';
-      roleOrder.forEach(function (cat) {
-        const list = groups[cat] || [];
-        if (!list.length) return;
-        totalShown += list.length;
-        html += '<div class="pool-group"><div class="pool-group-title">' + cat + ' <span>' + list.length + '</span></div><div class="pool">';
-        list.sort(function (a, b) {
-          if (a.rarity !== b.rarity) return (b.rarity || 0) - (a.rarity || 0);
-          return a.name.localeCompare(b.name, 'zh');
-        }).forEach(function (c) {
-          const w = App.model.getWeight(c.name);
-          const isUsed = used.has(c.name);
-          let badges = '';
-          if (w.is_main) badges += '<span class="role-badge role-main">主</span>';
-          if (w.is_fast || w.is_amp) badges += '<span class="role-badge role-sup">辅</span>';
-          if (w.is_healer) badges += '<span class="role-badge role-heal">奶</span>';
-          if (w.shield) badges += '<span class="role-badge role-shield">盾</span>';
-          if (w.unison) badges += '<span class="role-badge role-unison">奏</span>';
-          if (w.negative || w.electro) badges += '<span class="role-badge role-neg">异</span>';
-          html += '<button type="button" class="char-btn" data-name="' + esc(c.name) + '" data-cat="' + esc(cat) + '"' +
-            (isUsed || !isHumanTurn ? ' disabled' : '') + ' title="' + esc(c.name + ' · ' + c.element + ' · ' + cat) + '">' +
-            avatarImg(c.name, 'char-avatar') +
-            '<span class="char-name">' + esc(c.name) + '</span></button>';
-        });
-        html += '</div></div>';
+      const showAll = this.poolExpanded;
+      const visible = showAll ? filtered : filtered.slice(0, 22);
+      let html = '<div class="pool">';
+      visible.forEach(function (c) {
+        const isUsed = used.has(c.name);
+        html += '<button type="button" class="char-btn" data-name="' + esc(c.name) + '"' +
+          (isUsed || !isHumanTurn ? ' disabled' : '') + ' title="' + esc(c.name + ' · ' + c.element + ' · 最高队 ' + App.model.charBestDps(c.name).toFixed(2) + '万') + '">' +
+          avatarImg(c.name, 'char-avatar') +
+          '<span class="char-name">' + esc(c.name) + '</span></button>';
       });
-      if (!html) html = '<div class="empty-tip">没有符合筛选条件的角色</div>';
+      html += '</div>';
+      if (!visible.length) html = '<div class="empty-tip">没有符合筛选条件的角色</div>';
       $('pool').innerHTML = html;
-      if ($('pool-filter-count')) $('pool-filter-count').textContent = '显示 ' + totalShown + ' / ' + Data.RAW.roster.length + ' 名角色';
+      if ($('pool-filter-count')) $('pool-filter-count').textContent = '显示 ' + visible.length + ' / ' + filtered.length + ' 名角色';
+      const toggle = $('btn-pool-toggle');
+      if (toggle) toggle.textContent = showAll ? '收起' : ('展开全部（' + filtered.length + '）');
       const curAct = this.draft.getNextAction();
       const curIsBan = curAct && curAct.action === 'ban';
       const actWord = curIsBan ? '禁用（BAN）' : '选择（PICK）';
@@ -1439,43 +1438,85 @@
       return { key: key, members: members.slice(), score: score, dps: dpsRounded };
     },
 
-    // 给「上传单队分数」的三个下拉框填角色（按 主C/副C/奶妈/其他 分组）
-    populateManualTeamSelects: function () {
-      const groups = { '主C': [], '副C': [], '奶妈': [], '其他': [] };
-      Data.RAW.roster.forEach(function (c) {
-        const role = roleCategory(this.model.getWeight(c.name));
-        (groups[role] || groups['其他']).push(c.name);
-      }, this);
-      const order = ['主C', '副C', '奶妈', '其他'];
-      ['manual-team-m1', 'manual-team-m2', 'manual-team-m3'].forEach(function (id) {
-        const sel = $(id);
-        if (!sel) return;
-        let html = '<option value="">— 选队员 —</option>';
-        order.forEach(function (role) {
-          const names = groups[role];
-          if (!names || !names.length) return;
-          html += '<optgroup label="' + esc(role) + '">';
-          names.forEach(function (n) { html += '<option value="' + esc(n) + '">' + esc(n) + '</option>'; });
-          html += '</optgroup>';
-        });
-        sel.innerHTML = html;
+    // 「上传单队分数」：按强度排序的头像网格（默认收起，可展开全部）
+    renderManualTeamPool: function () {
+      const el = $('manual-team-pool');
+      if (!el) return;
+      const self = this;
+      const list = Data.RAW.roster.filter(function (c) {
+        return !c.removed; // 已删除的角色不显示
       });
+      list.sort(function (a, b) {
+        const sa = App.model.charBestDps(a.name), sb = App.model.charBestDps(b.name);
+        if (sa !== sb) return sb - sa;
+        return a.name.localeCompare(b.name, 'zh');
+      });
+      const showAll = this.manualPoolExpanded;
+      const visible = showAll ? list : list.slice(0, 22);
+      let html = '';
+      visible.forEach(function (c) {
+        const picked = self.manualPicks.indexOf(c.name) !== -1;
+        html += '<button type="button" class="char-btn manual-pool-char' + (picked ? ' picked' : '') + '" data-name="' + esc(c.name) + '" title="' + esc(c.name + ' · 最高队 ' + App.model.charBestDps(c.name).toFixed(2) + '万') + '">' +
+          avatarImg(c.name, 'char-avatar') +
+          '<span class="char-name">' + esc(c.name) + '</span></button>';
+      });
+      el.innerHTML = html;
+      const toggle = $('btn-manual-pool-toggle');
+      if (toggle) toggle.textContent = showAll ? '收起' : ('展开全部（' + list.length + '）');
     },
 
-    // 自由录入单支队伍分数（3 个下拉选队员 + 分数/DPS）
+    // 3 个槽位（显示已选队员头像）
+    renderManualTeamSlots: function () {
+      for (let i = 0; i < 3; i++) {
+        const slot = $('manual-slot-' + (i + 1));
+        if (!slot) continue;
+        const name = this.manualPicks[i] || '';
+        if (name) {
+          slot.innerHTML = avatarImg(name, 'manual-slot-avatar') + '<span class="char-name">' + esc(name) + '</span>';
+          slot.classList.add('filled');
+          slot.dataset.name = name;
+        } else {
+          slot.innerHTML = '<span class="manual-slot-ph">队员' + (i + 1) + '</span>';
+          slot.classList.remove('filled');
+          slot.removeAttribute('data-name');
+        }
+      }
+    },
+
+    manualPickChar: function (name) {
+      if (this.manualPicks.indexOf(name) !== -1) return;
+      if (this.manualPicks.length >= 3) {
+        const status = $('manual-add-status');
+        if (status) status.textContent = '已选满 3 名队员，先点掉一个再选。';
+        return;
+      }
+      this.manualPicks.push(name);
+      this.renderManualTeamPool();
+      this.renderManualTeamSlots();
+    },
+
+    manualUnpickChar: function (name) {
+      const i = this.manualPicks.indexOf(name);
+      if (i === -1) return;
+      this.manualPicks.splice(i, 1);
+      this.renderManualTeamPool();
+      this.renderManualTeamSlots();
+    },
+
+    // 自由录入单支队伍分数（3 个槽位 + 分数/DPS）
     submitManualTeam: function () {
       const status = $('manual-add-status') || $('team-scores-status');
       const scoreInput = $('manual-team-score');
-      const s1 = $('manual-team-m1'), s2 = $('manual-team-m2'), s3 = $('manual-team-m3');
       const rawScore = (scoreInput && scoreInput.value || '').trim();
-      const m1 = s1 ? s1.value : '', m2 = s2 ? s2.value : '', m3 = s3 ? s3.value : '';
-      if (!m1 || !m2 || !m3 || !rawScore) { if (status) status.textContent = '请先选满 3 名队员，再填分数/DPS。'; return; }
-      if (m1 === m2 || m1 === m3 || m2 === m3) { if (status) status.textContent = '3 名队员不能重复。'; return; }
-      const key = [m1, m2, m3].sort().join('|');
+      const picks = this.manualPicks;
+      if (picks.length < 3 || !rawScore) { if (status) status.textContent = '请先点选 3 名队员，再填分数/DPS。'; return; }
+      const key = picks.slice().sort().join('|');
       const res = this.uploadSingleTeamScore(key, rawScore);
       if (res) {
         if (status) status.textContent = '已上传 ' + res.members.join(' / ') + ' → ' + res.score + ' 分（' + res.dps + '万 DPS），已同步云端。';
-        if (s1) s1.value = ''; if (s2) s2.value = ''; if (s3) s3.value = '';
+        this.manualPicks = [];
+        this.renderManualTeamPool();
+        this.renderManualTeamSlots();
         if (scoreInput) scoreInput.value = '';
       } else {
         const ts = $('team-scores-status');

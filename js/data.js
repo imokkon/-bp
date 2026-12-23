@@ -227,7 +227,8 @@
       "frost": 0,
       "pojun": 0,
       "echo": 0,
-      "avatar": "assets/avatars/1104.webp"
+      "avatar": "assets/avatars/1104.webp",
+      "removed": true
     },
     {
       "id": "1105",
@@ -271,7 +272,8 @@
       "frost": 0,
       "pojun": 0,
       "echo": 0,
-      "avatar": "assets/avatars/1106.webp"
+      "avatar": "assets/avatars/1106.webp",
+      "removed": true
     },
     {
       "id": "1107",
@@ -381,7 +383,8 @@
       "frost": 0,
       "pojun": 0,
       "echo": 0,
-      "avatar": "assets/avatars/1202.webp"
+      "avatar": "assets/avatars/1202.webp",
+      "removed": true
     },
     {
       "id": "1203",
@@ -667,7 +670,8 @@
       "frost": 0,
       "pojun": 0,
       "echo": 0,
-      "avatar": "assets/avatars/1303.webp"
+      "avatar": "assets/avatars/1303.webp",
+      "removed": true
     },
     {
       "id": "1304",
@@ -887,7 +891,8 @@
       "frost": 0,
       "pojun": 0,
       "echo": 0,
-      "avatar": "assets/avatars/1403.webp"
+      "avatar": "assets/avatars/1403.webp",
+      "removed": true
     },
     {
       "id": "1404",
@@ -931,7 +936,8 @@
       "frost": 0,
       "pojun": 0,
       "echo": 0,
-      "avatar": "assets/avatars/1405.webp"
+      "avatar": "assets/avatars/1405.webp",
+      "removed": true
     },
     {
       "id": "1407",
@@ -1327,7 +1333,8 @@
       "frost": 0,
       "pojun": 0,
       "echo": 0,
-      "avatar": "assets/avatars/1602.webp"
+      "avatar": "assets/avatars/1602.webp",
+      "removed": true
     },
     {
       "id": "1603",
@@ -1438,6 +1445,28 @@
       "pojun": 0,
       "echo": 0,
       "avatar": "assets/avatars/1610.webp"
+    },
+    {
+      "id": "1701",
+      "name": "安娜",
+      "element": "热熔",
+      "rarity": 5,
+      "role_tags": "快速协奏/普攻伤害/伤害加深/普攻伤害加深/谐度破坏",
+      "is_main": 0,
+      "is_healer": 0,
+      "is_fast_switch": 1,
+      "shield": 0,
+      "unison": 0,
+      "electro": 0,
+      "negative": 0,
+      "basic_focus": 1,
+      "res_element": "",
+      "is_amp": 1,
+      "lib": 0,
+      "frost": 0,
+      "pojun": 0,
+      "echo": 0,
+      "avatar": "assets/avatars/1701.webp"
     }
   ],
   "weights": {
@@ -2664,6 +2693,27 @@
       "pojun": 0,
       "echo": 0,
       "avatar": "assets/avatars/1610.webp"
+    },
+    "安娜": {
+      "base": 4.2,
+      "f2": 1.0,
+      "f3": 1.0,
+      "element": "热熔",
+      "is_main": 0,
+      "is_healer": 0,
+      "shield": 0,
+      "unison": 0,
+      "electro": 0,
+      "negative": 0,
+      "res_element": "",
+      "is_fast": 1,
+      "is_amp": 1,
+      "basic_focus": 1,
+      "lib": 0,
+      "frost": 0,
+      "pojun": 0,
+      "echo": 0,
+      "avatar": "assets/avatars/1701.webp"
     }
   },
   "waves": [
