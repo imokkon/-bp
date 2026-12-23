@@ -190,8 +190,7 @@
       }).then(async function (man) {
         const files = (man && man.files) || [];
         if (!files.length) throw new Error('更新清单为空');
-        if (typeof window.showDirectoryPicker !== 'function') throw new Error('当前浏览器不支持自动更新，请手动下载 bp.zip 解压覆盖');
-        const dirHandle = await window.showDirectoryPicker({ id: 'bp-install', mode: 'readwrite', startIn: 'desktop' });
+        const dirHandle = await self._getUpdateDirHandle();
         let n = 0;
         for (const name of files) {
           const res = await fetch(base + '/update/' + encodeURIComponent(name) + '?t=' + Date.now(), { cache: 'no-store' });
@@ -212,6 +211,66 @@
         if (btn) { btn.textContent = '更新'; btn.disabled = false; }
         if (e && e.name !== 'AbortError' && e.name !== 'NotAllowedError') alert('更新失败：' + e.message);
       });
+    },
+
+    // 当前网页所在目录（从 file:// URL 解析，用于提示/默认）
+    _appDir: function () {
+      const href = window.location.href;
+      const m = href.match(/^file:\/\/\/?(.*\/)[^\/]*$/i);
+      if (!m) return null;
+      try { return decodeURIComponent(m[1]); } catch (e) { return m[1]; }
+    },
+
+    _openUpdateDb: function () {
+      const self = this;
+      if (self._updateDb) return Promise.resolve(self._updateDb);
+      return new Promise(function (resolve, reject) {
+        if (typeof indexedDB === 'undefined') { reject(new Error('no indexedDB')); return; }
+        const req = indexedDB.open('bp-update-dir', 1);
+        req.onupgradeneeded = function () { req.result.createObjectStore('handles'); };
+        req.onsuccess = function () { self._updateDb = req.result; resolve(req.result); };
+        req.onerror = function () { reject(req.error); };
+      });
+    },
+
+    _saveUpdateDirHandle: function (h) {
+      return this._openUpdateDb().then(function (db) {
+        return new Promise(function (resolve, reject) {
+          const tx = db.transaction('handles', 'readwrite');
+          tx.objectStore('handles').put(h, 'dir');
+          tx.oncomplete = function () { resolve(); };
+          tx.onerror = function () { reject(tx.error); };
+        });
+      });
+    },
+
+    _loadUpdateDirHandle: function () {
+      return this._openUpdateDb().then(function (db) {
+        return new Promise(function (resolve) {
+          const req = db.transaction('handles').objectStore('handles').get('dir');
+          req.onsuccess = function () { resolve(req.result || null); };
+          req.onerror = function () { resolve(null); };
+        });
+      }).catch(function () { return null; });
+    },
+
+    // 获取更新目标目录：优先复用已记住的目录（自动），否则让用户选一次
+    _getUpdateDirHandle: async function () {
+      const hint = this._appDir();
+      let handle = await this._loadUpdateDirHandle();
+      if (handle && handle.queryPermission) {
+        let perm = await handle.queryPermission({ mode: 'readwrite' });
+        if (perm !== 'granted') {
+          try { perm = await handle.requestPermission({ mode: 'readwrite' }); } catch (e) { perm = 'denied'; }
+        }
+        if (perm !== 'granted') handle = null;
+      }
+      if (!handle) {
+        if (typeof window.showDirectoryPicker !== 'function') throw new Error('当前浏览器不支持自动更新，请手动下载 bp.zip 解压覆盖');
+        handle = await window.showDirectoryPicker({ id: 'bp-install', mode: 'readwrite' });
+        this._saveUpdateDirHandle(handle).catch(function () {});
+      }
+      return handle;
     },
 
     _bind: function () {
