@@ -172,7 +172,7 @@
       const el = document.createElement('div');
       el.id = 'update-banner';
       el.innerHTML = '<span>发现新版本 <strong>v' + esc(latestVersion) + '</strong>（当前 v' + esc(APP_VERSION) + '）</span>' +
-        '<button type="button" class="update-btn" id="btn-do-update">更新</button>' +
+        '<button type="button" class="update-btn" id="btn-do-update" title="选 E 盘或 D 盘上安装 bp 模拟器的目录">更新</button>' +
         '<button type="button" class="update-close" onclick="this.parentNode.remove()" title="关闭">✕</button>';
       document.body.insertBefore(el, document.body.firstChild);
       $('btn-do-update').addEventListener('click', function () { App.doUpdate(); });
@@ -191,7 +191,7 @@
         const files = (man && man.files) || [];
         if (!files.length) throw new Error('更新清单为空');
         if (typeof window.showDirectoryPicker !== 'function') throw new Error('当前浏览器不支持自动更新，请手动下载 bp.zip 解压覆盖');
-        const dirHandle = await window.showDirectoryPicker({ mode: 'readwrite' });
+        const dirHandle = await window.showDirectoryPicker({ id: 'bp-install', mode: 'readwrite', startIn: 'desktop' });
         let n = 0;
         for (const name of files) {
           const res = await fetch(base + '/update/' + encodeURIComponent(name) + '?t=' + Date.now(), { cache: 'no-store' });
