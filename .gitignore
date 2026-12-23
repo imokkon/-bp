@@ -23,3 +23,9 @@ __pycache__/
 # 内部开发数据/工具（仅本地保留，不上传）
 clean/
 tools/
+
+# 本地截图（验证用，不上传）
+截图-*.png
+shot_*.png
+shot_*.jpg
+verify_*.png
