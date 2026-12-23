@@ -118,7 +118,6 @@
     manualResults: { A: null, B: null },
     manualPicks: [],
     manualPoolExpanded: false,
-    poolExpanded: false,
     onlineMatch: null,
     onlineSide: null,
     onlineTimer: null,
@@ -204,12 +203,6 @@
         });
       });
       $('btn-join-match').addEventListener('click', function () { self.joinOnlineMatch(); });
-      $('pool-filters').addEventListener('click', function (ev) {
-        const btn = ev.target.closest ? ev.target.closest('#btn-pool-toggle') : null;
-        if (!btn) return;
-        self.poolExpanded = !self.poolExpanded;
-        if (self.draft && !self.draft.finished) self._renderPool(self._isHumanTurn());
-      });
       $('pool-search').addEventListener('input', function (ev) {
         self.poolSearch = (ev.target.value || '').trim();
         if (self.draft && !self.draft.finished) self._renderPool(self._isHumanTurn());
@@ -899,8 +892,8 @@
         if (sa !== sb) return sb - sa;
         return a.name.localeCompare(b.name, 'zh');
       });
-      const showAll = this.poolExpanded;
-      const visible = showAll ? filtered : filtered.slice(0, 22);
+      // 对战池不折叠：禁选时最强的先被禁选，折叠会让人选不到剩下的角色
+      const visible = filtered;
       let html = '<div class="pool">';
       visible.forEach(function (c) {
         const isUsed = used.has(c.name);
@@ -913,8 +906,6 @@
       if (!visible.length) html = '<div class="empty-tip">没有符合筛选条件的角色</div>';
       $('pool').innerHTML = html;
       if ($('pool-filter-count')) $('pool-filter-count').textContent = '显示 ' + visible.length + ' / ' + filtered.length + ' 名角色';
-      const toggle = $('btn-pool-toggle');
-      if (toggle) toggle.textContent = showAll ? '收起' : ('展开全部（' + filtered.length + '）');
       const curAct = this.draft.getNextAction();
       const curIsBan = curAct && curAct.action === 'ban';
       const actWord = curIsBan ? '禁用（BAN）' : '选择（PICK）';
