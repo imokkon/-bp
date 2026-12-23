@@ -191,17 +191,34 @@
         const files = (man && man.files) || [];
         if (!files.length) throw new Error('更新清单为空');
         const dirHandle = await self._getUpdateDirHandle();
+        const ts = Date.now();
+        // 并发下载（限并发数，比逐个串行快约 10 倍）
+        const CONCURRENCY = 12;
+        const results = new Array(files.length);
+        let next = 0;
+        async function worker() {
+          while (true) {
+            const i = next;
+            next++;
+            if (i >= files.length) break;
+            const name = files[i];
+            try {
+              const res = await fetch(base + '/update/' + encodeURIComponent(name) + '?t=' + ts, { cache: 'no-store' });
+              if (res.ok) results[i] = { name: name, data: new Uint8Array(await res.arrayBuffer()) };
+            } catch (e) { /* 单个文件失败跳过 */ }
+          }
+        }
+        await Promise.all(Array.from({ length: Math.min(CONCURRENCY, files.length) }, worker));
+        // 写盘
         let n = 0;
-        for (const name of files) {
-          const res = await fetch(base + '/update/' + encodeURIComponent(name) + '?t=' + Date.now(), { cache: 'no-store' });
-          if (!res.ok) continue;
-          const data = new Uint8Array(await res.arrayBuffer());
-          const parts = name.split(/[\\/]/).filter(Boolean);
+        for (const item of results) {
+          if (!item) continue;
+          const parts = item.name.split(/[\\/]/).filter(Boolean);
           let h = dirHandle;
           for (let i = 0; i < parts.length - 1; i++) h = await h.getDirectoryHandle(parts[i], { create: true });
           const fh = await h.getFileHandle(parts[parts.length - 1], { create: true });
           const w = await fh.createWritable();
-          await w.write(data);
+          await w.write(item.data);
           await w.close();
           n++;
         }
