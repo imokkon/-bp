@@ -318,11 +318,7 @@
       $('btn-start').addEventListener('click', function () {
         const modeSel = document.querySelector('input[name="play-mode"]:checked');
         const mode = modeSel ? modeSel.value : 'human';
-        if (mode === 'online') {
-          const st = $('online-status');
-          if (st) st.textContent = '请点上面的「加入对战」按钮自动匹配。';
-          return;
-        }
+        if (mode === 'online') { self.joinOnlineMatch(); return; }
         const sel = document.querySelector('input[name="human-side"]:checked');
         self.startGame(sel ? sel.value : 'A', mode);
       });
@@ -336,7 +332,6 @@
           if ($('btn-start')) $('btn-start').textContent = isHuman ? '开始 BP' : (val === 'pvp' ? '开始双人 BP' : (isOnline ? '开始线上对战' : '开始 AI 对局'));
         });
       });
-      $('btn-join-match').addEventListener('click', function () { self.joinOnlineMatch(); });
       $('pool-search').addEventListener('input', function (ev) {
         self.poolSearch = (ev.target.value || '').trim();
         if (self.draft && !self.draft.finished) self._renderPool(self._isHumanTurn());
@@ -711,7 +706,7 @@
     joinOnlineMatch: function () {
       const self = this;
       const status = $('online-status');
-      const btn = $('btn-join-match');
+      const btn = $('btn-start');
       if (this.onlineMatch) { if (status) status.textContent = '你已经在匹配/对局中了。'; return; }
       if (btn) { btn.disabled = true; btn.textContent = '匹配中…'; }
       this._onlineApi('/api/match/join', { method: 'POST', body: { clientId: this._clientId() } }).then(function (m) {
@@ -726,7 +721,7 @@
           self._beginOnlineGame();
         }
       }).catch(function (e) {
-        if (btn) { btn.disabled = false; btn.textContent = '加入对战'; }
+        if (btn) { btn.disabled = false; btn.textContent = '开始线上对战'; }
         if (status) status.textContent = '加入失败：' + e.message;
       });
     },
@@ -819,9 +814,14 @@
       const restartBtn = $('btn-restart-draft');
       if (undoBtn) {
         const hasHist = !!(this.draft && this.draft.history && this.draft.history.length > 0);
-        const canUndo = hasHist && this.mode !== 'aivai' && this.mode !== 'online';
+        let canUndo = hasHist && this.mode !== 'aivai';
+        if (this.mode === 'online' && hasHist) {
+          // 线上只允许撤回自己刚下的那一手
+          const lastSide = this.draft.history[this.draft.history.length - 1].side;
+          canUndo = lastSide === this.onlineSide;
+        }
         undoBtn.disabled = !canUndo;
-        undoBtn.title = this.mode === 'aivai' ? 'AI vs AI 自动对局不支持撤回，请使用重开' : (canUndo ? '撤回上一步（人机模式会同时撤回之后 AI 的应对）' : '当前没有可撤回的操作');
+        undoBtn.title = this.mode === 'aivai' ? 'AI vs AI 自动对局不支持撤回，请使用重开' : (canUndo ? '撤回上一步' : '当前没有可撤回的操作');
       }
       if (restartBtn) {
         restartBtn.disabled = !this.draft;
@@ -830,7 +830,24 @@
     },
 
     undoLastMove: function () {
-      if (!this.draft || this.mode === 'aivai' || this.mode === 'online') return false;
+      if (!this.draft || this.mode === 'aivai') return false;
+      if (this.mode === 'online') {
+        const self = this;
+        this._onlineApi('/api/match/' + this.onlineMatch.id + '/undo', { method: 'POST', body: { side: this.onlineSide } }).then(function (m) {
+          self.onlineMatch = m;
+          self.draft = new Rules.DraftState();
+          self.onlineApplied = 0;
+          while (self.onlineApplied < m.moves.length) {
+            self.draft.apply(m.moves[self.onlineApplied].name);
+            self.onlineApplied++;
+          }
+          self.renderDraft();
+        }).catch(function (e) {
+          const st = $('save-status');
+          if (st) st.textContent = '撤回失败：' + e.message;
+        });
+        return true;
+      }
       const hist = this.draft.history.slice();
       if (!hist.length) return false;
       let keep = hist.length - 1;
@@ -860,6 +877,27 @@
 
     restartDraft: function () {
       if (!this.draft) return false;
+      // PvP/线上重开会清空双方禁选，加 2 级确认
+      if (this.mode === 'online' || this.mode === 'pvp') {
+        if (typeof window.confirm === 'function' && !window.confirm('确定要重开吗？当前对局的禁选都会被清空。')) return false;
+      }
+      if (this.mode === 'online') {
+        const self = this;
+        this._onlineApi('/api/match/' + this.onlineMatch.id + '/restart', { method: 'POST' }).then(function (m) {
+          self.onlineMatch = m;
+          self.draft = new Rules.DraftState();
+          self.onlineApplied = 0;
+          while (self.onlineApplied < m.moves.length) {
+            self.draft.apply(m.moves[self.onlineApplied].name);
+            self.onlineApplied++;
+          }
+          self.renderDraft();
+        }).catch(function (e) {
+          const st = $('save-status');
+          if (st) st.textContent = '重开失败：' + e.message;
+        });
+        return true;
+      }
       const side = this.mode === 'human' ? this.humanSide : 'A';
       this.startGame(side, this.mode);
       return true;

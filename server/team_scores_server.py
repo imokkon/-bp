@@ -44,7 +44,7 @@ DRAFT_STEPS = [
     ('B', 'ban'), ('A', 'ban'), ('B', 'ban'), ('A', 'ban'),
     ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'),
 ]
-MATCH_TTL_SEC = 3600  # 1 小时未活动的对局自动清理
+MATCH_TTL_SEC = 10  # 10 秒没心跳（客户端每 1.2 秒轮询一次当心跳）就清理掉线房间
 
 
 def _now_ms():
@@ -61,10 +61,14 @@ def match_public(m):
     }
 
 
+def _touch(m):
+    m['lastSeen'] = _now_ms()
+
+
 def _cleanup_matches():
     now = _now_ms()
     with MATCH_LOCK:
-        stale = [k for k, m in MATCHES.items() if now - m['updatedAt'] > MATCH_TTL_SEC * 1000]
+        stale = [k for k, m in MATCHES.items() if now - m.get('lastSeen', m['updatedAt']) > MATCH_TTL_SEC * 1000]
         for k in stale:
             MATCHES.pop(k, None)
 
@@ -80,7 +84,7 @@ def match_join(client_id=''):
                 raise ValueError('不能和自己对战')
             waiting['players']['B'] = True
             waiting['clientB'] = client_id
-            waiting['updatedAt'] = _now_ms()
+            _touch(waiting)
             return waiting, 'B'
         mid = uuid.uuid4().hex[:12]
         m = {
@@ -89,7 +93,7 @@ def match_join(client_id=''):
             'clientA': client_id,
             'moves': [], 'used': [],
             'finished': False, 'winner': None,
-            'createdAt': _now_ms(), 'updatedAt': _now_ms(),
+            'createdAt': _now_ms(), 'updatedAt': _now_ms(), 'lastSeen': _now_ms(),
         }
         MATCHES[mid] = m
         return m, 'A'
@@ -115,9 +119,41 @@ def match_move(mid, side, name):
             raise ValueError('该角色已被禁选')
         m['moves'].append({'step': idx, 'side': side, 'action': exp_action, 'name': name})
         m['used'].append(name)
-        m['updatedAt'] = _now_ms()
+        _touch(m)
         if len(m['moves']) >= len(DRAFT_STEPS):
             m['finished'] = True
+    return m
+
+
+def match_undo(mid, side):
+    """撤回：只能撤回自己刚下的那一手。"""
+    with MATCH_LOCK:
+        m = MATCHES.get(mid)
+        if not m:
+            raise ValueError('对局不存在')
+        if not m['moves']:
+            raise ValueError('没有可撤回的')
+        last = m['moves'][-1]
+        if last['side'] != side:
+            raise ValueError('只能撤回自己的上一手')
+        m['moves'].pop()
+        if m['used']:
+            m['used'].pop()
+        m['finished'] = False
+        _touch(m)
+    return m
+
+
+def match_restart(mid):
+    """重开：清空已下的所有禁选，回到第一步。"""
+    with MATCH_LOCK:
+        m = MATCHES.get(mid)
+        if not m:
+            raise ValueError('对局不存在')
+        m['moves'] = []
+        m['used'] = []
+        m['finished'] = False
+        _touch(m)
     return m
 PORT = int(os.environ.get('BP_PORT', '18080'))
 HEADER = ['key', 'members', 'dps', 'score', 'source', 'updatedAt']
@@ -333,6 +369,8 @@ class H(BaseHTTPRequestHandler):
             mid = path[len('/api/match/'):]
             with MATCH_LOCK:
                 m = MATCHES.get(mid)
+                if m:
+                    _touch(m)  # 轮询即心跳，刷新掉线计时
             if m:
                 self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             else:
@@ -361,6 +399,26 @@ class H(BaseHTTPRequestHandler):
                 payload = json.loads(text or '{}')
                 if not isinstance(payload, dict): raise ValueError('payload must be object')
                 m = match_move(mid, payload.get('side'), payload.get('name'))
+                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
+        if path.startswith('/api/match/') and path.endswith('/undo'):
+            mid = path[len('/api/match/'):-len('/undo')]
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): raise ValueError('payload must be object')
+                m = match_undo(mid, payload.get('side'))
+                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
+        if path.startswith('/api/match/') and path.endswith('/restart'):
+            mid = path[len('/api/match/'):-len('/restart')]
+            try:
+                m = match_restart(mid)
                 self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             except Exception as e:
                 self._send(400, ('error: ' + str(e)).encode('utf-8'))

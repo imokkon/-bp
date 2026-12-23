@@ -480,7 +480,7 @@
       "element": "热熔",
       "rarity": 5,
       "role_tags": "快速协奏/共鸣解放伤害/热熔伤害加深/普攻伤害加深",
-      "is_main": 0,
+      "is_main": 1,
       "is_healer": 0,
       "is_fast_switch": 1,
       "shield": 0,
@@ -1515,8 +1515,8 @@
     },
     "凌阳": {
       "base": 5.8,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "冷凝",
       "is_main": 1,
       "is_healer": 0,
@@ -1579,7 +1579,7 @@
     "珂莱塔": {
       "base": 4.81,
       "f2": 1.121,
-      "f3": 1.0,
+      "f3": 1,
       "element": "冷凝",
       "is_main": 1,
       "is_healer": 0,
@@ -1599,8 +1599,8 @@
     },
     "绯雪": {
       "base": 7.08,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "冷凝",
       "is_main": 1,
       "is_healer": 0,
@@ -1663,8 +1663,8 @@
     },
     "炽霞": {
       "base": 5.8,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "热熔",
       "is_main": 0,
       "is_healer": 0,
@@ -1684,8 +1684,8 @@
     },
     "安可": {
       "base": 5.8,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "热熔",
       "is_main": 1,
       "is_healer": 0,
@@ -1727,7 +1727,7 @@
     "长离": {
       "base": 5.44,
       "f2": 0.82,
-      "f3": 1.0,
+      "f3": 1,
       "element": "热熔",
       "is_main": 0,
       "is_healer": 0,
@@ -1771,7 +1771,7 @@
       "f2": 1.07,
       "f3": 1.28,
       "element": "热熔",
-      "is_main": 0,
+      "is_main": 1,
       "is_healer": 0,
       "shield": 0,
       "unison": 0,
@@ -1789,8 +1789,8 @@
     },
     "嘉贝莉娜": {
       "base": 7.18,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "热熔",
       "is_main": 1,
       "is_healer": 0,
@@ -1833,7 +1833,7 @@
     "爱弥斯": {
       "base": 6.44,
       "f2": 1.08,
-      "f3": 1.0,
+      "f3": 1,
       "element": "热熔",
       "is_main": 1,
       "is_healer": 0,
@@ -1874,8 +1874,8 @@
     },
     "景燃": {
       "base": 7.28,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "热熔",
       "is_main": 1,
       "is_healer": 0,
@@ -1895,8 +1895,8 @@
     },
     "卡卡罗": {
       "base": 6.48,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "导电",
       "is_main": 1,
       "is_healer": 0,
@@ -1959,7 +1959,7 @@
     "今汐": {
       "base": 6.01,
       "f2": 1.074,
-      "f3": 1.0,
+      "f3": 1,
       "element": "衍射",
       "is_main": 1,
       "is_healer": 0,
@@ -1979,8 +1979,8 @@
     },
     "相里要": {
       "base": 5.19,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "导电",
       "is_main": 1,
       "is_healer": 0,
@@ -2001,7 +2001,7 @@
     "奥古斯塔": {
       "base": 5.56,
       "f2": 1.08,
-      "f3": 1.0,
+      "f3": 1,
       "element": "导电",
       "is_main": 1,
       "is_healer": 0,
@@ -2085,8 +2085,8 @@
     },
     "心": {
       "base": 7.58,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "导电",
       "is_main": 1,
       "is_healer": 0,
@@ -2169,8 +2169,8 @@
     },
     "忌炎": {
       "base": 5.35,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "气动",
       "is_main": 1,
       "is_healer": 0,
@@ -2233,7 +2233,7 @@
     "卡提希娅": {
       "base": 10.22,
       "f2": 1.08,
-      "f3": 1.0,
+      "f3": 1,
       "element": "气动",
       "is_main": 1,
       "is_healer": 0,
@@ -2295,8 +2295,8 @@
     },
     "西格莉卡": {
       "base": 7.9,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "气动",
       "is_main": 1,
       "is_healer": 0,
@@ -2316,8 +2316,8 @@
     },
     "清宵": {
       "base": 7.08,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "气动",
       "is_main": 1,
       "is_healer": 0,
@@ -2360,7 +2360,7 @@
     "灯灯": {
       "base": 5.8,
       "f2": 0.86,
-      "f3": 1.0,
+      "f3": 1,
       "element": "导电",
       "is_main": 0,
       "is_healer": 0,
@@ -2424,7 +2424,7 @@
     "赞妮": {
       "base": 6.25,
       "f2": 1.08,
-      "f3": 1.0,
+      "f3": 1,
       "element": "衍射",
       "is_main": 1,
       "is_healer": 0,
@@ -2486,8 +2486,8 @@
     },
     "陆·赫斯": {
       "base": 6.03,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "衍射",
       "is_main": 1,
       "is_healer": 0,
@@ -2508,7 +2508,7 @@
     "露西": {
       "base": 6.87,
       "f2": 1.08,
-      "f3": 1.0,
+      "f3": 1,
       "element": "衍射",
       "is_main": 1,
       "is_healer": 0,
@@ -2655,7 +2655,7 @@
     "弗洛洛": {
       "base": 6.63,
       "f2": 1.08,
-      "f3": 1.0,
+      "f3": 1,
       "element": "湮灭",
       "is_main": 1,
       "is_healer": 0,
@@ -2676,7 +2676,7 @@
     "秧秧·玄翎": {
       "base": 7.56,
       "f2": 0.969,
-      "f3": 1.0,
+      "f3": 1,
       "element": "湮灭",
       "is_main": 1,
       "is_healer": 0,
@@ -2696,8 +2696,8 @@
     },
     "安娜": {
       "base": 4.2,
-      "f2": 1.0,
-      "f3": 1.0,
+      "f2": 1,
+      "f3": 1,
       "element": "热熔",
       "is_main": 0,
       "is_healer": 0,
@@ -3460,7 +3460,7 @@
         "琳奈"
       ],
       "dps": 8.21,
-      "main": "尤诺",
+      "main": "琳奈",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3472,7 +3472,7 @@
         "琳奈"
       ],
       "dps": 8.21,
-      "main": "尤诺",
+      "main": "琳奈",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3484,7 +3484,7 @@
         "穗穗"
       ],
       "dps": 8.21,
-      "main": "尤诺",
+      "main": "琳奈",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3496,7 +3496,7 @@
         "维里奈"
       ],
       "dps": 8.21,
-      "main": "尤诺",
+      "main": "琳奈",
       "source": "wuwacalc主C0+1",
       "conf": "high",
       "weak": false
@@ -3508,7 +3508,7 @@
         "莉莉"
       ],
       "dps": 8.21,
-      "main": "尤诺",
+      "main": "琳奈",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3532,7 +3532,7 @@
         "琳奈"
       ],
       "dps": 8.2,
-      "main": "尤诺",
+      "main": "琳奈",
       "source": "猫眼石 BV1ckBDB3EQa 标题 8.2wdps",
       "conf": "high",
       "weak": false
@@ -3640,7 +3640,7 @@
         "露帕"
       ],
       "dps": 8,
-      "main": "布兰特",
+      "main": "露帕",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3700,7 +3700,7 @@
         "露帕"
       ],
       "dps": 8,
-      "main": "布兰特",
+      "main": "露帕",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3712,7 +3712,7 @@
         "露帕"
       ],
       "dps": 7.84,
-      "main": "卜灵",
+      "main": "长离",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3724,7 +3724,7 @@
         "露帕"
       ],
       "dps": 7.84,
-      "main": "穗穗",
+      "main": "长离",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3736,7 +3736,7 @@
         "露帕"
       ],
       "dps": 7.84,
-      "main": "莉莉",
+      "main": "长离",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -3856,7 +3856,7 @@
         "露帕"
       ],
       "dps": 7.12,
-      "main": "莫宁",
+      "main": "长离",
       "source": "wuwacalc主C0+1",
       "conf": "high",
       "weak": false
@@ -4722,7 +4722,7 @@
         "尤诺"
       ],
       "dps": 7.012,
-      "main": "尤诺",
+      "main": "夏空",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T2",
@@ -4785,7 +4785,7 @@
         "散华"
       ],
       "dps": 7.012,
-      "main": "布兰特",
+      "main": "散华",
       "source": "rules2默认4000分",
       "conf": "default",
       "weak": false
@@ -4797,7 +4797,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "布兰特",
+      "main": "长离",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -5364,7 +5364,7 @@
         "漂泊者"
       ],
       "dps": 7.012,
-      "main": "尤诺",
+      "main": "夏空",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T2",
@@ -5377,7 +5377,7 @@
         "琳奈"
       ],
       "dps": 7.012,
-      "main": "尤诺",
+      "main": "夏空",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T1",
@@ -5390,7 +5390,7 @@
         "维里奈"
       ],
       "dps": 7.012,
-      "main": "尤诺",
+      "main": "夏空",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T2",
@@ -5643,7 +5643,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "布兰特",
+      "main": "长离",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -5992,7 +5992,7 @@
         "露帕"
       ],
       "dps": 7.012,
-      "main": "守岸人",
+      "main": "长离",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T2",
@@ -6157,7 +6157,7 @@
         "莫宁"
       ],
       "dps": 7.012,
-      "main": "尤诺",
+      "main": "琳奈",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T1",
@@ -6209,7 +6209,7 @@
         "穗穗"
       ],
       "dps": 7.012,
-      "main": "布兰特",
+      "main": "散华",
       "source": "rules2默认4000分",
       "conf": "default",
       "weak": false
@@ -6221,7 +6221,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "布兰特",
+      "main": "长离",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T2",
@@ -6260,7 +6260,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "布兰特",
+      "main": "长离",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -6273,7 +6273,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "布兰特",
+      "main": "长离",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -6286,7 +6286,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "布兰特",
+      "main": "长离",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -6299,7 +6299,7 @@
         "露帕"
       ],
       "dps": 7.012,
-      "main": "布兰特",
+      "main": "长离",
       "source": "wuwawiki默认4000分",
       "conf": "default",
       "tier": "T2",
@@ -7064,7 +7064,7 @@
         "长离"
       ],
       "dps": 7.012,
-      "main": "白芷",
+      "main": "长离",
       "source": "wuwawiki同定位替代默认4000分",
       "conf": "default",
       "tier": "T3",
@@ -7168,7 +7168,7 @@
         "尤诺"
       ],
       "dps": 7,
-      "main": "尤诺",
+      "main": "夏空",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -7180,7 +7180,7 @@
         "尤诺"
       ],
       "dps": 7,
-      "main": "尤诺",
+      "main": "夏空",
       "source": "猫眼石 BV1tnpszWEr6 标题 7w俱乐部",
       "conf": "high",
       "weak": false
@@ -7192,7 +7192,7 @@
         "穗穗"
       ],
       "dps": 7,
-      "main": "尤诺",
+      "main": "夏空",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -7204,7 +7204,7 @@
         "莉莉"
       ],
       "dps": 7,
-      "main": "尤诺",
+      "main": "夏空",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -7216,7 +7216,7 @@
         "莫宁"
       ],
       "dps": 7,
-      "main": "尤诺",
+      "main": "夏空",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
@@ -7288,7 +7288,7 @@
         "露帕"
       ],
       "dps": 6.08,
-      "main": "维里奈",
+      "main": "长离",
       "source": "wuwacalc主C0+1",
       "conf": "high",
       "weak": true
@@ -7360,7 +7360,7 @@
         "露帕"
       ],
       "dps": 8,
-      "main": "布兰特",
+      "main": "露帕",
       "source": "rules2_core_measured_pair",
       "conf": "normal",
       "weak": false
