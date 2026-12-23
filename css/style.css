@@ -30,6 +30,11 @@ html, body { margin: 0; padding: 0; }
 }
 #update-banner strong { color: #fff; }
 #update-banner a { color: #9cc7ff; font-weight: 700; }
+#update-banner .update-btn {
+  color: #fff; background: #8a5a00; border: 1px solid #ffb020; border-radius: 6px;
+  padding: .18rem .7rem; font-weight: 700; text-decoration: none; cursor: pointer;
+}
+#update-banner .update-btn:hover { background: #a06a00; }
 #update-banner .update-close {
   margin-left: .5rem; background: transparent; border: none; color: #ffd98a;
   font-size: .9rem; cursor: pointer; padding: 0 .3rem;

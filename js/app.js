@@ -7,7 +7,7 @@
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '1.1.0';
+  const APP_VERSION = '1.2.0';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -29,14 +29,6 @@
   function memberChip(name) {
     return '<span class="member-chip">' + avatarImg(name, 'member-avatar') + '<span>' + esc(name) + '</span></span>';
   }
-  function roleCategory(w) {
-    if (!w) return '其他';
-    if (w.is_main) return '主C';
-    if (w.is_healer) return '奶妈';
-    if (w.is_fast || w.is_amp) return '副C';
-    return '其他';
-  }
-
   // 角色名拼音音节表：用于模糊搜索（支持中文子串、拼音首字母、全拼与按顺序模糊匹配）
   const NAME_PINYIN = {
     '散华': ['san', 'hua'], '白芷': ['bai', 'zhi'], '凌阳': ['ling', 'yang'], '折枝': ['zhe', 'zhi'],
@@ -119,7 +111,6 @@
     savedRecordId: null,
     currentTop5: [],
     top5Log: [],
-    poolFilterRole: 'all',
     poolSearch: '',
     teamSearch: '',
     teamFilter: 'all',
@@ -176,7 +167,8 @@
       if ($('update-banner')) return;
       const el = document.createElement('div');
       el.id = 'update-banner';
-      el.innerHTML = '<span>检测到新版本 <strong>' + esc(latestVersion) + '</strong>（当前 ' + esc(APP_VERSION) + '），请到 <a href="https://github.com/imokkon/-bp" target="_blank" rel="noopener">GitHub</a> 下载更新。</span>' +
+      el.innerHTML = '<span>发现新版本 <strong>v' + esc(latestVersion) + '</strong>（当前 v' + esc(APP_VERSION) + '）</span>' +
+        '<a class="update-btn" href="https://github.com/imokkon/-bp" target="_blank" rel="noopener">更新</a>' +
         '<button type="button" class="update-close" onclick="this.parentNode.remove()" title="关闭">✕</button>';
       document.body.insertBefore(el, document.body.firstChild);
     },

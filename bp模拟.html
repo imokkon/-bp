@@ -239,7 +239,6 @@
         <div class="section-head">
           <h2>同步与下载</h2>
         </div>
-        <p class="muted">「人工队分数」是人工录入的实测数据（绝对可信，录入/删除都会立即同步云端，并自动转录到预测分数）；「预测分数表」是内置脑测/默认参考值。</p>
         <div class="weight-controls">
           <button id="btn-download-preset-csv" class="btn" type="button">下载预测分数</button>
           <button id="btn-download-raw-csv" class="btn" type="button">下载人工录入分数</button>
@@ -252,14 +251,14 @@
           <h2>人工队分数</h2>
           <div class="inline-actions">
             <button id="btn-refresh-cloud" class="btn" type="button">刷新</button>
-            <span class="muted">已录入的实测队伍（绝对可信，按主C分组）</span>
+            <span class="muted">实测队伍（绝对可信）</span>
           </div>
         </div>
         <div class="manual-add-row">
           <div class="manual-slots">
-            <button type="button" class="manual-slot" id="manual-slot-1" title="点已选队员可取消"><span class="manual-slot-ph">队员1</span></button>
-            <button type="button" class="manual-slot" id="manual-slot-2" title="点已选队员可取消"><span class="manual-slot-ph">队员2</span></button>
-            <button type="button" class="manual-slot" id="manual-slot-3" title="点已选队员可取消"><span class="manual-slot-ph">队员3</span></button>
+            <button type="button" class="manual-slot" id="manual-slot-1"><span class="manual-slot-ph">队员1</span></button>
+            <button type="button" class="manual-slot" id="manual-slot-2"><span class="manual-slot-ph">队员2</span></button>
+            <button type="button" class="manual-slot" id="manual-slot-3"><span class="manual-slot-ph">队员3</span></button>
           </div>
           <input type="number" id="manual-team-score" class="pool-search" placeholder="分数或万DPS（如 5200 或 9.1）" min="0" step="any" inputmode="decimal" />
           <button id="btn-manual-add-team" class="btn" type="button">上传单队分数</button>
@@ -269,7 +268,7 @@
           <button type="button" id="btn-manual-pool-toggle" class="btn btn-sm">展开全部</button>
         </div>
         <div class="manual-pool" id="manual-team-pool"></div>
-        <p class="muted" id="manual-add-status">从下面头像里点选 3 名队员（按强度排序，点已选队员可取消），再填分数/DPS 点上传。分数 ≥100 按结算分、&lt;100 按 0+1 万 DPS。</p>
+        <p class="muted" id="manual-add-status">分数 ≥100 按结算分、&lt;100 按 0+1 万 DPS。</p>
         <div id="team-manual-list"></div>
       </div>
       <div class="card">
@@ -283,7 +282,7 @@
             <button id="btn-batch-weird" class="btn danger" type="button" title="把勾选的队伍批量标记为猎奇并删除">批量标记猎奇（已选 <span id="weird-count">0</span>）</button>
           </div>
         </div>
-        <p class="muted">内置/参考的预测分数，按主C分组（默认折叠，点击展开）。勾选队伍前的复选框，再点「批量标记猎奇」即可把它们从预设表移除。</p>
+        <p class="muted">按主C分组，默认折叠。勾选后点「批量标记猎奇」移除。</p>
         <div id="team-table-summary" class="muted"></div>
         <div id="team-table-groups" class="team-table-groups"></div>
       </div>
