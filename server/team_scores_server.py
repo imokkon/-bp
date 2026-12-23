@@ -69,19 +69,24 @@ def _cleanup_matches():
             MATCHES.pop(k, None)
 
 
-def match_join():
+def match_join(client_id=''):
     """自动匹配：有等待中的对局就加入成为 B，否则新建成为 A。返回 (match, side)。"""
+    client_id = (client_id or '').strip()
     _cleanup_matches()
     with MATCH_LOCK:
         waiting = next((m for m in MATCHES.values() if not m['players']['B'] and not m['finished']), None)
         if waiting:
+            if client_id and client_id == waiting.get('clientA'):
+                raise ValueError('不能和自己对战')
             waiting['players']['B'] = True
+            waiting['clientB'] = client_id
             waiting['updatedAt'] = _now_ms()
             return waiting, 'B'
         mid = uuid.uuid4().hex[:12]
         m = {
             'id': mid,
             'players': {'A': True, 'B': False},
+            'clientA': client_id,
             'moves': [], 'used': [],
             'finished': False, 'winner': None,
             'createdAt': _now_ms(), 'updatedAt': _now_ms(),
@@ -337,12 +342,16 @@ class H(BaseHTTPRequestHandler):
         path = self.path.split('?')[0]
         if path == '/api/match/join':
             try:
-                m, side = match_join()
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): payload = {}
+                m, side = match_join(payload.get('clientId'))
                 out = match_public(m)
                 out['side'] = side
                 self._send(200, json.dumps(out, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             except Exception as e:
-                self._send(500, ('error: ' + str(e)).encode('utf-8'))
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
             return
         if path.startswith('/api/match/') and path.endswith('/move'):
             mid = path[len('/api/match/'):-len('/move')]

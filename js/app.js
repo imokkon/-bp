@@ -699,8 +699,10 @@
       const o = Object.assign({ method: 'GET', headers: {} }, opts || {});
       if (o.body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.body); }
       return fetch(base + path + '?t=' + Date.now(), o).then(function (res) {
-        return res.json().then(function (d) {
-          if (!res.ok) throw new Error((d && d.error) || ('HTTP ' + res.status));
+        return res.text().then(function (txt) {
+          let d = null;
+          try { d = JSON.parse(txt); } catch (e) { d = null; }
+          if (!res.ok) throw new Error((d && d.error) || txt || ('HTTP ' + res.status));
           return d;
         });
       });
@@ -709,7 +711,10 @@
     joinOnlineMatch: function () {
       const self = this;
       const status = $('online-status');
-      this._onlineApi('/api/match/join', { method: 'POST' }).then(function (m) {
+      const btn = $('btn-join-match');
+      if (this.onlineMatch) { if (status) status.textContent = '你已经在匹配/对局中了。'; return; }
+      if (btn) { btn.disabled = true; btn.textContent = '匹配中…'; }
+      this._onlineApi('/api/match/join', { method: 'POST', body: { clientId: this._clientId() } }).then(function (m) {
         self.onlineMatch = m;
         self.onlineSide = m.side;
         self.onlineApplied = 0;
@@ -720,7 +725,21 @@
           if (status) status.textContent = '已匹配，你是 B 方。';
           self._beginOnlineGame();
         }
-      }).catch(function (e) { if (status) status.textContent = '加入失败：' + e.message; });
+      }).catch(function (e) {
+        if (btn) { btn.disabled = false; btn.textContent = '加入对战'; }
+        if (status) status.textContent = '加入失败：' + e.message;
+      });
+    },
+
+    // 每台设备/浏览器的唯一标识（localStorage 持久化），用于防止自己和自己对战
+    _clientId: function () {
+      let id = null;
+      try { id = localStorage.getItem('bp_client_id'); } catch (e) {}
+      if (!id) {
+        id = 'c' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+        try { localStorage.setItem('bp_client_id', id); } catch (e) {}
+      }
+      return id;
     },
 
     _beginOnlineGame: function () {
