@@ -209,19 +209,39 @@
           }
         }
         await Promise.all(Array.from({ length: Math.min(CONCURRENCY, files.length) }, worker));
-        // 写盘
-        let n = 0;
-        for (const item of results) {
-          if (!item) continue;
+        // 预创建目录（按深度，避免并发建目录冲突）
+        const dirs = new Set();
+        results.forEach(function (item) {
+          if (!item) return;
           const parts = item.name.split(/[\\/]/).filter(Boolean);
+          for (let k = 1; k < parts.length; k++) dirs.add(parts.slice(0, k).join('/'));
+        });
+        for (const d of dirs) {
+          const parts = d.split('/');
           let h = dirHandle;
-          for (let i = 0; i < parts.length - 1; i++) h = await h.getDirectoryHandle(parts[i], { create: true });
-          const fh = await h.getFileHandle(parts[parts.length - 1], { create: true });
-          const w = await fh.createWritable();
-          await w.write(item.data);
-          await w.close();
-          n++;
+          for (const p of parts) h = await h.getDirectoryHandle(p, { create: true });
         }
+        // 并发写盘
+        let n = 0;
+        let wnext = 0;
+        async function wworker() {
+          while (true) {
+            const i = wnext;
+            wnext++;
+            if (i >= results.length) break;
+            const item = results[i];
+            if (!item) continue;
+            const parts = item.name.split(/[\\/]/).filter(Boolean);
+            let h = dirHandle;
+            for (let k = 0; k < parts.length - 1; k++) h = await h.getDirectoryHandle(parts[k], { create: true });
+            const fh = await h.getFileHandle(parts[parts.length - 1], { create: true });
+            const w = await fh.createWritable();
+            await w.write(item.data);
+            await w.close();
+            n++;
+          }
+        }
+        await Promise.all(Array.from({ length: 8 }, wworker));
         if (btn) { btn.textContent = '更新完成，请刷新'; btn.disabled = true; }
         alert('更新完成（' + n + ' 个文件已覆盖），请刷新页面或重新打开 bp模拟.html。');
       }).catch(function (e) {
