@@ -5,13 +5,113 @@ GET  /health            -> ok
 GET  /team_scores.csv   -> 当前 CSV（CORS: *）
 POST /api/team_scores   -> 请求体为 CSV（key,members,dps,score,source,updatedAt）；与现有数据按 key 合并（新 updatedAt 优先），返回合并后 CSV
 """
-import os, csv, io, time, json
+import os, csv, io, time, json, uuid, threading, secrets
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DATA_DIR = os.environ.get('BP_DATA_DIR', '/opt/your_app/data')
 CSV_PATH = os.path.join(DATA_DIR, 'team_scores.csv')
 RECORDS_PATH = os.path.join(DATA_DIR, 'bp_records.json')
 BLACKLIST_PATH = os.path.join(DATA_DIR, 'team_blacklist.json')
+
+# ---------- 线上双人 BP 对战（房间码 + 轮询） ----------
+MATCHES = {}
+MATCH_LOCK = threading.Lock()
+CODE_CHARS = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'  # 去掉易混淆的 I L O 0 1
+DRAFT_STEPS = [
+    ('A', 'ban'), ('B', 'ban'), ('A', 'ban'), ('B', 'ban'),
+    ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'),
+    ('B', 'ban'), ('A', 'ban'), ('B', 'ban'), ('A', 'ban'),
+    ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'), ('B', 'pick'), ('A', 'pick'), ('A', 'pick'), ('B', 'pick'),
+]
+MATCH_TTL_SEC = 3600  # 1 小时未活动的对局自动清理
+
+
+def _now_ms():
+    return int(time.time() * 1000)
+
+
+def gen_code():
+    for _ in range(100):
+        c = ''.join(secrets.choice(CODE_CHARS) for _ in range(6))
+        with MATCH_LOCK:
+            if not any(m.get('code') == c for m in MATCHES.values()):
+                return c
+    return ''.join(secrets.choice(CODE_CHARS) for _ in range(6))
+
+
+def match_public(m):
+    return {
+        'id': m['id'], 'code': m['code'],
+        'players': m['players'], 'moves': m['moves'], 'used': m['used'],
+        'finished': m['finished'], 'winner': m['winner'],
+        'createdAt': m['createdAt'], 'updatedAt': m['updatedAt'],
+        'stepIndex': len(m['moves']),
+    }
+
+
+def _cleanup_matches():
+    now = _now_ms()
+    with MATCH_LOCK:
+        stale = [k for k, m in MATCHES.items() if now - m['updatedAt'] > MATCH_TTL_SEC * 1000]
+        for k in stale:
+            MATCHES.pop(k, None)
+
+
+def create_match():
+    _cleanup_matches()
+    mid = uuid.uuid4().hex[:12]
+    m = {
+        'id': mid, 'code': gen_code(),
+        'players': {'A': True, 'B': False},
+        'moves': [], 'used': [],
+        'finished': False, 'winner': None,
+        'createdAt': _now_ms(), 'updatedAt': _now_ms(),
+    }
+    with MATCH_LOCK:
+        MATCHES[mid] = m
+    return m
+
+
+def join_match(code):
+    code = (code or '').strip().upper()
+    with MATCH_LOCK:
+        m = next((x for x in MATCHES.values() if x['code'] == code), None)
+    if not m:
+        raise ValueError('房间码不存在')
+    if m['finished']:
+        raise ValueError('该对局已结束')
+    with MATCH_LOCK:
+        if m['players']['B']:
+            raise ValueError('该房间已满')
+        m['players']['B'] = True
+        m['updatedAt'] = _now_ms()
+    return m
+
+
+def match_move(mid, side, name):
+    name = (name or '').strip()
+    with MATCH_LOCK:
+        m = MATCHES.get(mid)
+        if not m:
+            raise ValueError('对局不存在')
+        if m['finished']:
+            raise ValueError('对局已结束')
+        idx = len(m['moves'])
+        if idx >= len(DRAFT_STEPS):
+            raise ValueError('对局已结束')
+        exp_side, exp_action = DRAFT_STEPS[idx]
+        if side != exp_side:
+            raise ValueError('还没轮到你')
+        if not name:
+            raise ValueError('角色名为空')
+        if name in m['used']:
+            raise ValueError('该角色已被禁选')
+        m['moves'].append({'step': idx, 'side': side, 'action': exp_action, 'name': name})
+        m['used'].append(name)
+        m['updatedAt'] = _now_ms()
+        if len(m['moves']) >= len(DRAFT_STEPS):
+            m['finished'] = True
+    return m
 PORT = int(os.environ.get('BP_PORT', '18080'))
 HEADER = ['key', 'members', 'dps', 'score', 'source', 'updatedAt']
 
@@ -188,9 +288,47 @@ class H(BaseHTTPRequestHandler):
         elif path == '/team_blacklist.json':
             obj = load_blacklist()
             self._send(200, json.dumps(obj, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+        elif path.startswith('/api/match/'):
+            mid = path[len('/api/match/'):]
+            with MATCH_LOCK:
+                m = MATCHES.get(mid)
+            if m:
+                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            else:
+                self._send(404, b'not found')
         else: self._send(404, b'not found')
     def do_POST(self):
         path = self.path.split('?')[0]
+        if path == '/api/match':
+            try:
+                m = create_match()
+                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(500, ('error: ' + str(e)).encode('utf-8'))
+            return
+        if path == '/api/match/join':
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): raise ValueError('payload must be object')
+                m = join_match(payload.get('code'))
+                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
+        if path.startswith('/api/match/') and path.endswith('/move'):
+            mid = path[len('/api/match/'):-len('/move')]
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): raise ValueError('payload must be object')
+                m = match_move(mid, payload.get('side'), payload.get('name'))
+                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
         if path == '/api/team_blacklist':
             try:
                 n = int(self.headers.get('Content-Length') or '0')

@@ -119,6 +119,10 @@
     manualPicks: [],
     manualPoolExpanded: false,
     poolExpanded: false,
+    onlineMatch: null,
+    onlineSide: null,
+    onlineTimer: null,
+    onlineApplied: 0,
 
     _initialized: false,
 
@@ -181,6 +185,11 @@
       $('btn-start').addEventListener('click', function () {
         const modeSel = document.querySelector('input[name="play-mode"]:checked');
         const mode = modeSel ? modeSel.value : 'human';
+        if (mode === 'online') {
+          const st = $('online-status');
+          if (st) st.textContent = '请先点「创建房间」或输入房间码点「加入房间」。';
+          return;
+        }
         const sel = document.querySelector('input[name="human-side"]:checked');
         self.startGame(sel ? sel.value : 'A', mode);
       });
@@ -188,10 +197,14 @@
         r.addEventListener('change', function () {
           const val = document.querySelector('input[name="play-mode"]:checked').value;
           const isHuman = val === 'human';
+          const isOnline = val === 'online';
           if ($('side-choice')) $('side-choice').style.display = isHuman ? '' : 'none';
-          if ($('btn-start')) $('btn-start').textContent = isHuman ? '开始 BP' : (val === 'pvp' ? '开始双人 BP' : '开始 AI 对局');
+          if ($('online-choice')) $('online-choice').hidden = !isOnline;
+          if ($('btn-start')) $('btn-start').textContent = isHuman ? '开始 BP' : (val === 'pvp' ? '开始双人 BP' : (isOnline ? '开始线上对战' : '开始 AI 对局'));
         });
       });
+      $('btn-create-room').addEventListener('click', function () { self.createOnlineRoom(); });
+      $('btn-join-room').addEventListener('click', function () { self.joinOnlineRoom(); });
       $('pool-filters').addEventListener('click', function (ev) {
         const btn = ev.target.closest ? ev.target.closest('#btn-pool-toggle') : null;
         if (!btn) return;
@@ -540,6 +553,7 @@
     humanMove: function (name) {
       if (this.mode === 'aivai') return false;
       if (!this.draft || this.draft.finished) return false;
+      if (this.mode === 'online') return this.onlineMove(name);
       const act = this.draft.getNextAction();
       if (!act) return false;
       if (this.mode === 'human' && act.side !== this.humanSide) return false;
@@ -553,12 +567,123 @@
       return true;
     },
 
+    // ================= 线上双人 BP（房间码 + 轮询） =================
+    _onlineApi: function (path, opts) {
+      const base = this.cloud ? this.cloud.baseUrl : 'http://your.server.example:18080';
+      const o = Object.assign({ method: 'GET', headers: {} }, opts || {});
+      if (o.body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.body); }
+      return fetch(base + path + '?t=' + Date.now(), o).then(function (res) {
+        return res.json().then(function (d) {
+          if (!res.ok) throw new Error((d && d.error) || ('HTTP ' + res.status));
+          return d;
+        });
+      });
+    },
+
+    createOnlineRoom: function () {
+      const self = this;
+      const status = $('online-status');
+      this._onlineApi('/api/match', { method: 'POST' }).then(function (m) {
+        self.onlineMatch = m;
+        self.onlineSide = 'A';
+        self.onlineApplied = 0;
+        if (status) status.textContent = '房间已创建，房间码：' + m.code + '（把房间码发给对方，等待加入…）';
+        self._startOnlinePolling();
+      }).catch(function (e) { if (status) status.textContent = '创建失败：' + e.message; });
+    },
+
+    joinOnlineRoom: function () {
+      const self = this;
+      const status = $('online-status');
+      const code = ($('room-code').value || '').trim().toUpperCase();
+      if (!code) { if (status) status.textContent = '请输入房间码。'; return; }
+      this._onlineApi('/api/match/join', { method: 'POST', body: { code: code } }).then(function (m) {
+        self.onlineMatch = m;
+        self.onlineSide = 'B';
+        self.onlineApplied = 0;
+        if (status) status.textContent = '已加入房间 ' + m.code + '，你是 B 方。';
+        self._beginOnlineGame();
+      }).catch(function (e) { if (status) status.textContent = '加入失败：' + e.message; });
+    },
+
+    _beginOnlineGame: function () {
+      this.mode = 'online';
+      this.draft = new Rules.DraftState();
+      this.result = null;
+      this.pendingRecord = null;
+      this.savedRecordId = null;
+      this.currentTop5 = [];
+      this.top5Log = [];
+      this.builders = null;
+      this.manualResults = { A: null, B: null };
+      this.currentWinProbA = null;
+      $('setup-panel').hidden = true;
+      $('draft-panel').hidden = false;
+      $('result-panel').hidden = true;
+      $('record-note').value = '';
+      if ($('save-status')) $('save-status').textContent = '';
+      this.renderDraft();
+      this._startOnlinePolling();
+    },
+
+    _startOnlinePolling: function () {
+      const self = this;
+      if (this.onlineTimer) clearInterval(this.onlineTimer);
+      this.onlineTimer = setInterval(function () { self._pollOnlineMatch(); }, 1200);
+      this._pollOnlineMatch();
+    },
+
+    _stopOnlinePolling: function () {
+      if (this.onlineTimer) { clearInterval(this.onlineTimer); this.onlineTimer = null; }
+    },
+
+    _pollOnlineMatch: function () {
+      const self = this;
+      if (!this.onlineMatch) return;
+      this._onlineApi('/api/match/' + this.onlineMatch.id).then(function (m) {
+        self.onlineMatch = m;
+        if (!m.players.A || !m.players.B) {
+          const status = $('online-status');
+          if (status) status.textContent = '房间码：' + m.code + '（等待对方加入…）';
+          return;
+        }
+        if (self.mode !== 'online' || !self.draft) { self._beginOnlineGame(); return; }
+        while (self.onlineApplied < m.moves.length) {
+          self.draft.apply(m.moves[self.onlineApplied].name);
+          self.onlineApplied++;
+        }
+        if (m.finished || self.draft.finished) { self._stopOnlinePolling(); self.finishGame(); return; }
+        self.renderDraft();
+      }).catch(function () { /* 轮询失败静默 */ });
+    },
+
+    onlineMove: function (name) {
+      const self = this;
+      if (!this.onlineMatch) return false;
+      const act = this.draft.getNextAction();
+      if (!act || act.side !== this.onlineSide) return false;
+      if (!this.draft.isValidMove(name)) return false;
+      this._onlineApi('/api/match/' + this.onlineMatch.id + '/move', { method: 'POST', body: { side: this.onlineSide, name: name } }).then(function (m) {
+        self.onlineMatch = m;
+        while (self.onlineApplied < m.moves.length) {
+          self.draft.apply(m.moves[self.onlineApplied].name);
+          self.onlineApplied++;
+        }
+        if (m.finished || self.draft.finished) { self._stopOnlinePolling(); self.finishGame(); }
+        else self.renderDraft();
+      }).catch(function (e) {
+        const st = $('save-status');
+        if (st) st.textContent = '落子失败：' + e.message;
+      });
+      return true;
+    },
+
     _updateDraftSideButtons: function () {
       const undoBtn = $('btn-undo-draft');
       const restartBtn = $('btn-restart-draft');
       if (undoBtn) {
         const hasHist = !!(this.draft && this.draft.history && this.draft.history.length > 0);
-        const canUndo = hasHist && this.mode !== 'aivai';
+        const canUndo = hasHist && this.mode !== 'aivai' && this.mode !== 'online';
         undoBtn.disabled = !canUndo;
         undoBtn.title = this.mode === 'aivai' ? 'AI vs AI 自动对局不支持撤回，请使用重开' : (canUndo ? '撤回上一步（人机模式会同时撤回之后 AI 的应对）' : '当前没有可撤回的操作');
       }
@@ -569,7 +694,7 @@
     },
 
     undoLastMove: function () {
-      if (!this.draft || this.mode === 'aivai') return false;
+      if (!this.draft || this.mode === 'aivai' || this.mode === 'online') return false;
       const hist = this.draft.history.slice();
       if (!hist.length) return false;
       let keep = hist.length - 1;
@@ -646,7 +771,7 @@
       if (!this.draft) return;
       const act = this.draft.getNextAction();
       if (!act) return;
-      const isHumanTurn = this.mode === 'pvp' ? true : (this.mode === 'human' && act.side === this.humanSide);
+      const isHumanTurn = this._isHumanTurn();
       const isBan = act.action === 'ban';
       const phaseCls = isBan ? 'phase-ban' : 'phase-pick';
       const sideCls = 'turn-' + act.side;
@@ -691,11 +816,13 @@
       $('status-action').className = 'status-action ' + (isBan ? 'ban' : 'pick') + ' side-' + act.side;
       $('status-turn').textContent = this.mode === 'aivai' ? 'AI 对局（自动演示）' :
         (this.mode === 'pvp' ? ('双人 BP：轮到 ' + act.side + ' 方') :
-          (isHumanTurn ? ('你的回合（' + this.humanSide + '）') : ('AI 回合（' + this.aiSide + '）')));
+          (this.mode === 'online' ? (isHumanTurn ? ('你的回合（' + this.onlineSide + ' 方）') : ('等待对方（' + act.side + ' 方）')) :
+            (isHumanTurn ? ('你的回合（' + this.humanSide + '）') : ('AI 回合（' + this.aiSide + '）'))));
       $('status-turn').classList.toggle('human', isHumanTurn);
       const roleTxt = function (self, side) {
         if (self.mode === 'aivai') return 'AI';
         if (self.mode === 'pvp') return '玩家' + side;
+        if (self.mode === 'online') return self.onlineSide === side ? ('你（' + side + '）') : ('对方（' + side + '）');
         return self.humanSide === side ? '你' : 'AI';
       };
       $('side-a-role').textContent = roleTxt(this, 'A');
@@ -763,6 +890,7 @@
       const act = this.draft.getNextAction();
       if (!act) return false;
       if (this.mode === 'pvp') return true;
+      if (this.mode === 'online') return act.side === this.onlineSide;
       return this.mode === 'human' && act.side === this.humanSide;
     },
 
@@ -802,6 +930,7 @@
       const actWord = curIsBan ? '禁用（BAN）' : '选择（PICK）';
       if (this.mode === 'aivai') $('pool-hint').textContent = 'AI vs AI 自动模拟中（角色池仅供查看）';
       else if (this.mode === 'pvp') $('pool-hint').textContent = '双人 BP：轮到 ' + curAct.side + ' 方 ' + actWord + ' — 点击角色' + (curIsBan ? '将其禁用' : '将其选入');
+      else if (this.mode === 'online') $('pool-hint').textContent = isHumanTurn ? ('轮到你（' + this.onlineSide + ' 方）：' + actWord + ' — 点击角色' + (curIsBan ? '将其禁用' : '将其选入')) : ('等待对方（' + curAct.side + ' 方）' + (curIsBan ? '禁用' : '选择') + '…');
       else $('pool-hint').textContent = isHumanTurn ? ('轮到你：' + actWord + ' — 点击角色' + (curIsBan ? '将其禁用' : '将其选入')) : ('等待 AI ' + (curIsBan ? '禁用' : '选择') + '…');
     },
 
@@ -983,7 +1112,7 @@
       if (!el || !this.builders || !this.draft) return;
       const st = this.builders[side];
       const mr = this.manualResults[side];
-      const modeRole = this.mode === 'aivai' ? 'AI' : (this.mode === 'pvp' ? ('玩家' + side) : (this.humanSide === side ? '你' : 'AI'));
+      const modeRole = this.mode === 'aivai' ? 'AI' : (this.mode === 'pvp' ? ('玩家' + side) : (this.mode === 'online' ? (this.onlineSide === side ? '你' : '对方') : (this.humanSide === side ? '你' : 'AI')));
       const inputs = st.scoreInputs || ['', '', ''];
       let html = '<div class="builder-head">' +
         '<div><strong>' + side + ' · ' + modeRole + '</strong> <span class="muted">9 名已选角色：把头像拖到下方队伍，或点击头像再点击目标位置</span></div>' +
@@ -1037,7 +1166,7 @@
       const a = this.manualResults.A, b = this.manualResults.B;
       const complete = !!(a && b);
       const wp = complete ? this.currentWinProbA : null;
-      $('result-sub').textContent = (this.mode === 'pvp' ? '双人 BP 对局' : (this.mode === 'aivai' ? 'AI vs AI 对局' : ('你执掌 ' + this.humanSide))) +
+      $('result-sub').textContent = (this.mode === 'pvp' ? '双人 BP 对局' : (this.mode === 'online' ? ('线上双人 BP 对局（你执掌 ' + this.onlineSide + ' 方）') : (this.mode === 'aivai' ? 'AI vs AI 对局' : ('你执掌 ' + this.humanSide)))) +
         (complete ? (' · 模型估算胜率 A ' + (wp * 100).toFixed(1) + '%') : ' · 请先完成双方组队');
       const sideCard = function (side) {
         const mr = this.manualResults[side];
