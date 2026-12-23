@@ -783,6 +783,8 @@
         return true;
       });
       filtered.sort(function (a, b) {
+        if (a.name === '安娜') return -1;
+        if (b.name === '安娜') return 1;
         const sa = App.model.charBestDps(a.name), sb = App.model.charBestDps(b.name);
         if (sa !== sb) return sb - sa;
         return a.name.localeCompare(b.name, 'zh');
@@ -1447,6 +1449,8 @@
         return !c.removed; // 已删除的角色不显示
       });
       list.sort(function (a, b) {
+        if (a.name === '安娜') return -1;
+        if (b.name === '安娜') return 1;
         const sa = App.model.charBestDps(a.name), sb = App.model.charBestDps(b.name);
         if (sa !== sb) return sb - sa;
         return a.name.localeCompare(b.name, 'zh');
