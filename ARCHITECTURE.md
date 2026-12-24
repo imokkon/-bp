@@ -43,7 +43,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - BP 记录（含删除墓碑）、权重覆盖、队伍分数覆盖、**队伍分数删除墓碑**、黑名单、举报
 
 ### js/cloud.js —— 云端同步
-- `DEFAULT_BASE = 'http://your.server.example:18080'`
+- `DEFAULT_BASE`：客户端默认云端地址（见 `js/cloud.js`；公开文档不写具体地址，部署时改这里即可）
 - `pull/push`：队伍分数 CSV（`key,members,dps,score,source,updatedAt`，**`dps<0` = 删除墓碑**）
 - `pullRecords/pushRecords`：BP 记录 JSON（id + updatedAt 合并，deleted 墓碑）
 
@@ -78,7 +78,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - **线上双人 BP**：`POST /api/match/join`（自动匹配：有等待房就加入成 B，否则新建成 A）、`GET /api/match/{id}?side=`（轮询 + 心跳）、`POST /api/match/{id}/pref`（选边：`seat` + `pref`；同选则服务器掷骰子，大的后手 B）、`POST /api/match/{id}/move`、`/undo`（只能撤自己上一手）、`/restart`、`/finish`（按最终 side 映射座位记胜负）
 - **用户账号/战绩**：`users.json`（clientId → name/avatar/wins/losses）
 - **热更新**：`GET /version.json`、`GET /update/manifest.json`、`GET /update/{file}`、`GET /bp.zip`（从 `bp.zip` 读缓存后逐文件下发）
-- 环境变量 `BP_PORT`（默认 18080）、`BP_DATA_DIR`（默认 /opt/your_app/data）
+- 环境变量 `BP_PORT`（默认 18080）、`BP_DATA_DIR`（部署目录下的 data 目录）
 
 ## 2. 核心概念
 
@@ -97,7 +97,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
    - `version.json` 里 `{"version": "0.0x"}`
 2. 打包：`node scripts/build_zip.js`（产出 staging，再用 PowerShell `Compress-Archive` 压成 `猫娘bp.zip`）。
 3. `git add -A && git commit && git push origin main`。
-4. scp 上传 `猫娘bp.zip` 和 `version.json` 到服务器 `/opt/your_app/`，重启服务。客户端打开时拉 `/version.json` 发现版本不一致就提示一键更新，从 `/update/*` 覆盖本地。
+4. 用私密部署方式上传 `猫娘bp.zip` 和 `version.json` 到服务器部署目录并重启服务（真实服务器地址、SSH 用户/密钥与命令见本地 `DEPLOY.local.md`，该文件已 gitignore）。客户端打开时拉 `/version.json` 发现版本不一致就提示一键更新，从 `/update/*` 覆盖本地。
 
 ## 4. 常见坑（都踩过）
 
@@ -108,8 +108,9 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 
 ## 5. 服务器
 
-- 阿里云 `your.server.example`，SSH `deploy@your.server.example`（`~/.ssh/your_deploy_key`，passwordless sudo）。
-- 部署：systemd 服务 `wuwa-bp`，文件在 `/opt/your_app/`（属 root，先 scp 到 `/tmp` 再 `sudo install -m 644` 覆盖，再 `sudo systemctl restart wuwa-bp`）。
-- 数据文件：`/opt/your_app/data/team_scores.csv`（队伍分数）、`bp_records.json`（BP 记录）、`users.json`（用户昵称/头像/胜场/负场）。
-- 热更新文件：`/opt/your_app/bp.zip`（更新包，服务端缓存后逐文件下发）、`/opt/your_app/version.json`（最新版本号）。
+- 公开仓库不记录真实服务器 IP、SSH 用户名、密钥路径或本机目录；部署前请把实际值写在本地 `DEPLOY.local.md`（已 gitignore，绝不提交/发给别人）。
+- 通用部署方式：代码上传到部署目录，用 systemd 服务运行（示例见 `server/README.md`）；更新 `server/team_scores_server.py` 后需重启服务，只换 `bp.zip`/`version.json` 会自动刷新热更新缓存。
+- 数据文件：`data/team_scores.csv`（队伍分数）、`bp_records.json`（BP 记录）、`users.json`（用户昵称/头像/胜场/负场）、`team_blacklist.json`（队伍黑名单）。
+- 热更新文件：部署目录下的 `bp.zip`（更新包，服务端缓存后逐文件下发）、`version.json`（最新版本号）。
 - 线上对局状态在内存 `MATCHES`（单进程，重启即清，靠心跳 60 秒清理掉线房；测试可用 `MATCH_TTL_SEC` 覆盖）。
+- 安全提示：客户端要直连云端，所以云端地址必然出现在前端 JS/发布包中，不能当作秘密；防护应放在服务端（SSH 仅密钥登录、关闭密码登录、限制 SSH 来源 IP/端口、安全组只开放必要端口、考虑 HTTPS/反向代理/写入鉴权与限流）。公开 git 历史里仍保留旧文档中的地址/SSH 用户名，如担心请换 SSH 密钥并收紧访问。

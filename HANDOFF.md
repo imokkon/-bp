@@ -7,12 +7,13 @@
 
 ## 1. 当前状态（截至 2026-12-24）
 
-- **版本**：`0.15`（0.01/0.02 递进制）。产品名「猫娘BP 模拟器」，仓库 `https://github.com/imokkon/-bp`（main 分支）。
+- **版本**：`0.16`（0.01/0.02 递进制）。产品名「猫娘BP 模拟器」，仓库 `https://github.com/imokkon/-bp`（main 分支）。
   - 0.10（另一台设备）修复热更新时安装目录被改名/移动导致 `NotFoundError`：自动清除失效目录句柄并提示重新选目录。
   - 0.11 线上匹配后先手/后手自选 + 掷骰子；0.12 仓库排布清理 + 指引通俗化 + 应用内帮助页更新。
   - 0.13（另一台设备合并）version.json 加 `note` 公告字段 + 更新横幅手动下载 `bp.zip` 按钮 + `/bp.zip` 下载响应头。
   - 0.14 用内置 363 支队伍分数表完成首轮角色基础权重（base）重训：加权岭回归（λ=1、默认 4000 分队伍权重 0.2、高置信队 1.5、5 折交叉验证），验证集 R²=0.522 / RMSE=1.014 万 DPS；主C识别准确率 87.9% → 89.8%；52 名角色 base 已写回 js/data.js。新增 `scripts/train_ai_weights.js` 与 `tests/train_weights.test.js`。
-  - 0.15（本次）环境/算分口径重做（详见 `ENVIRONMENT.md`）：高抗按材料 40%（逆抗 0.75，不再 0.5）；保守加权抗性（单C只主C、双C按实测占比/65-35、核心奶妈不当主C、千咲/穗穗/达妮娅自身无视不外溢、菲比全队减抗）；四 Buff 按伤害占比折减公式（43 至少 1.20，44/45/46 按 C 口径）；接入 `RAW.team_env`（363 队成员/技能/声骸/聚爆占比 + 角色增益倍率，来自 240 份 wuwacalc 明细与原型映射）；接入 `nt20.roles` 13 条角色增益估算；双下一位拐冲突 0.88 折扣；AI 候选排序使用环境校正 `_pickDps`；非法/未收录队固定中性 3000 不乘环境且禁止上传正常分数；修正莉莉 unison、清宵/陆·赫斯 pojun、4 个误标 electro、丽贝卡 negative、长离/灯灯 is_main；新增 `ENVIRONMENT.md`。`矩阵信息.jpeg` 是旧 cycle9+新角色表混合图，不采用。
+  - 0.15 环境/算分口径重做（详见 `ENVIRONMENT.md`）：高抗按材料 40%（逆抗 0.75，不再 0.5）；保守加权抗性（单C只主C、双C按实测占比/65-35、核心奶妈不当主C、千咲/穗穗/达妮娅自身无视不外溢、菲比全队减抗）；四 Buff 按伤害占比折减公式（43 至少 1.20，44/45/46 按 C 口径）；接入 `RAW.team_env`（363 队成员/技能/声骸/聚爆占比 + 角色增益倍率，来自 240 份 wuwacalc 明细与原型映射）；接入 `nt20.roles` 13 条角色增益估算；双下一位拐冲突 0.88 折扣；AI 候选排序使用环境校正 `_pickDps`；非法/未收录队固定中性 3000 不乘环境且禁止上传正常分数；修正莉莉 unison、清宵/陆·赫斯 pojun、4 个误标 electro、丽贝卡 negative、长离/灯灯 is_main；新增 `ENVIRONMENT.md`。`矩阵信息.jpeg` 是旧 cycle9+新角色表混合图，不采用。
+  - 0.16（本次）公开文档与仓库脱敏：移除 README/使用说明/server README/ARCHITECTURE/HANDOFF/应用内提示里的真实服务器 IP、SSH 用户名、密钥路径、本机目录与代理路径；真实部署信息移到本地 `DEPLOY.local.md`（已 gitignore，不入库）；`app.js` 统一读取 `Cloud.DEFAULT_BASE` 且错误提示不再暴露 IP/代理工具；`tests/ui.test.js` 动态读取 `DEFAULT_BASE`；runtime 仅 `js/cloud.js` 保留客户端必需的默认地址（不可当秘密，安全靠服务端 SSH/防火墙/鉴权）。
 - **规则**：各禁 4 选 9（26 步蛇形），2 体力通奶（白芷/维里奈/守岸人/卜灵/莫宁/穗穗）可进两队。蛇形顺序（A/B 为游戏最终 side）：
   `1A禁 2B禁 3A禁 4B禁 5A选 6B选 7B选 8A选 9A选 10B选 11B选 12A选 13A选 14B选 15B禁 16A禁 17A禁 18B禁 19B选 20A选 21A选 22B选 23B选 24A选 25A选 26B选`。
 - **矩阵**：S3P1（第10期），BOSS 无常凶鹭/海维夏/飞廉之猩/天演溯心/矩阵奇藏，胜率斜率 k=4。
@@ -48,11 +49,11 @@
 
 ## 3. 已知问题 / 风险
 
-- **GitHub 访问**：直连常超时/被重置；可开 proxy-tool（`<proxy-tool>`，混合端口 `127.0.0.1:<proxy_port>`）后 `HTTPS_PROXY=http://127.0.0.1:<proxy_port> git fetch/push`。系统代理开启会拖慢本机访问 `your.server.example`。
-- **服务器访问**：SSH `deploy@your.server.example` 用 `~/.ssh/your_deploy_key`（passwordless sudo），服务 systemd `wuwa-bp`，文件 `/opt/your_app/team_scores_server.py`、`/opt/your_app/bp.zip`、`/opt/your_app/version.json`，数据 `/opt/your_app/data/`。`/opt/your_app` 属 root，上传需先 scp 到 `/tmp` 再 `sudo install`/`sudo mv`；重启：`sudo systemctl restart wuwa-bp`。
+- **GitHub 访问**：直连可能超时/被重置；本机代理配置见私密 `DEPLOY.local.md`（不入库），使用时注意不要把代理配置写进公开文档。访问云端服务器时不要走系统代理（curl 用 `--noproxy '*'`）。
+- **服务器访问（脱敏）**：真实服务器 IP/端口、SSH 用户与密钥、部署目录、systemd 服务名和部署命令统一记在本地 `DEPLOY.local.md`（已 gitignore，绝不提交）；公开文档只保留通用流程与占位符。客户端直连地址在 `js/cloud.js` 的 `DEFAULT_BASE`，是公开配置而非秘密，安全防护靠 SSH 仅密钥登录/限制来源/安全组/HTTPS/鉴权。
+- **历史提交提示**：脱敏只改了最新文件，旧 git 提交里仍包含旧文档的地址与 SSH 用户名；如担心请轮换 SSH 密钥、限制 SSH 来源/端口；是否需要重写 git 历史需单独确认。
 - **file:// 下 localStorage 跨目录共享**：Chrome 所有 file:// 页面共用一个 localStorage（同一个 `bp_client_id`），自测双人线上需两个不同浏览器/用户配置，否则提示「不能和自己对战」。
-- **测试残留目录**：`<local_path>`、`<local_path>`、`<local_path>` 等智能体残留（自动删除被安全检查拦了，可手动删）。
-- **本地项目路径**：`<project_dir>`；下载/人工队分数放 `<project_dir>\猫娘bp\分数档案\`（v0.01 递增）；预测总表 `预测队伍分数总表.csv` 放工作目录根。不要再往 C 盘塞文件。
+- **本地目录约定**：下载/人工队分数按 v0.01 递增存到本地分数档案目录，预测总表 CSV 放工作目录根；不要往 C 盘塞文件（具体本地路径见 `DEPLOY.local.md`）。
 
 ## 4. 关键决策记录
 
@@ -69,18 +70,12 @@
 
 ## 5. 发版 / 部署流程
 
-1. 改 `js/app.js` 的 `APP_VERSION` + `version.json`（保持一致），跑全套测试。
+1. 改 `js/app.js` 的 `APP_VERSION` + `version.json`（保持一致），跑全套测试（测试临时目录放工作目录 `output/tmp`，不占 C 盘）。
 2. `node scripts/build_zip.js` 生成 `output/build_staging`，再用 PowerShell `Compress-Archive -Path output\build_staging\* -DestinationPath 猫娘bp.zip -Force` 打根目录 `猫娘bp.zip`。
-3. 更新 `HANDOFF.md`，git commit + push（必要时通过 proxy-tool 代理；拉取前先 fetch/rebase，避免覆盖另一台设备的提交）。
-4. 部署服务器（脚本有改动时也要传）：
-   - `scp -i ~/.ssh/your_deploy_key <file> deploy@your.server.example:/tmp/...`
-   - `ssh -i ~/.ssh/your_deploy_key deploy@your.server.example 'sudo install -m 644 /tmp/... /opt/your_app/...'`（脚本、bp.zip、version.json）
-   - `ssh ... 'sudo systemctl restart wuwa-bp'`
-   - curl 验证 `/health`、`/version.json`、`/update/manifest.json`（直连加 `--noproxy '*'`）。
+3. 更新 `HANDOFF.md` / `ENVIRONMENT.md`（如有口径变化），git commit + push；拉取前先 fetch/rebase，避免覆盖另一台设备的提交。
+4. 按本地 `DEPLOY.local.md` 的私密配置部署（脚本有改动时也要传 `team_scores_server.py`；上传 zip/version，必要时重启服务），并用 `/health`、`/version.json`、`/update/manifest.json` 验证。
 
 ## 6. 关键地址速查
 
 - **GitHub**：`https://github.com/imokkon/-bp`（owner imokkon，仓库 `-bp`，分支 main）。
-- **云服务器**：`your.server.example:18080`；生产数据 `/opt/your_app/data/team_scores.csv`、`bp_records.json`、`users.json`、`team_blacklist.json`。
-- **热更新文件**：`/opt/your_app/bp.zip`、`/opt/your_app/version.json`。
-- **本地项目**：`<project_dir>`（启动器 `bp模拟.html` 在根目录）。
+- **云服务器/SSH/部署目录/生产数据/热更新文件/本机代理**：见本地私密 `DEPLOY.local.md`（gitignored，不在公开仓库记录）。

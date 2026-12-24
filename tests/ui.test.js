@@ -8,7 +8,7 @@ const assert = require('assert');
 const { JSDOM, VirtualConsole } = require('jsdom');
 
 const ROOT = path.join(__dirname, '..');
-const API_HOST = 'http://your.server.example:18080';
+const API_HOST = require(path.join(ROOT, 'js', 'cloud.js')).DEFAULT_BASE;
 
 function tick(ms) {
   return new Promise(function (resolve) { setTimeout(resolve, ms == null ? 0 : ms); });
@@ -289,7 +289,7 @@ test('初始化：默认界面、4 种模式、6 个标签页、共享文档/人
   assertNoErrors(ctx);
   // 版本文件与前端版本一致
   const versionFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
-  assert.strictEqual(versionFile.version, '0.15');
+  assert.strictEqual(versionFile.version, '0.16');
   // 启动时的自动云拉取/版本检测走离线 mock，被拦截且不影响界面
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/team_scores.csv') !== -1; }), 'cloud pull should be attempted at init');
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/version.json') !== -1; }), 'update check should be attempted at init');

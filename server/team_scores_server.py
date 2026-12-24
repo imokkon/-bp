@@ -9,7 +9,7 @@ import os, csv, io, time, json, uuid, threading, secrets, zipfile, hashlib
 from urllib.parse import unquote, parse_qs
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
-DATA_DIR = os.environ.get('BP_DATA_DIR', '/opt/your_app/data')
+DATA_DIR = os.environ.get('BP_DATA_DIR', '/opt/your_app/data')  # 生产部署请通过环境变量指定
 CSV_PATH = os.path.join(DATA_DIR, 'team_scores.csv')
 RECORDS_PATH = os.path.join(DATA_DIR, 'bp_records.json')
 BLACKLIST_PATH = os.path.join(DATA_DIR, 'team_blacklist.json')

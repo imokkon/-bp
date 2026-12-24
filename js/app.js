@@ -5,9 +5,10 @@
   const W = window.WuwaBP;
   if (!W) throw new Error('WuwaBP modules failed to load');
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
+  const DEFAULT_CLOUD = (W.Cloud && W.Cloud.DEFAULT_BASE) || '';
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.15';
+  const APP_VERSION = '0.16';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -179,7 +180,7 @@
     // 打开时自动检测是否有新版本（从服务器拉取最新 version.json 对比）
     checkUpdate: function () {
       const self = this;
-      const base = this.cloud ? this.cloud.baseUrl : 'http://your.server.example:18080';
+      const base = this.cloud ? this.cloud.baseUrl : DEFAULT_CLOUD;
       const url = base + '/version.json?t=' + Date.now();
       if (typeof fetch !== 'function') return;
       fetch(url, { cache: 'no-store' }).then(function (res) {
@@ -209,7 +210,7 @@
     // 一键更新：从服务器下载 bp.zip，选安装目录后自动解压覆盖（必须全部文件校验成功才算完成，完成自动刷新）
     doUpdate: function () {
       const self = this;
-      const base = this.cloud ? this.cloud.baseUrl : 'http://your.server.example:18080';
+      const base = this.cloud ? this.cloud.baseUrl : DEFAULT_CLOUD;
       const btn = $('btn-do-update');
       if (btn) { btn.textContent = '下载中…'; btn.disabled = true; }
       (async function () {
@@ -243,7 +244,7 @@
           }
         }
         await Promise.all(Array.from({ length: Math.min(CONCURRENCY, files.length) }, worker));
-        if (failures > 0) throw new Error('有 ' + failures + ' 个文件下载/校验失败（如开着 proxy-tool 代理，请把服务器 your.server.example 加入直连规则后重试）');
+        if (failures > 0) throw new Error('有 ' + failures + ' 个文件下载/校验失败（如开着代理/加速器，请把更新服务器地址加入直连规则或暂时关闭代理后重试）');
         const dirs = new Set();
         results.forEach(function (item) {
           const parts = item.name.split(/[\\/]/).filter(Boolean);
@@ -293,7 +294,7 @@
 
     // 手动下载安装包：直接拉服务器 /bp.zip 触发浏览器下载（自动更新失败时的兜底）
     _manualDownload: function () {
-      const base = this.cloud ? this.cloud.baseUrl : 'http://your.server.example:18080';
+      const base = this.cloud ? this.cloud.baseUrl : DEFAULT_CLOUD;
       const a = document.createElement('a');
       a.href = base + '/bp.zip?t=' + Date.now();
       a.download = '猫娘bp.zip';
@@ -814,7 +815,7 @@
 
     // ================= 线上双人 BP（自动匹配 + 选边 + 轮询） =================
     _onlineApi: function (path, opts) {
-      const base = this.cloud ? this.cloud.baseUrl : 'http://your.server.example:18080';
+      const base = this.cloud ? this.cloud.baseUrl : DEFAULT_CLOUD;
       const o = Object.assign({ method: 'GET', headers: {} }, opts || {});
       if (o.body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.body); }
       const sep = path.indexOf('?') >= 0 ? '&' : '?';

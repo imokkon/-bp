@@ -2,74 +2,96 @@
 
 `team_scores_server.py` 只用 Python 3 标准库，负责云端同步（队伍分数、BP 记录、黑名单）、线上对战匹配和热更新，和网页本体一起部署在同一台服务器上。
 
-## 当前部署信息
+## 部署前提与占位配置
 
-| 项目 | 值 |
-|---|---|
-| 服务器 | 阿里云 `your.server.example` |
-| SSH 登录 | `deploy@your.server.example`，用密钥登录（如 `ssh -i ~/.ssh/your_deploy_key deploy@your.server.example`），可免密 `sudo` |
-| 服务方式 | systemd 服务 `wuwa-bp`（`sudo systemctl restart wuwa-bp`） |
-| 程序目录 | `/opt/your_app` |
-| 监听端口 | `18080`（环境变量 `BP_PORT` 可改） |
-| 数据目录 | `/opt/your_app/data/`（环境变量 `BP_DATA_DIR` 可改） |
+不要把真实服务器 IP、SSH 用户名、密钥路径或本机目录写进公开仓库；下面全部用占位符表示：
 
-`/opt/your_app` 下的文件：
+| 变量 | 示例占位 | 说明 |
+|---|---|---|
+| `SERVER_HOST` | `your.server.example` | 你的服务器公网 IP 或域名 |
+| `SSH_USER` | `deploy` | 有 sudo 权限的部署用户（仅密钥登录） |
+| `SSH_KEY` | `~/.ssh/your_deploy_key` | 本机 SSH 私钥路径 |
+| `INSTALL_DIR` | `/opt/your_app` | 服务端程序与热更新文件目录 |
+| `PORT` | `18080` | 监听端口（环境变量 `BP_PORT`） |
+| `DATA_DIR` | `/opt/your_app/data` | 数据目录（环境变量 `BP_DATA_DIR`） |
+
+服务端用 systemd 管理，示例 unit（`<your-service>.service`）：
+
+```ini
+[Unit]
+Description=Wuwa BP Sync Server
+After=network.target
+
+[Service]
+Type=simple
+WorkingDirectory=/opt/your_app
+Environment=BP_PORT=18080
+Environment=BP_DATA_DIR=/opt/your_app/data
+ExecStart=/usr/bin/python3 /opt/your_app/team_scores_server.py
+Restart=always
+RestartSec=3
+
+[Install]
+WantedBy=multi-user.target
+```
+
+`INSTALL_DIR` 下的文件：
 
 ```
-team_scores_server.py   服务端程序
-bp.zip                  热更新用打包（与仓库里的 猫娘bp.zip 一致）
-version.json            最新版本号（格式 {"version":"0.15"}）
-data/team_scores.csv    队伍实测分数
-data/bp_records.json    BP 记录
+team_scores_server.py    服务端程序
+bp.zip                   热更新包（与仓库里的 猫娘bp.zip 一致）
+version.json             最新版本号（格式 {"version":"0.16"}）
+data/team_scores.csv     队伍实测分数
+data/bp_records.json     BP 记录
 data/team_blacklist.json 队伍黑名单
-data/users.json         线上对战的昵称/头像/胜负
+data/users.json          线上对战昵称/头像/胜负
 ```
 
-注意：线上对战房间只存在内存里，重启服务会清空进行中的房间；普通数据文件会保留。`/opt/your_app` 属于 root，`deploy` 不能直接写入，所以要先传到 `/tmp` 再用 `sudo` 安装。
+注意：线上对战房间只在内存里，重启服务会清空进行中的房间，普通数据文件会保留。若部署目录属 root，先传到 `/tmp` 再用 `sudo install` 安装。
 
-## 更新文件
-
-本地准备好文件后（服务器上已有密钥）：
+## 更新文件（命令示例）
 
 ```bash
-# 1. 先传到 /tmp
-scp -i ~/.ssh/your_deploy_key team_scores_server.py deploy@your.server.example:/tmp/team_scores_server.py
-scp -i ~/.ssh/your_deploy_key 猫娘bp.zip deploy@your.server.example:/tmp/bp.zip
-scp -i ~/.ssh/your_deploy_key version.json deploy@your.server.example:/tmp/version.json
+SERVER_HOST=your.server.example
+SSH_USER=deploy
+SSH_KEY=~/.ssh/your_deploy_key
 
-# 2. 再用 sudo 装到 /opt/your_app
-ssh -i ~/.ssh/your_deploy_key deploy@your.server.example \
+# 1. 先传到 /tmp
+scp -i "$SSH_KEY" server/team_scores_server.py "$SSH_USER@$SERVER_HOST:/tmp/team_scores_server.py"
+scp -i "$SSH_KEY" 猫娘bp.zip "$SSH_USER@$SERVER_HOST:/tmp/bp.zip"
+scp -i "$SSH_KEY" version.json "$SSH_USER@$SERVER_HOST:/tmp/version.json"
+
+# 2. 安装到部署目录（按你的 INSTALL_DIR 调整）
+ssh -i "$SSH_KEY" "$SSH_USER@$SERVER_HOST" \
   'sudo install -m 644 /tmp/team_scores_server.py /opt/your_app/team_scores_server.py && \
    sudo install -m 644 /tmp/bp.zip /opt/your_app/bp.zip && \
    sudo install -m 644 /tmp/version.json /opt/your_app/version.json'
 
-# 3. 重启服务（改了程序文件必须重启；只换 bp.zip / version.json 可省略）
-ssh -i ~/.ssh/your_deploy_key deploy@your.server.example 'sudo systemctl restart wuwa-bp'
+# 3. 改了程序文件后重启服务（只换 bp.zip / version.json 会自动刷新缓存，可省略）
+ssh -i "$SSH_KEY" "$SSH_USER@$SERVER_HOST" 'sudo systemctl restart your-service'
 ```
 
-首次部署 / 换机器时，还需要创建数据目录（`sudo mkdir -p /opt/your_app/data`）、安装 systemd 服务 `wuwa-bp`（参考写法：`ExecStart=/usr/bin/python3 /opt/your_app/team_scores_server.py`，`WorkingDirectory=/opt/your_app`）并执行 `sudo systemctl enable --now wuwa-bp`；阿里云防火墙需放行 TCP 18080。
+首次部署：创建数据目录与 systemd 服务并 `sudo systemctl enable --now your-service`；云服务器安全组/防火墙放行 `PORT`。建议只开必要端口、SSH 只用密钥登录、限制来源 IP。
 
 ## 验证
 
-本机如果开着代理，curl 记得加 `--noproxy '*'`：
-
 ```bash
-curl --noproxy '*' http://your.server.example:18080/health                  # 应返回 ok
-curl --noproxy '*' http://your.server.example:18080/version.json            # 应返回 {"version":"0.15"}
-curl --noproxy '*' http://your.server.example:18080/update/manifest.json    # 热更新文件清单
-curl --noproxy '*' http://your.server.example:18080/team_scores.csv         # 队伍分数 CSV
+curl --noproxy '*' "http://$SERVER_HOST:$PORT/health"                # 应返回 ok
+curl --noproxy '*' "http://$SERVER_HOST:$PORT/version.json"          # 应返回 {"version":"0.16"}
+curl --noproxy '*' "http://$SERVER_HOST:$PORT/update/manifest.json"  # 热更新文件清单
+curl --noproxy '*' "http://$SERVER_HOST:$PORT/team_scores.csv"       # 队伍分数 CSV
 ```
 
 查服务状态和日志：
 
 ```bash
-ssh -i ~/.ssh/your_deploy_key deploy@your.server.example 'sudo systemctl status wuwa-bp'
-ssh -i ~/.ssh/your_deploy_key deploy@your.server.example 'sudo journalctl -u wuwa-bp -n 100'
+ssh -i "$SSH_KEY" "$SSH_USER@$SERVER_HOST" 'sudo systemctl status your-service'
+ssh -i "$SSH_KEY" "$SSH_USER@$SERVER_HOST" 'sudo journalctl -u your-service -n 100'
 ```
 
 ## 主要 HTTP 接口
 
-所有接口都带 `Access-Control-Allow-Origin: *`，浏览器页面直接跨域访问。网页客户端默认地址是 `http://your.server.example:18080`（见 `js/cloud.js` 的 `DEFAULT_BASE`）。
+所有接口都带 `Access-Control-Allow-Origin: *`，浏览器页面直接跨域访问。网页客户端的默认云端地址在 `js/cloud.js` 的 `DEFAULT_BASE` 中配置（客户端直连必需，属于公开配置，不在文档里写死具体地址）。
 
 ### 状态与热更新
 
@@ -113,4 +135,4 @@ ssh -i ~/.ssh/your_deploy_key deploy@your.server.example 'sudo journalctl -u wuw
 | 变量 | 默认值 | 说明 |
 |---|---|---|
 | `BP_PORT` | `18080` | 监听端口 |
-| `BP_DATA_DIR` | `/opt/your_app/data` | 数据目录；`bp.zip` 和 `version.json` 默认从它的上一级目录读取 |
+| `BP_DATA_DIR` | `/opt/your_app/data` | 数据目录（占位示例）；`bp.zip` 和 `version.json` 默认从它的上一级目录读取 |
