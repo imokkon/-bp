@@ -27,7 +27,9 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - 无 DOM 依赖，可独立测试
 
 ### js/model.js —— 强度/计分/胜率模型
-- `teamPower(team)`：查 valid_teams，返回 dps/main/valid/weak
+- `teamPower(team)`：查 valid_teams，返回 dps/main/valid/weak；非法/未收录兜底队固定中性 3000 分且不吃环境乘数
+- `teamCoreShares/chooseMain`：保守输出核（单C只主C；双C按实测/65-35占比；核心奶妈不当主C）
+- `resMultiplier/traitMultiplier/teamProfileStats/buffMultiplier/synergyMultiplier`：保守加权抗性、BOSS 特性、四 Buff 占比公式、角色强化、双下一位拐 0.88 折扣（详见 ENVIRONMENT.md）
 - `evaluateAssignment(picks)`：**9 人选 3 队**，含 2 体力奶妈复用（枚举 0/1/2 个奶妈重复进两队）
 - `quickPoolScore(picks)`：给 AI 的快速评分（也含 2 体力复用）
 - `simulateRelay(teams)`：三队接力打 5 波 BOSS 计分
@@ -51,6 +53,9 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - **用户账号**：`_clientId`（localStorage `bp_client_id`，每设备唯一，跨版本更新不丢）、`_profile/_saveProfile`（localStorage `bp_profile` 存昵称+头像）、`_renderOpponentPanel`（匹配到对手时展示昵称/头像/胜场/负场/胜率）
 - **掉线重连**：`_saveOnlineSession` 只记录会话；`_tryReconnectOnline` 保留但不自动调用（刷新后需手动重新匹配，60 秒内同 clientId 会复用服务器原房间）
 - **热更新**：`checkUpdate`（拉 `/version.json` 对比 `APP_VERSION`）+ `doUpdate`（File System Access API `showDirectoryPicker`，目录句柄存 IndexedDB `bp-update-dir` 复用，并发下载 `/update/*` 覆盖本地目录）
+
+### 环境口径
+- 所有 BOSS/抗性/Buff/角色增益/数据来源与近似说明见 `ENVIRONMENT.md`；当前采用 nt20_4.0.3（cycle10 S3P1），`矩阵信息.jpeg` 为旧 cycle9 混合图，不用于计算。
 
 ### scripts/ —— 命令行脚本
 - `sim_ai_games.js`：纯 AI vs AI 批量模拟（`node scripts/sim_ai_games.js [局数]`）

@@ -91,6 +91,23 @@ test('Model：队伍强度、抗性/特性与接力计分（S3第一阶段 奇�
   // 天演溯心（导电）：响应同奏叠悖谬，主C同奏 => 1.30
   const xls = model.teamPower(['心', '锁暝', '守岸人']);
   assert.ok(model.traitMultiplier(xls, w[3]) > 1.0);
+  // 保守抗性：高抗按材料 40%（逆抗 0.75）；千咲/穗穗无视抗性只对自身，不惠及主C秧秧
+  const ann = model.teamPower(['千咲', '秧秧·玄翎', '穗穗']);
+  assert.ok(Math.abs(model.resMultiplier(ann, w[0]) - 0.75) < 1e-6, '单C主元素逆抗应为0.75，实际 ' + model.resMultiplier(ann, w[0]));
+  // 菲比是全队衍射减抗：赞妮主C打海维夏可吃 0.85
+  const zanni = model.teamPower(['漂泊者', '菲比', '赞妮']);
+  assert.ok(Math.abs(model.resMultiplier(zanni, w[1]) - 0.85) < 1e-6, '菲比全队减抗应为0.85，实际 ' + model.resMultiplier(zanni, w[1]));
+  // 双C按实测占比加权：今汐(衍射46.7%)+心(导电53.3%)打海维夏，期望约 0.883
+  const jx = model.teamPower(['今汐', '守岸人', '心']);
+  const jxRes = model.resMultiplier(jx, w[1]);
+  assert.ok(jxRes > 0.86 && jxRes < 0.91, '双C加权抗性应约0.883，实际 ' + jxRes);
+  // 44/45/46 与 43 的保守公式：43 至少 1.20，而不是旧 1.05/1.00
+  assert.ok(model.buffMultiplier(jys, '43') >= 1.20 - 1e-9, '43 应至少 1.20，实际 ' + model.buffMultiplier(jys, '43'));
+  assert.ok(model.buffMultiplier(jx, '43') > 1.30, '高技能占比队 43 应明显高于 1.30');
+  // 双下一位拐冲突保守折扣
+  assert.ok(Math.abs(model.synergyMultiplier(model.teamPower(['嘉贝莉娜', '仇远', '露帕'])) - 0.88) < 1e-9);
+  // 本期角色增益（如珂莱塔/卜灵/桃祈队）计入 _roleBuff
+  assert.ok(model.teamPower(['卜灵', '桃祈', '珂莱塔'])._roleBuff > 1.2, '珂莱塔角色强化应生效');
   // 接力模拟合理性与单调性
   const lp = model.teamPower(['景燃', '露帕', '守岸人']);
   const relay = model.simulateRelay([jys, lp, xls]);
@@ -234,6 +251,14 @@ test('Model：合法配队白名单（定位规则：1主C+1副C+1奶/辅、千�
   assert.strictEqual(model.teamPower(['景燃', '守岸人', '维里奈']).valid, true);
   assert.strictEqual(model.teamPower(['景燃', '守岸人', '维里奈']).weak, true);
   assert.ok(Math.abs(model.teamPower(['景燃', '守岸人', '维里奈']).dps - invalidDps) < 0.01, '不合法默认3000分 DPS: ' + model.teamPower(['景燃', '守岸人', '维里奈']).dps);
+  // 通用奶妈不能当主C：有非奶主C时 chooseMain 不选核心奶妈
+  assert.strictEqual(model.chooseMain(['守岸人', '维里奈', '心']), '心');
+  assert.strictEqual(model.chooseMain(['穗穗', '卜灵', '景燃']), '景燃');
+  // 不合法/未收录兜底队不吃 Buff/抗性/特性，单队 120 秒中性分固定 3000
+  const invalidSingle = model.simulateRelay([model.teamPower(['景燃', '守岸人', '维里奈'])]);
+  assert.ok(Math.abs(invalidSingle.totalScore - 3000) < 0.5, '不合法单队应约 3000 分，实际 ' + invalidSingle.totalScore);
+  const validDefaultSingle = model.simulateRelay([model.teamPower(['卜灵', '漂泊者', '菲比'])]);
+  assert.ok(validDefaultSingle.totalScore > 3000, '合法默认4000队仍应吃环境乘数');
   // 千咲只能进效应队，其余默认 3000 分弱队
   assert.strictEqual(model.teamPower(['景燃', '尤诺', '千咲']).valid, true);
   assert.strictEqual(model.teamPower(['景燃', '尤诺', '千咲']).weak, true);

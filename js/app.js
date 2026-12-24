@@ -7,7 +7,7 @@
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.14';
+  const APP_VERSION = '0.15';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -2296,6 +2296,10 @@
       if (!isFinite(val) || val <= 0) { if (status) status.textContent = '请输入有效的分数（结算分≥100，或 0+1 万 DPS<100）。'; return null; }
       const members = this._teamMembersForKey(key);
       if (!members || members.length !== 3) { if (status) status.textContent = '队伍成员信息异常，无法上传。'; return null; }
+      if (!this.model.validTeams.has(key)) {
+        if (status) status.textContent = '该队伍不合法或未收录，按规则默认 3000 分弱队计算，不能上传正常分数。';
+        return null;
+      }
       const k = 10000 * this.model.k * 0.000834 * 120;
       const isScore = val >= 100;
       const dps = isScore ? (val / k) : val;
@@ -2582,7 +2586,7 @@
         const members = self._teamMembersForKey(key);
         if (!main) main = members[0];
         if (!groups[main]) groups[main] = [];
-        groups[main].push({ key: key, o: o, members: members, main: main });
+        groups[main].push({ key: key, o: o, members: members, main: main, invalid: !entry });
       });
       const mainList = Object.keys(groups).sort(function (a, b) { return a.localeCompare(b, 'zh'); });
       let html = '<div class="manual-team-list">';
@@ -2593,11 +2597,12 @@
           const partners = members.filter(function (n) { return n !== main; });
           let chips = '';
           partners.forEach(function (n) { chips += memberChip(n); });
-          const score = (typeof o.score === 'number' && isFinite(o.score)) ? o.score : Math.round(o.dps * k);
+          const score = it.invalid ? 3000 : ((typeof o.score === 'number' && isFinite(o.score)) ? o.score : Math.round(o.dps * k));
+          const metaTxt = it.invalid ? '不合法/未收录 · 默认3000分（上传分已忽略）' : (r1(o.dps) + '万 · ' + (o.source || '人工录入'));
           html += '<div class="team-row manual-row" data-key="' + esc(key) + '">' +
             '<span class="tr-name">' + chips + '</span>' +
             '<span class="tr-score">' + score + ' 分</span>' +
-            '<span class="tr-meta" title="' + esc(o.source || '人工录入') + '">' + r1(o.dps) + '万 · ' + esc(o.source || '人工录入') + '</span>' +
+            '<span class="tr-meta" title="' + esc(metaTxt) + '">' + esc(metaTxt) + '</span>' +
             '<div class="tr-upload">' +
               '<input type="number" class="team-row-score" data-key="' + esc(key) + '" min="0" step="1" inputmode="numeric" placeholder="' + score + '" title="改分数后点「更新」" />' +
               '<button type="button" class="btn btn-upload-single" data-key="' + esc(key) + '">更新</button>' +

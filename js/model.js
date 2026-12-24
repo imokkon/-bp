@@ -26,6 +26,10 @@
   // 简化三人排列（3! = 6 种）
   const PERMS3 = [[0, 1, 2], [0, 2, 1], [1, 0, 2], [1, 2, 0], [2, 0, 1], [2, 1, 0]];
   const PERMS_ORDER3 = PERMS3;
+  // 减抗/无视抗性的作用范围（按角色材料拆分）：team=全队减抗/无视；self=只对自身伤害生效
+  const TEAM_RES_IGNORE = { '洛瑟菈': '冷凝', '露帕': '热熔', '菲比': '衍射' };
+  const SELF_RES_IGNORE = { '穗穗': '湮灭', '千咲': '湮灭', '达妮娅': '热熔' };
+  const HYBRID_MAIN_HEALERS = { '尤诺': true, '布兰特': true };
 
   function ScoreModel(rawData) {
     this.raw = rawData || RAW;
@@ -34,13 +38,22 @@
     this.k = this.raw.k_template || 0.57;
     this.winProbK = (typeof this.raw.win_prob_k === 'number') ? this.raw.win_prob_k : 10;
     this.winProbClamp = 0.01;
-    this.resNormal = 0.20;
-    this.resHigh = 0.60;
+    const rr = this.raw.res_rules || {};
+    this.resNormal = (typeof rr.normal === 'number') ? rr.normal : 0.20;
+    this.resHigh = (typeof rr.high === 'number') ? rr.high : 0.40;
+    this.resIgnore = (typeof rr.ignore === 'number') ? rr.ignore : 0.85;
     this.currentBuff = this.raw.default_buff_id || '43';
     this.roleTagsByName = {};
     this._nameIdx = new Map();
-    this.raw.roster.forEach(function (c, i) { if (c && c.name) { this.roleTagsByName[c.name] = c.role_tags || ''; this._nameIdx.set(c.name, i); } }, this);
+    this.rosterMain = new Set();
+    this.raw.roster.forEach(function (c, i) { if (c && c.name) { this.roleTagsByName[c.name] = c.role_tags || ''; this._nameIdx.set(c.name, i); if (c.is_main) this.rosterMain.add(c.name); } }, this);
     this._rosterSize = this._nameIdx.size;
+    this.teamEnvProfiles = new Map();
+    const tenv = this.raw.team_env || {};
+    Object.keys(tenv).forEach(function (k) { this.teamEnvProfiles.set(k, tenv[k]); }, this);
+    this.nextOnlySet = new Set(this.raw.next_only_supports || []);
+    this.coreHealerSet = new Set();
+    Object.keys(this.weights).forEach(function (n) { if (this.weights[n] && this.weights[n].is_2vigor) this.coreHealerSet.add(n); }, this);
     this.teamCache = new Map();
     this.quickCache = new Map();
     this.assignCache = new Map();
@@ -100,6 +113,9 @@
         }
       }
       entry._dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
+      entry._profile = this.teamEnvProfiles.get(key) || null;
+      entry._roleBuff = (entry._profile && entry._profile.length >= 7) ? entry._profile[6] : 1;
+      entry._pickDps = entry._dpsEff;
       entry._midx = [this._nameIdx.get(t.members[0]), this._nameIdx.get(t.members[1]), this._nameIdx.get(t.members[2])];
       this.validTeams.set(key, entry);
       for (let j = 0; j < 3; j++) {
@@ -114,6 +130,20 @@
       let best = 0;
       for (let i = 0; i < arr.length; i++) if (arr[i].dps > best) best = arr[i].dps;
       bestMap.set(n, best);
+    });
+    // AI 候选排序也感知环境：用五波平均有效乘数（含最优 Buff/抗性/特性/角色强化/拐冲突）校正 _pickDps
+    this.validTeams.forEach(function (entry) {
+      try {
+        const effs = self._ensureWaveDps(entry);
+        const base = entry.dps * 10000 * self.k;
+        let avg = 1;
+        if (base > 0 && effs.length) {
+          let sum = 0;
+          for (let j = 0; j < effs.length; j++) sum += effs[j] / base;
+          avg = sum / effs.length;
+        }
+        entry._pickDps = (entry.weak ? entry.dps * 0.6 : entry.dps) * avg;
+      } catch (e) { entry._pickDps = entry._dpsEff; }
     });
   };
 
@@ -207,17 +237,15 @@
         valid: true,
         weak: !!entry.weak,
         source: entry.source,
-        conf: entry.conf
+        conf: entry.conf,
+        _profile: entry._profile || null,
+        _roleBuff: entry._roleBuff || 1
       };
       this.teamCache.set(key, info);
       return info;
     }
-    // 主 C 判定：三人中 mainScore 最高者
-    let main = team[0], bestMs = -Infinity;
-    for (let i = 0; i < 3; i++) {
-      const ms = this.mainScore(team[i]);
-      if (ms > bestMs) { bestMs = ms; main = team[i]; }
-    }
+    // 主 C 判定：排除通用奶妈（2体力通奶等核心奶妈），优先 is_main/主力输出标签
+    const main = this.chooseMain(team);
     // 被举报拉黑（队伍不可能）的队伍：仍然排除，不算可用队伍
     if (this.teamBlacklist && this.teamBlacklist.has(key)) {
       const info = {
@@ -229,7 +257,9 @@
         valid: false,
         weak: false,
         source: 'blacklisted',
-        conf: 'none'
+        conf: 'none',
+        _profile: null,
+        _roleBuff: 1
       };
       this.teamCache.set(key, info);
       return info;
@@ -245,44 +275,118 @@
       valid: true,
       weak: true,
       source: 'invalid',
-      conf: 'none'
+      conf: 'none',
+      _profile: null,
+      _roleBuff: 1
     };
     this.teamCache.set(key, info);
     return info;
   };
 
-  ScoreModel.prototype.hasResIgnore = function (teamNames, element, mainName) {
-    const set = this._ignoreSetByElement[element];
-    if (!set) return false;
-    for (let i = 0; i < teamNames.length; i++) {
-      const n = teamNames[i];
-      if (!set.has(n)) continue;
-      // 达妮娅的无视热熔仅作用于自身伤害；若她是主 C 才按全队近似计入
-      if (n === '达妮娅' && mainName !== '达妮娅') continue;
+  // 未收录/兜底主C：排除核心奶妈（2体力通奶）与纯治疗，只保留可主C角色
+  ScoreModel.prototype.chooseMain = function (team) {
+    const self = this;
+    const canMain = function (n) {
+      const w = self.getWeight(n);
+      if (self.coreHealerSet.has(n)) return false;
+      if (w.is_healer && !HYBRID_MAIN_HEALERS[n]) return false;
       return true;
+    };
+    let pool = team.filter(canMain);
+    if (!pool.length) pool = team.filter(function (n) { return !self.coreHealerSet.has(n); });
+    if (!pool.length) pool = team.slice();
+    let main = pool[0], bestMs = -Infinity;
+    for (let i = 0; i < pool.length; i++) {
+      const n = pool[i], w = this.getWeight(n);
+      let ms = this.mainScore(n);
+      if (w.is_main) ms += 50;
+      if (this.rosterMain.has(n)) ms += 20;
+      if ((this.roleTagsByName[n] || '').indexOf('主力输出') !== -1) ms += 30;
+      if (ms > bestMs) { bestMs = ms; main = n; }
     }
+    return main;
+  };
+
+  // 保守输出核与伤害占比：单C只取主C 100%；双C按实测/估计占比（默认65/35）；核心奶妈不进入输出核
+  ScoreModel.prototype.teamCoreShares = function (teamInfo) {
+    if (teamInfo._cores) return teamInfo._cores;
+    const members = teamInfo.members || [];
+    const prof = teamInfo._profile;
+    let cores = [];
+    if (prof && prof.length >= 6 && members.length === 3) {
+      const eligible = [];
+      for (let i = 0; i < 3; i++) {
+        const n = members[i], w = this.getWeight(n), sh = Number(prof[i]) || 0;
+        if (this.coreHealerSet.has(n)) continue;
+        if (w.is_healer && !HYBRID_MAIN_HEALERS[n] && sh < 0.30) continue;
+        eligible.push({ name: n, share: sh, element: w.element || '' });
+      }
+      eligible.sort(function (a, b) { return b.share - a.share; });
+      if (eligible.length) {
+        cores.push({ name: eligible[0].name, share: eligible[0].share, element: eligible[0].element });
+        // 保守：第二输出核必须实测占比≥20% 才计入；否则整队按单C主C元素算抗性
+        if (eligible.length >= 2 && eligible[1].share >= 0.20) {
+          cores.push({ name: eligible[1].name, share: eligible[1].share, element: eligible[1].element });
+        }
+      }
+    }
+    if (!cores.length) {
+      const main = (teamInfo.main && this._canMainName(teamInfo.main)) ? teamInfo.main : this.chooseMain(members);
+      cores = [{ name: main, share: 1, element: this.getWeight(main).element || '' }];
+    }
+    const total = cores.reduce(function (a, c) { return a + (c.share || 0); }, 0) || 1;
+    cores.forEach(function (c) { c.share = (c.share || 0) / total; });
+    teamInfo._cores = cores;
+    return cores;
+  };
+
+  ScoreModel.prototype._canMainName = function (n) {
+    const w = this.getWeight(n);
+    if (this.coreHealerSet.has(n)) return false;
+    if (w.is_healer && !HYBRID_MAIN_HEALERS[n]) return false;
+    return true;
+  };
+
+  ScoreModel.prototype.hasResIgnore = function (teamNames, element, mainName) {
+    for (let i = 0; i < teamNames.length; i++) {
+      if (TEAM_RES_IGNORE[teamNames[i]] === element) return true;
+    }
+    if (mainName && SELF_RES_IGNORE[mainName] === element) return true;
     return false;
   };
 
   ScoreModel.prototype.resMultiplier = function (teamInfo, wave) {
     const resEl = wave.resist_element;
     if (!resEl) return 1.0;
-    // 天演溯心：同奏叠满2层悖谬后全属性抗性为0（相对拉表20%抗性近似 1/0.8=1.25）
+    const members = teamInfo.members || [];
+    // 天演溯心：同奏响应叠满2层悖谬后全属性抗性为0（相对20%基准=1.25）；保守要求响应同奏人数≥2
     if ((wave.name || '').indexOf('天演溯心') !== -1) {
       let un = 0;
-      for (let i = 0; i < teamInfo.members.length; i++) if (this.getWeight(teamInfo.members[i]).unison) un++;
-      if (un >= 2 || this.getWeight(teamInfo.main).unison) return 1.25;
+      for (let i = 0; i < members.length; i++) if (this.getWeight(members[i]).unison) un++;
+      if (un >= 2) return 1 / (1 - this.resNormal);
     }
-    const el = teamInfo.mainElement;
-    if (!el || el === '多属性' || el !== resEl) return 1.0;
-    if (this.hasResIgnore(teamInfo.members, resEl, teamInfo.main)) return 0.85;
-    // 默认：拉表口径 20% 抗性；逆抗 60% => (1-0.6)/(1-0.2)=0.5
-    return (1 - this.resHigh) / (1 - this.resNormal);
+    const cores = this.teamCoreShares(teamInfo);
+    const highMult = (1 - this.resHigh) / (1 - this.resNormal);
+    let total = 0;
+    for (let ci = 0; ci < cores.length; ci++) {
+      const c = cores[ci];
+      let factor = 1;
+      if (c.element && c.element === resEl) {
+        let ignore = (SELF_RES_IGNORE[c.name] === resEl);
+        if (!ignore) {
+          for (let i = 0; i < members.length; i++) if (TEAM_RES_IGNORE[members[i]] === resEl) { ignore = true; break; }
+        }
+        factor = ignore ? this.resIgnore : highMult;
+      }
+      total += c.share * factor;
+    }
+    return total;
   };
 
   ScoreModel.prototype.traitMultiplier = function (teamInfo, wave) {
     const name = wave.name || '';
     const members = teamInfo.members;
+    const tags = this.teamRoleTags(teamInfo);
     const hasFlag = function (self, flag) {
       for (let i = 0; i < members.length; i++) if (self.getWeight(members[i])[flag]) return true;
       return false;
@@ -295,25 +399,25 @@
       return healer ? 1.10 : 1.0;
     }
     if (name.indexOf('海维夏') !== -1) {
-      // 受到震谐伤害最终+100%，震谐·偏移被谐度破坏命中受伤+15%
-      const tags = this.teamRoleTags(teamInfo);
+      // 受到震谐伤害最终+100%，震谐·偏移被谐度破坏命中受伤+15%（近似折算，只作用于震谐伤害）
       if (tags.indexOf('震谐') !== -1) return 1.30;
-      if (tags.indexOf('谐度') !== -1 || hasFlag(this, 'pojun')) return 1.15;
+      if (tags.indexOf('谐度') !== -1 || tags.indexOf('集谐') !== -1 || tags.indexOf('骇破') !== -1 || hasFlag(this, 'pojun')) return 1.15;
       return 1.0;
     }
     if (name.indexOf('天演溯心') !== -1) {
-      // 响应同奏叠【悖谬】：每层受伤+15%，2层+30%
+      // 响应同奏叠【悖谬】：每层受伤+15%，2层+30%（保守按响应同奏人数计算，不因单人主C直接算2层）
       let un = 0;
       for (let i = 0; i < members.length; i++) if (this.getWeight(members[i]).unison) un++;
-      if (un >= 2 || this.getWeight(teamInfo.main).unison) return 1.30;
+      if (un >= 2) return 1.30;
       if (un >= 1) return 1.15;
       return 1.0;
     }
-    // ----- 上一期：矩阵第9期 / S2第四阶段 奇点扩张（兼容保留） -----
+    // ----- 飞廉之猩（S3P1 B3；机制文本沿用 S2P4/thgl_matrix9） -----
     if (name.indexOf('飞廉之猩') !== -1) {
       // 受到伤害降低20%；被谐度破坏时受伤 +12.5% × 4 层（最高 +50%），同区相加：0.8 -> 1.3
-      return hasFlag(this, 'pojun') ? 1.30 : 0.80;
+      return (hasFlag(this, 'pojun') || tags.indexOf('谐度') !== -1 || tags.indexOf('集谐') !== -1 || tags.indexOf('骇破') !== -1) ? 1.30 : 0.80;
     }
+    // ----- 上一期：矩阵第9期 / S2第四阶段 奇点扩张（兼容保留） -----
     if (name.indexOf('达妮娅') !== -1) {
       // 异常效应伤害 +25%；受到【霜结】后最终伤害 +30%（取较高档近似，避免重复叠乘）
       if (hasFlag(this, 'frost')) return 1.30;
@@ -352,29 +456,86 @@
     return 1.0;
   };
 
+  // 队伍伤害构成估算：优先用 raw.team_env 的实测/映射占比，缺省用定位原型（保守）
+  ScoreModel.prototype.teamProfileStats = function (teamInfo) {
+    if (teamInfo._profileStats) return teamInfo._profileStats;
+    const members = teamInfo.members || [];
+    const prof = teamInfo._profile;
+    let shares = [0.75, 0.15, 0.10];
+    let sSkill = 0.05, sEcho = 0.02, sPyro = 0;
+    if (prof && prof.length >= 6) {
+      shares = [Number(prof[0]) || 0, Number(prof[1]) || 0, Number(prof[2]) || 0];
+      sSkill = Number(prof[3]) || 0;
+      sEcho = Number(prof[4]) || 0;
+      sPyro = Number(prof[5]) || 0;
+    } else if (members.length) {
+      const main = (teamInfo.main && this._canMainName(teamInfo.main)) ? teamInfo.main : this.chooseMain(members);
+      shares = members.map(function (n) {
+        const w = this.getWeight(n);
+        if (n === main) return 0.75;
+        return w.is_healer ? 0.05 : 0.15;
+      }, this);
+      const sum = shares.reduce(function (a, b) { return a + b; }, 0) || 1;
+      shares = shares.map(function (x) { return x / sum; });
+      const mainTags = this.roleTagsByName[main] || '';
+      const allTags = this.teamRoleTags(teamInfo);
+      sSkill = mainTags.indexOf('共鸣技能') !== -1 ? 0.55 : (allTags.indexOf('共鸣技能') !== -1 ? 0.10 : 0.05);
+      sEcho = (mainTags.indexOf('声骸技能') !== -1 || this.getWeight(main).echo) ? 0.80 : (allTags.indexOf('声骸') !== -1 ? 0.15 : 0.02);
+      sPyro = allTags.indexOf('聚爆') !== -1 ? 0.30 : 0;
+    }
+    let sUni = 0, sShield = 0;
+    for (let i = 0; i < members.length; i++) {
+      const w = this.getWeight(members[i]), sh = shares[i] || 0;
+      if (w.unison) sUni += sh;
+      if (w.shield) sShield += sh;
+    }
+    const out = { shares: shares, sSkill: sSkill, sEcho: sEcho, sPyro: sPyro, sUni: sUni, sShield: sShield };
+    teamInfo._profileStats = out;
+    return out;
+  };
+
   // 增幅回路（每支队伍四选一，自动采用对自身加成最高的那个）
-  // 43 通用强化（共鸣技能+20%）、44 谐度破坏强化、45 基础伤害强化（护盾/声骸/同奏）、46 异常效应强化（聚爆+80%）
+  // 采用保守公式（覆盖率 30s 类按 0.85、护盾 2s 按 0.10；依据见 ENVIRONMENT.md）：
+  // 43 = 1.20 + 0.20*技能占比；44 = 震谐 1.255 / 其他谐度系 1.2125；
+  // 45 = 1 + 0.65*声骸占比 + 0.2125*同奏成员占比 + 0.025*护盾成员占比；
+  // 46 = 异常系 1.2125 + 0.80*聚爆占比（无异常体系则 1.0）。
   ScoreModel.prototype.buffMultiplier = function (teamInfo, buffId) {
     const members = teamInfo.members;
     const id = buffId || this.currentBuff || '43';
     const tags = this.teamRoleTags(teamInfo);
+    const stats = this.teamProfileStats(teamInfo);
     const anyFlag = function (self, flag) {
       for (let i = 0; i < members.length; i++) if (self.getWeight(members[i])[flag]) return true;
       return false;
     };
-    if (id === '43') return tags.indexOf('共鸣技能') !== -1 ? 1.05 : 1.0;
-    if (id === '44') return (tags.indexOf('谐度') !== -1 || tags.indexOf('震谐') !== -1 || anyFlag(this, 'pojun')) ? 1.20 : 1.0;
-    if (id === '45') {
-      if (tags.indexOf('声骸') !== -1 || anyFlag(this, 'echo')) return 1.15;
-      if (anyFlag(this, 'shield') || anyFlag(this, 'unison')) return 1.08;
+    if (id === '43') return 1.20 + 0.20 * stats.sSkill;
+    if (id === '44') {
+      if (tags.indexOf('震谐') !== -1) return 1.255;
+      if (tags.indexOf('谐度') !== -1 || tags.indexOf('集谐') !== -1 || tags.indexOf('骇破') !== -1 || anyFlag(this, 'pojun')) return 1.2125;
       return 1.0;
+    }
+    if (id === '45') {
+      return 1 + 0.65 * stats.sEcho + 0.25 * 0.85 * stats.sUni + 0.25 * 0.10 * stats.sShield;
     }
     if (id === '46') {
-      if (tags.indexOf('聚爆') !== -1) return 1.25;
-      if (anyFlag(this, 'negative') || anyFlag(this, 'frost') || anyFlag(this, 'electro')) return 1.10;
-      return 1.0;
+      const hasAbnormal = /聚爆|霜渐|风蚀|电磁|光噪|虚湮/.test(tags) || anyFlag(this, 'negative') ||
+        anyFlag(this, 'frost') || anyFlag(this, 'electro') || stats.sPyro > 0.005;
+      return hasAbnormal ? (1.2125 + 0.80 * stats.sPyro) : 1.0;
     }
     return 1.0;
+  };
+
+  // 多个副C的「下一位登场角色」延奏拐同窗口只能生效一份：保守给双下一位拐阵容 0.88 折扣
+  ScoreModel.prototype.synergyMultiplier = function (teamInfo) {
+    const members = teamInfo.members || [];
+    let main = teamInfo.main;
+    if (!main || !this._canMainName(main)) main = this.chooseMain(members);
+    let nextOnly = 0;
+    for (let i = 0; i < members.length; i++) {
+      const n = members[i];
+      if (n !== main && this.nextOnlySet.has(n)) nextOnly++;
+    }
+    return nextOnly >= 2 ? 0.88 : 1.0;
   };
 
   ScoreModel.prototype.bestBuffFor = function (teamInfo) {
@@ -399,10 +560,13 @@
     const cached = teamInfo._waveDps;
     if (cached && teamInfo._waveEpoch === this._cacheEpoch && cached.length === n) return cached;
     const arr = new Array(n);
-    const base = teamInfo.dps * 10000 * this.k * this.genericBuffMultiplier(teamInfo);
+    // 不合法/未收录兜底队（source:'invalid'）固定按 3000 分基准，不吃 Buff/抗性/特性乘数
+    const invalidDefault = teamInfo.source === 'invalid';
+    const extra = invalidDefault ? 1 : (this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo));
+    const base = teamInfo.dps * 10000 * this.k * extra;
     for (let i = 0; i < n; i++) {
       const w = waves[i];
-      arr[i] = base * this.resMultiplier(teamInfo, w) * this.traitMultiplier(teamInfo, w);
+      arr[i] = invalidDefault ? base : base * this.resMultiplier(teamInfo, w) * this.traitMultiplier(teamInfo, w);
     }
     teamInfo._waveDps = arr;
     teamInfo._waveEpoch = this._cacheEpoch;
@@ -412,7 +576,8 @@
   ScoreModel.prototype.teamWaveDps = function (teamInfo, wave) {
     const idx = this.waves.indexOf(wave);
     if (idx !== -1) return this._ensureWaveDps(teamInfo)[idx];
-    return teamInfo.dps * 10000 * this.k * this.genericBuffMultiplier(teamInfo) * this.resMultiplier(teamInfo, wave) * this.traitMultiplier(teamInfo, wave);
+    if (teamInfo.source === 'invalid') return teamInfo.dps * 10000 * this.k;
+    return teamInfo.dps * 10000 * this.k * this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo) * this.resMultiplier(teamInfo, wave) * this.traitMultiplier(teamInfo, wave);
   };
 
   // 仅计算接力总分（不构造 teamScores/末波信息，供搜索/枚举热路径使用；与 simulateRelay 数值完全一致）
@@ -916,7 +1081,7 @@
       for (let i = 0; i < list.length; i++) {
         const entry = list[i];
         // 低分/猎奇队伍不做硬排除，只降权参与优先级计算（极端情况仍可被选中）
-        const dpsEff = entry._dpsEff !== undefined ? entry._dpsEff : (entry.weak ? entry.dps * 0.6 : entry.dps);
+        const dpsEff = entry._pickDps !== undefined ? entry._pickDps : (entry._dpsEff !== undefined ? entry._dpsEff : (entry.weak ? entry.dps * 0.6 : entry.dps));
         const mi = entry._midx;
         let inPool = 0;
         const i0 = mi[0], i1 = mi[1], i2 = mi[2];
@@ -932,7 +1097,7 @@
       const mask = ctx.mask;
       for (let i = 0; i < list.length; i++) {
         const entry = list[i];
-        const dpsEff = entry._dpsEff !== undefined ? entry._dpsEff : (entry.weak ? entry.dps * 0.6 : entry.dps);
+        const dpsEff = entry._pickDps !== undefined ? entry._pickDps : (entry._dpsEff !== undefined ? entry._dpsEff : (entry.weak ? entry.dps * 0.6 : entry.dps));
         const m = entry.members;
         let inPool = 0;
         for (let j = 0; j < 3; j++) {
