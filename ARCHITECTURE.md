@@ -55,11 +55,13 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 ### scripts/ —— 命令行脚本
 - `sim_ai_games.js`：纯 AI vs AI 批量模拟（`node scripts/sim_ai_games.js [局数]`）
 - `train_ai_manual.js`：**只用人工队数据**的模拟训练（`node scripts/train_ai_manual.js <csv|json> [局数]`）
+- `train_ai_weights.js`：用内置队伍分数表（valid_teams）做加权岭回归训练角色 `base` 权重（`node scripts/train_ai_weights.js` 预览报告，`--apply` 写回 js/data.js；默认 λ=1、5 折交叉验证）
 - `build_zip.js`：构建发布包 staging（`node scripts/build_zip.js`），产出 `猫娘bp.zip` 的最小文件集（压缩交给 PowerShell `Compress-Archive`）
 
 ### tests/ —— 测试
 - `engine.test.js`：核心逻辑（9 项）
-- `train_manual.test.js`：训练模块（7 项）
+- `train_manual.test.js`：人工数据训练模块（7 项）
+- `train_weights.test.js`：角色基础权重训练模块（5 项）
 - `ui.test.js`：jsdom UI 端到端 20 项（需 `npm install jsdom`）
 - `online_flow.test.js`：线上匹配/对局/取消/断线/结算端到端（30 项）
 - `online_cancel.test.js`：取消匹配回归（6 项）

@@ -1471,7 +1471,7 @@
   ],
   "weights": {
     "散华": {
-      "base": 4.2,
+      "base": 3.429,
       "f2": 0.98,
       "f3": 1.05,
       "element": "冷凝",
@@ -1492,7 +1492,7 @@
       "avatar": "assets/avatars/1102.webp"
     },
     "白芷": {
-      "base": 4.2,
+      "base": 3.896,
       "f2": 1.08,
       "f3": 1.05,
       "element": "冷凝",
@@ -1535,7 +1535,7 @@
       "avatar": "assets/avatars/1104.webp"
     },
     "折枝": {
-      "base": 4.2,
+      "base": 5.282,
       "f2": 0.98,
       "f3": 1.05,
       "element": "冷凝",
@@ -1577,7 +1577,7 @@
       "avatar": "assets/avatars/1106.webp"
     },
     "珂莱塔": {
-      "base": 4.81,
+      "base": 3.911,
       "f2": 1.121,
       "f3": 1,
       "element": "冷凝",
@@ -1598,7 +1598,7 @@
       "avatar": "assets/avatars/1107.webp"
     },
     "绯雪": {
-      "base": 7.08,
+      "base": 7.456,
       "f2": 1,
       "f3": 1,
       "element": "冷凝",
@@ -1619,7 +1619,7 @@
       "avatar": "assets/avatars/1108.webp"
     },
     "洛瑟菈": {
-      "base": 5.55,
+      "base": 2.756,
       "f2": 1.21,
       "f3": 1.05,
       "element": "冷凝",
@@ -1640,7 +1640,7 @@
       "avatar": "assets/avatars/1109.webp"
     },
     "穗穗": {
-      "base": 4.2,
+      "base": 6.768,
       "f2": 1.203,
       "f3": 1.28,
       "element": "冷凝",
@@ -1683,7 +1683,7 @@
       "avatar": "assets/avatars/1202.webp"
     },
     "安可": {
-      "base": 5.8,
+      "base": 5.168,
       "f2": 1,
       "f3": 1,
       "element": "热熔",
@@ -1704,7 +1704,7 @@
       "avatar": "assets/avatars/1203.webp"
     },
     "莫特斐": {
-      "base": 4.2,
+      "base": 4.86,
       "f2": 0.98,
       "f3": 0.85,
       "element": "热熔",
@@ -1725,7 +1725,7 @@
       "avatar": "assets/avatars/1204.webp"
     },
     "长离": {
-      "base": 5.44,
+      "base": 4.779,
       "f2": 0.82,
       "f3": 1,
       "element": "热熔",
@@ -1746,7 +1746,7 @@
       "avatar": "assets/avatars/1205.webp"
     },
     "布兰特": {
-      "base": 6.07,
+      "base": 4.651,
       "f2": 0.925,
       "f3": 1.05,
       "element": "热熔",
@@ -1767,7 +1767,7 @@
       "avatar": "assets/avatars/1206.webp"
     },
     "露帕": {
-      "base": 4.2,
+      "base": 5.457,
       "f2": 1.07,
       "f3": 1.28,
       "element": "热熔",
@@ -1788,7 +1788,7 @@
       "avatar": "assets/avatars/1207.webp"
     },
     "嘉贝莉娜": {
-      "base": 7.18,
+      "base": 6.215,
       "f2": 1,
       "f3": 1,
       "element": "热熔",
@@ -1809,7 +1809,7 @@
       "avatar": "assets/avatars/1208.webp"
     },
     "莫宁": {
-      "base": 4.2,
+      "base": 5.141,
       "f2": 1.08,
       "f3": 1.222,
       "element": "热熔",
@@ -1831,7 +1831,7 @@
       "avatar": "assets/avatars/1209.webp"
     },
     "爱弥斯": {
-      "base": 6.44,
+      "base": 5.961,
       "f2": 1.08,
       "f3": 1,
       "element": "热熔",
@@ -1852,7 +1852,7 @@
       "avatar": "assets/avatars/1210.webp"
     },
     "达妮娅": {
-      "base": 4.95,
+      "base": 7.093,
       "f2": 1.28,
       "f3": 1.171,
       "element": "热熔",
@@ -1873,7 +1873,7 @@
       "avatar": "assets/avatars/1211.webp"
     },
     "景燃": {
-      "base": 7.28,
+      "base": 6.88,
       "f2": 1,
       "f3": 1,
       "element": "热熔",
@@ -1894,7 +1894,7 @@
       "avatar": "assets/avatars/1212.webp"
     },
     "卡卡罗": {
-      "base": 6.48,
+      "base": 4.854,
       "f2": 1,
       "f3": 1,
       "element": "导电",
@@ -1915,7 +1915,7 @@
       "avatar": "assets/avatars/1301.webp"
     },
     "吟霖": {
-      "base": 4.2,
+      "base": 5.323,
       "f2": 0.98,
       "f3": 1.05,
       "element": "导电",
@@ -1957,7 +1957,7 @@
       "avatar": "assets/avatars/1303.webp"
     },
     "今汐": {
-      "base": 6.01,
+      "base": 3.442,
       "f2": 1.074,
       "f3": 1,
       "element": "衍射",
@@ -1978,7 +1978,7 @@
       "avatar": "assets/avatars/1304.webp"
     },
     "相里要": {
-      "base": 5.19,
+      "base": 3.286,
       "f2": 1,
       "f3": 1,
       "element": "导电",
@@ -1999,7 +1999,7 @@
       "avatar": "assets/avatars/1305.webp"
     },
     "奥古斯塔": {
-      "base": 5.56,
+      "base": 4.758,
       "f2": 1.08,
       "f3": 1,
       "element": "导电",
@@ -2020,7 +2020,7 @@
       "avatar": "assets/avatars/1306.webp"
     },
     "卜灵": {
-      "base": 4.2,
+      "base": 5.236,
       "f2": 0.82,
       "f3": 1.05,
       "element": "导电",
@@ -2042,7 +2042,7 @@
       "avatar": "assets/avatars/1307.webp"
     },
     "丽贝卡": {
-      "base": 4.2,
+      "base": 5.837,
       "f2": 1.167,
       "f3": 1.05,
       "element": "导电",
@@ -2063,7 +2063,7 @@
       "avatar": "assets/avatars/1308.webp"
     },
     "漂泊者": {
-      "base": 3.43,
+      "base": 5.113,
       "f2": 1.08,
       "f3": 1.05,
       "element": "导电",
@@ -2084,7 +2084,7 @@
       "avatar": "assets/avatars/1501.webp"
     },
     "心": {
-      "base": 7.58,
+      "base": 6.132,
       "f2": 1,
       "f3": 1,
       "element": "导电",
@@ -2105,7 +2105,7 @@
       "avatar": "assets/avatars/1311.webp"
     },
     "锁暝": {
-      "base": 7.97,
+      "base": 10.052,
       "f2": 1.28,
       "f3": 1.05,
       "element": "导电",
@@ -2126,7 +2126,7 @@
       "avatar": "assets/avatars/1312.webp"
     },
     "秧秧": {
-      "base": 4.2,
+      "base": 5.299,
       "f2": 1.08,
       "f3": 1.05,
       "element": "气动",
@@ -2168,7 +2168,7 @@
       "avatar": "assets/avatars/1403.webp"
     },
     "忌炎": {
-      "base": 5.35,
+      "base": 4.521,
       "f2": 1,
       "f3": 1,
       "element": "气动",
@@ -2210,7 +2210,7 @@
       "avatar": "assets/avatars/1405.webp"
     },
     "夏空": {
-      "base": 4.2,
+      "base": 3.892,
       "f2": 0.98,
       "f3": 1.186,
       "element": "气动",
@@ -2231,7 +2231,7 @@
       "avatar": "assets/avatars/1407.webp"
     },
     "卡提希娅": {
-      "base": 10.22,
+      "base": 7.581,
       "f2": 1.08,
       "f3": 1,
       "element": "气动",
@@ -2252,7 +2252,7 @@
       "avatar": "assets/avatars/1409.webp"
     },
     "尤诺": {
-      "base": 5.14,
+      "base": 5.602,
       "f2": 1.28,
       "f3": 1.195,
       "element": "气动",
@@ -2273,7 +2273,7 @@
       "avatar": "assets/avatars/1410.webp"
     },
     "仇远": {
-      "base": 4.2,
+      "base": 5.83,
       "f2": 1.021,
       "f3": 1.017,
       "element": "气动",
@@ -2294,7 +2294,7 @@
       "avatar": "assets/avatars/1411.webp"
     },
     "西格莉卡": {
-      "base": 7.9,
+      "base": 7.248,
       "f2": 1,
       "f3": 1,
       "element": "气动",
@@ -2315,7 +2315,7 @@
       "avatar": "assets/avatars/1412.webp"
     },
     "清宵": {
-      "base": 7.08,
+      "base": 8.882,
       "f2": 1,
       "f3": 1,
       "element": "气动",
@@ -2336,7 +2336,7 @@
       "avatar": "assets/avatars/1413.webp"
     },
     "维里奈": {
-      "base": 4.2,
+      "base": 4.246,
       "f2": 1.08,
       "f3": 1.05,
       "element": "衍射",
@@ -2358,7 +2358,7 @@
       "avatar": "assets/avatars/1503.webp"
     },
     "灯灯": {
-      "base": 5.8,
+      "base": 4.607,
       "f2": 0.86,
       "f3": 1,
       "element": "导电",
@@ -2379,7 +2379,7 @@
       "avatar": "assets/avatars/1504.webp"
     },
     "守岸人": {
-      "base": 4.2,
+      "base": 4.928,
       "f2": 1.08,
       "f3": 1.139,
       "element": "衍射",
@@ -2401,7 +2401,7 @@
       "avatar": "assets/avatars/1505.webp"
     },
     "菲比": {
-      "base": 4.83,
+      "base": 4.725,
       "f2": 1.28,
       "f3": 1.041,
       "element": "衍射",
@@ -2422,7 +2422,7 @@
       "avatar": "assets/avatars/1506.webp"
     },
     "赞妮": {
-      "base": 6.25,
+      "base": 5.999,
       "f2": 1.08,
       "f3": 1,
       "element": "衍射",
@@ -2443,7 +2443,7 @@
       "avatar": "assets/avatars/1507.webp"
     },
     "千咲": {
-      "base": 4.2,
+      "base": 5.849,
       "f2": 1.28,
       "f3": 1.28,
       "element": "湮灭",
@@ -2464,7 +2464,7 @@
       "avatar": "assets/avatars/1508.webp"
     },
     "琳奈": {
-      "base": 4.2,
+      "base": 5.739,
       "f2": 1.28,
       "f3": 1.05,
       "element": "衍射",
@@ -2485,7 +2485,7 @@
       "avatar": "assets/avatars/1509.webp"
     },
     "陆·赫斯": {
-      "base": 6.03,
+      "base": 5.566,
       "f2": 1,
       "f3": 1,
       "element": "衍射",
@@ -2506,7 +2506,7 @@
       "avatar": "assets/avatars/1510.webp"
     },
     "露西": {
-      "base": 6.87,
+      "base": 7.406,
       "f2": 1.08,
       "f3": 1,
       "element": "衍射",
@@ -2527,7 +2527,7 @@
       "avatar": "assets/avatars/1511.webp"
     },
     "莉莉": {
-      "base": 4.2,
+      "base": 6.065,
       "f2": 1.08,
       "f3": 1.233,
       "element": "衍射",
@@ -2548,7 +2548,7 @@
       "avatar": "assets/avatars/1512.webp"
     },
     "桃祈": {
-      "base": 4.2,
+      "base": 2.442,
       "f2": 0.909,
       "f3": 1.05,
       "element": "湮灭",
@@ -2590,7 +2590,7 @@
       "avatar": "assets/avatars/1602.webp"
     },
     "椿": {
-      "base": 7.19,
+      "base": 4.03,
       "f2": 1.08,
       "f3": 1.05,
       "element": "湮灭",
@@ -2611,7 +2611,7 @@
       "avatar": "assets/avatars/1603.webp"
     },
     "洛可可": {
-      "base": 4.2,
+      "base": 5.165,
       "f2": 0.97,
       "f3": 1.05,
       "element": "湮灭",
@@ -2632,7 +2632,7 @@
       "avatar": "assets/avatars/1606.webp"
     },
     "坎特蕾拉": {
-      "base": 4.2,
+      "base": 6.015,
       "f2": 1.184,
       "f3": 1.274,
       "element": "湮灭",
@@ -2653,7 +2653,7 @@
       "avatar": "assets/avatars/1607.webp"
     },
     "弗洛洛": {
-      "base": 6.63,
+      "base": 4.427,
       "f2": 1.08,
       "f3": 1,
       "element": "湮灭",
@@ -2674,7 +2674,7 @@
       "avatar": "assets/avatars/1608.webp"
     },
     "秧秧·玄翎": {
-      "base": 7.56,
+      "base": 6.845,
       "f2": 0.969,
       "f3": 1,
       "element": "湮灭",
@@ -2695,7 +2695,7 @@
       "avatar": "assets/avatars/1610.webp"
     },
     "安娜": {
-      "base": 4.2,
+      "base": 5.424,
       "f2": 1,
       "f3": 1,
       "element": "热熔",

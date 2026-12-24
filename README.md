@@ -1,6 +1,6 @@
 # 猫娘BP 模拟器
 
-> 一个帮《鸣潮》猫娘杯 BP（禁选）做推演、对练和共享实测分数的小工具。当前版本 **0.12**。
+> 一个帮《鸣潮》猫娘杯 BP（禁选）做推演、对练和共享实测分数的小工具。当前版本 **0.14**。
 
 第一次看到这个项目？它能帮你做这些事：
 
@@ -107,7 +107,7 @@ js/                  程序主体（见下表）
 assets/              图标和角色头像
 server/              云端同步 + 线上对战服务端（Python，仅用标准库）
 tests/               自动化测试
-scripts/             命令行工具：批量 AI 模拟、人工数据训练、打包
+scripts/             命令行工具：批量 AI 模拟、人工数据训练、权重训练、打包
 package.json         测试与依赖配置
 ARCHITECTURE.md      开发者模块说明（改代码前看）
 HANDOFF.md           开发交接记录（新会话/接手看）
@@ -134,6 +134,7 @@ js/app.js        页面交互、线上对战、账号资料、版本检测与热
 ```bash
 node tests/engine.test.js        # 规则 / 模型 / AI / 存储
 node tests/train_manual.test.js  # 人工数据训练
+node tests/train_weights.test.js # 角色基础权重训练（岭回归）
 node tests/ui.test.js            # 页面流程
 node tests/online_flow.test.js   # 线上匹配、取消、对局、掉线清理
 node tests/online_cancel.test.js # 取消匹配后重新匹配

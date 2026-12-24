@@ -18,7 +18,7 @@
 ```
 team_scores_server.py   服务端程序
 bp.zip                  热更新用打包（与仓库里的 猫娘bp.zip 一致）
-version.json            最新版本号（格式 {"version":"0.12"}）
+version.json            最新版本号（格式 {"version":"0.14"}）
 data/team_scores.csv    队伍实测分数
 data/bp_records.json    BP 记录
 data/team_blacklist.json 队伍黑名单
@@ -55,7 +55,7 @@ ssh -i ~/.ssh/your_deploy_key deploy@your.server.example 'sudo systemctl restart
 
 ```bash
 curl --noproxy '*' http://your.server.example:18080/health                  # 应返回 ok
-curl --noproxy '*' http://your.server.example:18080/version.json            # 应返回 {"version":"0.12"}
+curl --noproxy '*' http://your.server.example:18080/version.json            # 应返回 {"version":"0.14"}
 curl --noproxy '*' http://your.server.example:18080/update/manifest.json    # 热更新文件清单
 curl --noproxy '*' http://your.server.example:18080/team_scores.csv         # 队伍分数 CSV
 ```
