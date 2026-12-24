@@ -5,79 +5,76 @@
 > 交接文件：记录项目**当前状态、没做完的事、已知问题、下次从哪继续**。
 > 技术细节看 `ARCHITECTURE.md`，用法看 `README.md`，服务器/git 地址在本文件末尾。
 
-## 1. 当前状态（截至 2026-12-23）
+## 1. 当前状态（截至 2026-12-24）
 
-- **版本**：`0.09`（0.01/0.02 递进制）。产品名已改为「猫娘BP 模拟器」。另一台设备 `shiory` 已推到 0.08/0.09 并部署服务器。
-- **规则**：各禁 4 选 9（26 步蛇形），2 体力奶妈可出场两次。**注意蛇形顺序已改**：第一轮 A 先选（`Ab Bb Ab Bb Ap Bp Bp Ap Ap Bp Bp Ap Ap Bp Bb Ab Ab Bb Bp Ap Ap Bp Bp Ap Ap Bp`）。
+- **版本**：`0.11`（0.01/0.02 递进制）。产品名「猫娘BP 模拟器」，仓库 `https://github.com/imokkon/-bp`（main 分支）。
+  - 0.10（另一台设备）修复热更新时安装目录被改名/移动导致 `NotFoundError`：自动清除失效目录句柄并提示重新选目录。
+  - 0.11（本次）线上匹配后先手/后手自选 + 掷骰子。
+- **规则**：各禁 4 选 9（26 步蛇形），2 体力通奶（白芷/维里奈/守岸人/卜灵/莫宁/穗穗）可进两队。蛇形顺序（A/B 为游戏最终 side）：
+  `1A禁 2B禁 3A禁 4B禁 5A选 6B选 7B选 8A选 9A选 10B选 11B选 12A选 13A选 14B选 15B禁 16A禁 17A禁 18B禁 19B选 20A选 21A选 22B选 23B选 24A选 25A选 26B选`。
 - **矩阵**：S3P1（第10期），BOSS 无常凶鹭/海维夏/飞廉之猩/天演溯心/矩阵奇藏，胜率斜率 k=4。
-- **队伍库**：372 支合法队伍 + 应用黑名单。**不合法/未收录组合默认 3000 分弱队**（`teamPower` 里 `source:'invalid'` → `valid:true, weak:true, dps=3000分`）；被举报拉黑（`source:'blacklisted'`）才 `valid:false`。
-- **线上双人 BP**：自动匹配（先来的 A、后来的 B，无房间码）。服务器 `server/team_scores_server.py` 提供 `/api/match/join`、`/api/match/{id}`(轮询兼心跳)、`/move`、`/undo`、`/restart`、`/finish`。
-- **用户账号/战绩**：clientId（localStorage `bp_client_id`）+ 昵称/头像（localStorage `bp_profile`），服务器 `users.json` 存胜场/负场；匹配后展示对手面板。
-- **掉线/重连（自动重连已按用户要求移除）**：不再在页面加载时自动重连回原对局（避免「正在重连中」卡住）。服务器仍保留 clientId 回查（防止同一 clientId 同时占两房）+ 掉线判定 60 秒 + 后台守护线程每 10 秒清理。
-- **撤回（已重做）**：客户端只要自己落过子就可撤（即使轮到对方）；服务器 `match_undo` 撤回到自己最后一手之前（对手已抢下一手则连对手那手一起撤）。
-- **乐观更新（隐性优化）**：线上落子**本地立即生效**再后台 POST 同步（`onlineMove` 里先 `draft.apply` + `_optimisticPending` 标记，失败回滚）。修复了「过期轮询快照把乐观落子弹回来」的竞态（`_resyncOnlineDraft` 对本地多一手的缺口先容忍一轮再重建）。
-- **渲染提速**：AI 前五排名（`_renderTop5` 的 `rankMoves`）和听牌高亮（`_renderPool` 的 `pickPriority`）改成 `setTimeout(0)` **异步渲染**，不再阻塞棋盘/角色池的即时更新（原来同步卡 ~0.8-1s，是「选角色卡卡的」主因）。
-- **强制关闭对局**：对局中任一方点「✕ 关闭对局」即 `/close` 移除房间，另一方轮询收到 404 提示「房间已解散」。
-- **匹配等待提示**：A 方等待对手时显示「正在寻找对手中…」，并有「取消匹配」按钮（客户端取消，房间靠 TTL 清）。
-- **热更新**：`checkUpdate` 拉 `/version.json`，点「更新」从 `/update/*` 并发下载覆盖（File System Access API + IndexedDB 记住目录句柄）。0.10 加了 **SHA-256 校验** + **目录句柄失效处理**：目录被改名/移动后句柄失效（报 "A requested file or directory could not be found"），`doUpdate` 会清掉句柄并提示重新选目录。
-- **测试**：引擎 9 项 + 训练 7 项全过；线上 PvP 已用 3 个智能体实测通过（重连 16/16、撤回 5/5、乐观更新+完整 26 步）。
+- **队伍库**：合法队伍 + 应用黑名单；不合法/未收录组合默认 3000 分弱队（`valid:true, weak:true, source:'invalid'`），只有被举报「不可能」拉黑才 `valid:false`。
+- **线上双人 BP（0.11 新增先手/后手自选）**：
+  - 房间 phase：`waiting`（等对手）→ `picking`（双方选边）→ `playing`（26 步禁选）→ `finished`。
+  - 座位 A（先来）/ B（后来）与游戏 side 解耦：`prefA/prefB`（first/second）+ `diceA/diceB` + `sideOfA/sideOfB`。
+  - `POST /api/match/{id}/pref {seat, pref}`：两人都提交后结算；选不同直接分边（先手=side A，后手=side B）；选相同则各掷 `secrets.randbelow(100)+1` 的 1~100 骰子，**点数大的当后手（side B）、小的当先手（side A）**，平局自动重掷直到不同。
+  - `match_public` 返回 `phase/prefA/prefB/diceA/diceB/sideOfA/sideOfB` 与查看者 `seat`/`side`；`match_move` 按最终 side 校验轮次；`finish` 按最终 side 映射到座位记胜场。
+  - 客户端在 picking 弹 `#side-pick-modal`（先手/后手两按钮），提交后显示等待对方；结算后关弹窗，在 `#side-result` 显示「你选X，对方选Y → 掷骰子：你 n / 对方 m → 你先手/后手」或「直接分边」。
+  - 选边阶段可取消（`/cancel` 允许 picking 房间，参与者校验）；掉线沿用 60 秒心跳 + 后台清理；选边阶段拒绝 move/undo/restart。
+- **线上其它**：自动匹配无房间码；落子乐观更新 + 1.2s 轮询同步；支持撤回（撤到自己最后一手之前）/重开/强制关闭；断线不自动重连。clientId + 昵称/头像存 localStorage，服务器 `users.json` 记胜负。
+- **热更新**：`/version.json` 检测，`/update/manifest.json` + `/update/*` 12 路并发下载覆盖（File System Access API + IndexedDB 目录句柄）；目录改名/移动导致句柄失效时自动清句柄并提示重新选择；服务端 zip 缓存按 (mtime_ns,size,ino) 失效，manifest 带 files/sizes/sha256/version。
+- **性能优化**：model.js 预计算/缓存 teamWaveDps、`_relayTotalFast`、picks 3D 缓存、quickPoolScore 记忆化、pickPriorityBatch、charBestDps；ai.js 规划式选人 `_planFor`/`_planLegalTargets`、rankMoves 局面缓存；app.js `_orderedRoster` 缓存、renderPool 原地更新、按需渲染 tab、estimateCurrentProbA 缓存，保留异步 `_renderTop5` 与听牌高亮。
+- **测试**（全部使用本地临时端口/临时数据目录，不碰生产）：
+  - `node tests/engine.test.js` 9/9
+  - `node tests/train_manual.test.js` 7/7
+  - `node tests/ui.test.js` 20/20
+  - `node tests/online_flow.test.js` 30/30
+  - `node tests/online_cancel.test.js` 6/6
+  - `node tests/online_side.test.js` 8/8（①选不同 ②选相同大的后手 ③平局重掷 ④掉线/取消 ⑤完整匹配→选边→26步→结算 ⑥⑦客户端选边 UI/骰子结果显示 ⑧选边阶段取消）
+  - `node tests/hot_update.test.js` 5/5
 
-## 2. 还没做完 / 待办
+## 2. 待办
 
-1. **【最重要】匹配后先手/后手自选 + 掷骰子**（还没动工，下面是完整需求，可直接当提示词交接）：
-
-   **目标流程**：两人都进房后进入「选边」阶段 → 双方各点「先手」或「后手」→ 选得不同直接分（先手=A、后手=B）→ 选得一样则各掷 1~100 骰子、**点数大的当后手**、平局自动重掷 → 分出先后后进入 26 步禁选。
-
-   **服务器（server/team_scores_server.py）**：
-   - 房间加 `phase`：`waiting`（等对手）→ `picking`（选边中）→ `playing`（禁选）→ `finished`。
-   - **关键改造**：现在 `clientA`/`clientB` 是「座位」（先来/后来），side 固定（先来=A）。要改成 side **可动态分配**：加 `prefA`/`prefB`（'first'/'second'）+ `diceA`/`diceB` + `sideOfA`/`sideOfB`（座位 A/B 最终在游戏里的 side）。
-   - 新接口 `POST /api/match/{id}/pref`，body `{ seat:'A'|'B', pref:'first'|'second' }`。两个 pref 到齐就结算：不同直接分；相同就用 `secrets.randbelow(100)+1` 各掷一次，大的后手（B）、小的先手（A），平局重掷直到不同。
-   - `match_public` 返回各玩家最终 side；`match_move` 用最终 side 校验「是否轮到你」。
-   - 掉线/取消沿用现有 60 秒心跳 + `/cancel`/`/close`。
-
-   **客户端（js/app.js）**：
-   - 匹配成功且 `phase==='picking'` 时弹选边框（「先手」「后手」两按钮），点选后 POST `/pref`，按钮禁用、显示「等待对方选边…」。
-   - 轮询到 `phase==='playing'` 后关弹窗，用服务器返回的 side 进入对局（`_beginOnlineGame`）。
-   - 显示选边结果（如「你选先手，对方也选先手 → 掷骰子你 87 / 对方 42 → 你后手」）。
-
-   **边界**：选边阶段对方掉线（60s 无心跳）→ 清房 + 提示；选边阶段取消 → 复用 cancel；骰子平局 → 服务器重掷。
-
-   **测试**（新增 `tests/online_side.test.js`）：① 选不同 → A/B 正确；② 选相同 → 骰子大的后手；③ 平局 → 重掷；④ 一方掉线/取消；⑤ 完整流程：匹配→选边→26 步→结算。
-2. **`/finish` 幂等**：双方同时点结算时，后到的一方收到 400「已结算过」（客户端已静默吞掉、无用户影响）。可把服务器 `/finish` 对「已结算」改成返回 200 幂等，或客户端先去重。
-3. **2 体力奶妈手动拖拽复用**：手动 `moveChar` 是「移动」不是「复制」，奶妈进队后想再复制到第二队缺交互。靠池子给两个头像实现复用，但进队后就没第二个头像了。需要「复制到另一队」按钮。
-4. **`tests/ui.test.js` 过时**：已把 10选/3禁 的旧断言改成 9选/4禁，但仍有个别旧断言（导入导出、头像、角色池）没跟上，跑起来会挂。引擎/训练测试是主要关卡。
-5. **权重学习**：`applyTrustedRecords` 在，但用户说暂时不改权重，等真实人工分数录够再测。
+1. **Git 仓库排布清理 + 指引通俗化（用户刚提，未开始）**：
+   - 删掉 git 里不必要的文件（考虑：根目录重复图片 `猫娘1.png`、`矩阵怪R1/R2/矩阵环境.png` 是否仍需入仓，`猫娘bp.zip` 是否继续由 git 跟踪等，删除前先确认没有代码/文档引用）。
+   - 把 `README.md` / `使用说明.txt` / 指引类文档写得更通俗易懂，面向普通玩家；`server/README.md` 部署说明同步更新为当前 systemd + `deploy` 用户流程。
+   - 清理后重跑测试、更新 HANDOFF、提交推送。
+2. **2 体力奶妈手动拖拽复用**：手动 `moveChar` 是移动不是复制，奶妈进队后缺「复制到另一队」按钮（池子给两个头像可复用，进队后没有第二个头像）。
+3. **权重学习**：`applyTrustedRecords` 在，用户说暂时不改权重，等真实人工分数录够再测。
+4. **文档/版本同步**：任何改动后更新本文件；发版改 `app.js` 的 `APP_VERSION` + `version.json` 两处。
 
 ## 3. 已知问题 / 风险
 
-- **GitHub 限速**：本机 `git fetch`/`clone` github.com 报 `invalid index-pack output`，用 gh-proxy 前缀；`git push` 直连正常。
-- **`clean/`、`tools/` 已 gitignore**（本地保留）。
-- **服务器密码**在记忆系统（`wuwa-bp-server-access`），不在项目文件里。
-- **file:// 下 localStorage 跨目录共享**：Chrome 里所有 file:// 页面共用同一 localStorage（同一个 `bp_client_id`），所以自测 PvP 必须用两个不同浏览器/两个 Chrome 用户配置，否则「不能和自己对战」。
-- **测试残留目录**：`<local_path>`（41MB）、`<local_path>`（25MB）是智能体测试残留，纯垃圾可手删（自动删除被安全检查拦了）。
+- **GitHub 访问**：直连常超时/被重置；可开 proxy-tool（`<proxy-tool>`，混合端口 `127.0.0.1:<proxy_port>`）后 `HTTPS_PROXY=http://127.0.0.1:<proxy_port> git fetch/push`。系统代理开启会拖慢本机访问 `your.server.example`。
+- **服务器访问**：SSH `deploy@your.server.example` 用 `~/.ssh/your_deploy_key`（passwordless sudo），服务 systemd `wuwa-bp`，文件 `/opt/your_app/team_scores_server.py`、`/opt/your_app/bp.zip`、`/opt/your_app/version.json`，数据 `/opt/your_app/data/`。`/opt/your_app` 属 root，上传需先 scp 到 `/tmp` 再 `sudo install`/`sudo mv`；重启：`sudo systemctl restart wuwa-bp`。
+- **file:// 下 localStorage 跨目录共享**：Chrome 所有 file:// 页面共用一个 localStorage（同一个 `bp_client_id`），自测双人线上需两个不同浏览器/用户配置，否则提示「不能和自己对战」。
+- **测试残留目录**：`<local_path>`、`<local_path>`、`<local_path>` 等智能体残留（自动删除被安全检查拦了，可手动删）。
+- **本地项目路径**：`<project_dir>`；下载/人工队分数放 `<project_dir>\猫娘bp\分数档案\`（v0.01 递增）；预测总表 `预测队伍分数总表.csv` 放工作目录根。不要再往 C 盘塞文件。
 
 ## 4. 关键决策记录
 
-- **不合法队伍默认 3000 分**：未收录/定位不合规的组合不再是「不可用」，而是 3000 分弱队（`valid:true, weak:true`）；只有「举报-队伍不可能」拉黑的才 `valid:false`。手动上传分数仍跳过 `source:'invalid'` 和 `source:'blacklisted'` 的队伍。
-- **重连已移除**：用户觉得没必要。`_tryReconnectOnline` 的自动调用已从 `init` 去掉，方法保留但不再触发；服务器 clientId 回查保留（防同 clientId 占两房）。
-- **掉线判据 60 秒 + 后台清理线程**：比原来 15 秒宽很多，给刷新/断线留时间；清理从「只在 join 时触发」改成守护线程每 10 秒一次。
-- **乐观更新**：`onlineMove` 先本地 `draft.apply` 并 `onlineApplied++`，`_optimisticPending=true`；POST 成功 `_optimisticPending=false` 并对齐服务器，失败 `_rebuildDraftFrom` 回滚。轮询 `_resyncOnlineDraft` 遇到 `_optimisticPending` 直接跳过（不覆盖本地）。
-- **撤回语义**：`match_undo` 找自己最后一手的位置，`moves[:idx]` 截断（对手后续手一并去掉），`used` 从 moves 重建。
-- **账号身份 localStorage clientId**：版本更新只覆盖前端文件、不动 localStorage，账号/战绩不丢。
-- **禁选槽位数从 data.js 推导**：`BAN_SLOTS`/`PICK_SLOTS`/`TOTAL_STEPS` 在 app.js 顶部从 `Data.DRAFT_STEPS` 算，避免再出现「棋盘 3/10 与规则 4/9 不符」这类硬编码漂移。
+- **不合法队伍默认 3000 分**：未收录/定位不合规的组合是 3000 分弱队（`valid:true, weak:true`）；只有举报「队伍不可能」拉黑才 `valid:false`。手动上传分数跳过 `source:'invalid'` 和 `'blacklisted'` 的队伍。
+- **重连已移除**：`_tryReconnectOnline` 不再自动调用；服务器 clientId 回查保留（防同 clientId 占两房）。
+- **掉线判据 60 秒 + 后台清理线程**，轮询带 clientId/side 即心跳。
+- **乐观更新**：`onlineMove` 先本地 apply 再 POST；轮询遇到在途请求不覆盖本地，失败回滚重建。
+- **选边规则**：先手/后手自选；冲突掷骰子，大的后手（side B）、小的先手（side A）；平局服务器重掷。
+- **禁选槽位数从 data.js 推导**，避免硬编码漂移。
+- **版本号**：`0.01/0.02` 递增；当前 0.11 对应「线上选边」（0.10 是热更新目录句柄修复）。
 
-## 5. 下次从哪里继续
+## 5. 发版 / 部署流程
 
-1. 做「先手/后手自选 + 掷骰子」（见待办 1，最大的一块）。
-2. `/finish` 幂等化（小改动）。
-3. 补 2 体力奶妈手动「复制到第二队」交互。
-4. 更新 `tests/ui.test.js` 剩余旧断言。
-5. 每次发版：改 `app.js` 的 `APP_VERSION` + `version.json` 两处 → `node scripts/build_zip.js` 打包（PowerShell Compress-Archive 成 `猫娘bp.zip`）→ git push → scp 上传 `bp.zip` + `version.json`（+ 若改了服务端也要传 `server/team_scores_server.py`）到 `root@your.server.example:/opt/your_app/` → 重启服务（`pkill -f team_scores_server.py; setsid nohup python3 team_scores_server.py > server.log 2>&1 &`，在 /opt/your_app 下）。**重启必须做**，否则 `/update/*` 的 zip 内存缓存还是旧的（`get_zip_entries` 缓存）。
+1. 改 `js/app.js` 的 `APP_VERSION` + `version.json`（保持一致），跑全套测试。
+2. `node scripts/build_zip.js` 生成 `output/build_staging`，再用 PowerShell `Compress-Archive -Path output\build_staging\* -DestinationPath 猫娘bp.zip -Force` 打根目录 `猫娘bp.zip`。
+3. 更新 `HANDOFF.md`，git commit + push（必要时通过 proxy-tool 代理；拉取前先 fetch/rebase，避免覆盖另一台设备的提交）。
+4. 部署服务器（脚本有改动时也要传）：
+   - `scp -i ~/.ssh/your_deploy_key <file> deploy@your.server.example:/tmp/...`
+   - `ssh -i ~/.ssh/your_deploy_key deploy@your.server.example 'sudo install -m 644 /tmp/... /opt/your_app/...'`（脚本、bp.zip、version.json）
+   - `ssh ... 'sudo systemctl restart wuwa-bp'`
+   - curl 验证 `/health`、`/version.json`、`/update/manifest.json`（直连加 `--noproxy '*'`）。
 
 ## 6. 关键地址速查
 
 - **GitHub**：`https://github.com/imokkon/-bp`（owner imokkon，仓库 `-bp`，分支 main）。
-- **云服务器**：`your.server.example:18080`（SSH root，密码在记忆系统）。
-- **服务器数据**：`/opt/your_app/data/team_scores.csv`、`bp_records.json`、`users.json`。
+- **云服务器**：`your.server.example:18080`；生产数据 `/opt/your_app/data/team_scores.csv`、`bp_records.json`、`users.json`、`team_blacklist.json`。
 - **热更新文件**：`/opt/your_app/bp.zip`、`/opt/your_app/version.json`。
-- **本地项目**：`<local_path>`（**即将改名为 `<local_path>`**，等测试完改名；启动器 `bp模拟.html` 在根目录）。E 盘还有测试副本 `猫娘bp测试`、`猫娘bp-PVP测试`、`猫娘bp-热更新测试`、`猫娘bp.zip`。
+- **本地项目**：`<project_dir>`（启动器 `bp模拟.html` 在根目录）。

@@ -530,3 +530,13 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .tag-uploaded { display: inline-flex; align-items: center; margin-left: .4rem; padding: .08rem .45rem; border-radius: 999px; background: rgba(63,185,80,.18); color: #9cf0a8; border: 1px solid rgba(63,185,80,.55); font-size: .72rem; font-weight: 700; }
 .btn-upload-record-scores { border-color: var(--ok); color: #9cf0a8; }
 .btn-upload-record-scores:hover { background: rgba(63,185,80,.14); }
+
+/* 线上对战选边弹窗 / 选边结果 */
+.side-pick-card { width: min(460px, 100%); text-align: center; }
+.side-pick-actions { display: flex; gap: .8rem; justify-content: center; margin: 1rem 0; }
+.side-pick-btn { flex: 1 1 0; padding: .8rem .6rem; font-size: 1.05rem; font-weight: 700; }
+.side-pick-btn.selected { box-shadow: 0 0 0 2px #fff inset; }
+.side-pick-btn:disabled { opacity: .55; }
+.side-pick-status { min-height: 1.4em; color: #a9c6ff; font-size: .9rem; margin: .5rem 0; }
+.side-result { margin: 0 0 .7rem; padding: .55rem .8rem; border: 1px solid rgba(79,140,255,.55); border-radius: 10px; background: rgba(79,140,255,.1); color: #cfe0ff; font-size: .92rem; font-weight: 600; }
+.side-result[hidden] { display: none; }

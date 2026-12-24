@@ -7,7 +7,7 @@
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.10';
+  const APP_VERSION = '0.11';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -124,6 +124,7 @@
     manualPoolExpanded: false,
     _avatarData: '',
     onlineMatch: null,
+    onlineSeat: null,
     onlineSide: null,
     onlineTimer: null,
     onlineApplied: 0,
@@ -383,6 +384,9 @@
       });
       $('btn-cancel-match').addEventListener('click', function () { self.cancelMatchmaking(); });
       $('btn-close-match').addEventListener('click', function () { self.forceCloseMatch(); });
+      $('btn-pick-first').addEventListener('click', function () { self.chooseSidePref('first'); });
+      $('btn-pick-second').addEventListener('click', function () { self.chooseSidePref('second'); });
+      $('btn-side-cancel').addEventListener('click', function () { self.cancelMatchmaking(); });
       document.querySelectorAll('input[name="play-mode"]').forEach(function (r) {
         r.addEventListener('change', function () {
           const val = document.querySelector('input[name="play-mode"]:checked').value;
@@ -677,11 +681,14 @@
       this._stopOnlinePolling();
       this._clearOnlineSession();
       this.onlineMatch = null;
+      this.onlineSeat = null;
       this.onlineSide = null;
       this.onlineApplied = 0;
       this._optimisticPending = false;
       this._gapPending = false;
       this._cancelPending = null;
+      this._closeSidePick();
+      const sr = $('side-result'); if (sr) { sr.hidden = true; sr.textContent = ''; }
       this._renderOpponentPanel(null);
       const cancel = $('btn-cancel-match');
       if (cancel) cancel.hidden = true;
@@ -715,6 +722,8 @@
 
     startGame: function (humanSide, mode) {
       if (this.onlineMatch || this.onlineTimer) this.cancelMatchmaking();
+      this._closeSidePick();
+      const sr0 = $('side-result'); if (sr0) { sr0.hidden = true; sr0.textContent = ''; }
       this.mode = (mode === 'aivai' || mode === 'pvp') ? mode : 'human';
       this.humanSide = this.mode === 'human' ? (humanSide === 'B' ? 'B' : 'A') : null;
       this.aiSide = this.mode === 'human' ? otherSide(this.humanSide) : null;
@@ -806,6 +815,107 @@
       });
     },
 
+    _onlinePrefName: function (pref) {
+      return pref === 'first' ? '先手' : (pref === 'second' ? '后手' : '');
+    },
+
+    _closeSidePick: function () {
+      const modal = $('side-pick-modal');
+      if (modal) modal.hidden = true;
+    },
+
+    _openSidePick: function (m) {
+      const modal = $('side-pick-modal');
+      if (!modal) return;
+      if (m) {
+        this.onlineMatch = m;
+        if (m.seat) this.onlineSeat = m.seat;
+      }
+      const cur = this.onlineMatch || m || {};
+      const seat = this.onlineSeat || cur.seat;
+      const myPref = seat === 'A' ? cur.prefA : cur.prefB;
+      const bf = $('btn-pick-first'), bs = $('btn-pick-second'), st = $('side-pick-status');
+      if (bf) { bf.disabled = !!myPref; bf.classList.toggle('selected', myPref === 'first'); }
+      if (bs) { bs.disabled = !!myPref; bs.classList.toggle('selected', myPref === 'second'); }
+      if (st) {
+        if (myPref) st.textContent = '你已选择' + this._onlinePrefName(myPref) + '，等待对方选边…';
+        else st.textContent = '请选择先手或后手（选择相同则各掷 1~100 骰子，点数大的后手）';
+      }
+      const cancel = $('btn-side-cancel');
+      if (cancel) { cancel.hidden = false; cancel.disabled = false; }
+      modal.hidden = false;
+    },
+
+    _renderSideResult: function (m) {
+      const el = $('side-result');
+      if (!el) return;
+      if (this.mode !== 'online' || !m || !m.sideOfA || !m.sideOfB) {
+        el.hidden = true; el.textContent = ''; return;
+      }
+      const seat = this.onlineSeat || m.seat || 'A';
+      const myPref = seat === 'A' ? m.prefA : m.prefB;
+      const oppPref = seat === 'A' ? m.prefB : m.prefA;
+      const mySide = seat === 'A' ? m.sideOfA : m.sideOfB;
+      let txt = '选边结果：';
+      if (myPref && oppPref) {
+        const same = myPref === oppPref;
+        txt += '你选' + this._onlinePrefName(myPref) + '，对方选' + this._onlinePrefName(oppPref);
+        if (same && m.diceA != null && m.diceB != null) {
+          const myDice = seat === 'A' ? m.diceA : m.diceB;
+          const oppDice = seat === 'A' ? m.diceB : m.diceA;
+          txt += ' → 掷骰子：你 ' + myDice + ' / 对方 ' + oppDice;
+        } else {
+          txt += ' → 直接分边';
+        }
+        txt += ' → 你' + (mySide === 'A' ? '先手（A）' : '后手（B）');
+      } else if (myPref) {
+        txt += '你选' + this._onlinePrefName(myPref) + '，等待对方选边…';
+      } else {
+        txt = '等待选边结果…';
+      }
+      el.textContent = txt;
+      el.hidden = false;
+    },
+
+    chooseSidePref: function (pref) {
+      const self = this;
+      if (!this.onlineMatch || !this.onlineMatch.id) return;
+      const seat = this.onlineSeat || this.onlineMatch.seat;
+      if (!seat) return;
+      const bf = $('btn-pick-first'), bs = $('btn-pick-second'), st = $('side-pick-status');
+      const cancel = $('btn-side-cancel');
+      if (bf) bf.disabled = true;
+      if (bs) bs.disabled = true;
+      if (cancel) cancel.disabled = true;
+      if (st) st.textContent = '正在提交选边…';
+      const epoch = this._onlineEpoch || 0;
+      const mid = this.onlineMatch.id;
+      this._onlineApi('/api/match/' + mid + '/pref', { method: 'POST', body: { seat: seat, pref: pref } }).then(function (m) {
+        if (!self.onlineMatch || self._onlineEpoch !== epoch || !m) return;
+        self.onlineMatch = m;
+        if (m.seat) self.onlineSeat = m.seat;
+        if (m.side) self.onlineSide = m.side;
+        self._saveOnlineSession(m.id, self.onlineSeat, self.onlineSide);
+        if (cancel) cancel.disabled = false;
+        if (m.phase === 'playing' || m.phase === 'finished' || (m.sideOfA && m.sideOfB)) {
+          self._closeSidePick();
+          self._renderSideResult(m);
+          if (self.mode !== 'online' || !self.draft || self.onlineSide !== m.side) self._beginOnlineGame(m);
+        } else {
+          self._openSidePick(m);
+          if (st) st.textContent = '等待对方选边…';
+        }
+      }).catch(function (e) {
+        if (!self.onlineMatch) return;
+        if (st) st.textContent = '提交选边失败：' + e.message;
+        if (bf && bs) {
+          const cur = self.onlineSeat === 'A' ? self.onlineMatch.prefA : self.onlineMatch.prefB;
+          if (!cur) { bf.disabled = false; bs.disabled = false; }
+        }
+        if (cancel) cancel.disabled = false;
+      });
+    },
+
     joinOnlineMatch: function () {
       const self = this;
       const status = $('online-status');
@@ -830,17 +940,23 @@
       }).then(function (m) {
         if (!m || self._onlineEpoch !== epoch) return; // 丢弃过期响应（期间已取消）
         self.onlineMatch = m;
-        self.onlineSide = m.side;
+        self.onlineSeat = m.seat || 'A';
+        self.onlineSide = m.side || null;
         self.onlineApplied = 0;
-        self._saveOnlineSession(m.id, m.side);
-        if (m.side === 'A') {
-          if (status) status.textContent = '正在寻找对手中…（你是 A 方，等待对方加入）';
+        self._saveOnlineSession(m.id, self.onlineSeat, self.onlineSide);
+        const phase = m.phase || (!m.players || !m.players.B ? 'waiting' : (m.sideOfA ? 'playing' : 'picking'));
+        if (phase === 'waiting' || !m.players || !m.players.B) {
+          if (status) status.textContent = '正在寻找对手中…（你已进入房间，等待对方加入）';
           const cancel = $('btn-cancel-match');
           if (cancel) cancel.hidden = false;
           self._startOnlinePolling();
+        } else if (phase === 'picking') {
+          if (status) status.textContent = '双方已匹配，请选择先手/后手。';
+          self._openSidePick(m);
+          self._startOnlinePolling();
         } else {
-          if (status) status.textContent = '已匹配，你是 B 方。';
-          self._beginOnlineGame();
+          if (status) status.textContent = '已匹配，进入对局。';
+          self._beginOnlineGame(m);
         }
       }).catch(function (e) {
         if (self._onlineEpoch !== epoch) return;
@@ -936,8 +1052,8 @@
         '<span class="opp-name">' + esc(profile.name || '玩家') + '</span>' +
         '<span class="opp-stat">' + (profile.wins || 0) + ' 胜 ' + (profile.losses || 0) + ' 负 · 胜率 ' + rate + '%</span>';
     },
-    _saveOnlineSession: function (id, side) {
-      try { localStorage.setItem('bp_online_match', JSON.stringify({ id: id, side: side, clientId: this._clientId() })); } catch (e) {}
+    _saveOnlineSession: function (id, seat, side) {
+      try { localStorage.setItem('bp_online_match', JSON.stringify({ id: id, seat: seat, side: side, clientId: this._clientId() })); } catch (e) {}
     },
     _clearOnlineSession: function () {
       try { localStorage.removeItem('bp_online_match'); } catch (e) {}
@@ -949,7 +1065,8 @@
       if (!saved || !saved.id) return;
       this._onlineEpoch = (this._onlineEpoch || 0) + 1;
       this.onlineMatch = { id: saved.id };
-      this.onlineSide = saved.side || 'A';
+      this.onlineSeat = saved.seat || null;
+      this.onlineSide = saved.side || null;
       this.onlineApplied = 0;
       const status = $('online-status');
       if (status) status.textContent = '正在重连对局…';
@@ -963,10 +1080,13 @@
       this._stopOnlinePolling();
       this._clearOnlineSession();
       this.onlineMatch = null;
+      this.onlineSeat = null;
       this.onlineSide = null;
       this.onlineApplied = 0;
       this._optimisticPending = false;
       this._gapPending = false;
+      this._closeSidePick();
+      const sr = $('side-result'); if (sr) { sr.hidden = true; sr.textContent = ''; }
       const btn = $('btn-start');
       if (btn) { btn.disabled = false; btn.textContent = '开始线上对战'; }
       const cancel = $('btn-cancel-match');
@@ -1006,7 +1126,13 @@
       });
     },
 
-    _beginOnlineGame: function () {
+    _beginOnlineGame: function (match) {
+      if (match) {
+        this.onlineMatch = match;
+        if (match.seat) this.onlineSeat = match.seat;
+        if (match.side) this.onlineSide = match.side;
+      }
+      this._closeSidePick();
       this.mode = 'online';
       this.draft = new Rules.DraftState();
       this.result = null;
@@ -1024,6 +1150,9 @@
       if (closeBtn) closeBtn.hidden = false;
       $('record-note').value = '';
       if ($('save-status')) $('save-status').textContent = '';
+      const opp = (this.onlineSeat === 'A' ? this.onlineMatch.profileB : this.onlineMatch.profileA);
+      this._renderOpponentPanel(opp);
+      this._renderSideResult(this.onlineMatch);
       this.renderDraft();
       this._startOnlinePolling();
     },
@@ -1086,15 +1215,25 @@
       this._onlineApi('/api/match/' + matchId + q).then(function (m) {
         if (self._onlineEpoch !== epoch) return; // 已取消/已关闭/已开始新一轮匹配：丢弃过期轮询
         self.onlineMatch = m;
-        if (m.side) self.onlineSide = m.side;  // 服务器确认自己这边（重连恢复 side）
-        const opp = self.onlineSide === 'A' ? m.profileB : m.profileA;
+        if (m.seat) self.onlineSeat = m.seat;
+        if (m.side) self.onlineSide = m.side;  // 服务器确认最终游戏 side（选边结束后才有）
+        const opp = (self.onlineSeat || m.seat) === 'A' ? m.profileB : m.profileA;
         self._renderOpponentPanel(opp);
-        if (!m.players.A || !m.players.B) {
+        const phase = m.phase || (!m.players || !m.players.B ? 'waiting' : (m.sideOfA ? 'playing' : 'picking'));
+        if (phase === 'waiting' || !m.players || !m.players.B) {
           const status = $('online-status');
           if (status) status.textContent = '正在寻找对手中…（已进入房间，等待对方加入）';
+          const cancel = $('btn-cancel-match');
+          if (cancel) cancel.hidden = false;
           return;
         }
-        if (self.mode !== 'online' || !self.draft) { self._beginOnlineGame(); return; }
+        if (phase === 'picking') {
+          self._openSidePick(m);
+          return;
+        }
+        self._closeSidePick();
+        self._renderSideResult(m);
+        if (self.mode !== 'online' || !self.draft || !self.onlineSide) { self._beginOnlineGame(m); return; }
         self._resyncOnlineDraft(m);
         if (m.finished || self.draft.finished) { self._stopOnlinePolling(); self.finishGame(); return; }
         self.renderDraft();
@@ -1241,10 +1380,11 @@
       const wasOnline = this.mode === 'online';
       const om = this.onlineMatch;
       const myOnlineSide = this.onlineSide;
+      const myOnlineSeat = this.onlineSeat;
       if (wasOnline && om) {
         const self = this;
         this._onlineApi('/api/match/' + om.id + '/finish', { method: 'POST', body: { winner: this.result.winnerSide } }).then(function (m) {
-          const opp = myOnlineSide === 'A' ? m.profileB : m.profileA;
+          const opp = myOnlineSeat === 'A' ? m.profileB : m.profileA;
           self._renderOpponentPanel(opp);
         }).catch(function () {});
       }

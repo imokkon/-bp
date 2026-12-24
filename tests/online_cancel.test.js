@@ -100,6 +100,26 @@ function createClient(base, opts) {
   if (opts.clientId) {
     try { window.localStorage.setItem('bp_client_id', opts.clientId); } catch (e) {}
   }
+  // 与 online_flow 一致：进入选边阶段自动点按钮（座位 A 选先手、座位 B 选后手）
+  if (opts.autoPref !== false) {
+    const origOpenSidePick = App._openSidePick.bind(App);
+    App._openSidePick = function (m) {
+      origOpenSidePick(m);
+      const modal = window.document.getElementById('side-pick-modal');
+      if (modal && !modal.hidden) {
+        const cur = App.onlineMatch || m || {};
+        const seat = App.onlineSeat || cur.seat || 'A';
+        const myPref = seat === 'A' ? cur.prefA : cur.prefB;
+        if (!myPref) {
+          setTimeout(function () {
+            if (!App.onlineMatch) return;
+            const btn = window.document.getElementById(seat === 'A' ? 'btn-pick-first' : 'btn-pick-second');
+            if (btn && !btn.disabled) btn.click();
+          }, 0);
+        }
+      }
+    };
+  }
   const client = {
     dom: dom,
     window: window,
@@ -403,7 +423,7 @@ test('服务端 /api/match/cancel：幂等、校验归属、不动已匹配房�
   assert.strictEqual(r.status, 200);
   assert.strictEqual(r.data.cancelled, false);
 
-  // 2) 已匹配（有 B 方）的房间不因取消而删除
+  // 2) 选边阶段（已有 B 方但尚未完成选边）参与者可取消并移除房间；进入 playing 后不再受理取消
   r = await httpJson(server.base + '/api/match/join', { method: 'POST', body: { clientId: 'srv-B', name: '乙', avatar: '' } });
   const id2 = r.data.id;
   assert.notStrictEqual(id2, id1);
@@ -412,9 +432,20 @@ test('服务端 /api/match/cancel：幂等、校验归属、不动已匹配房�
   assert.strictEqual(r.data.id, id2);
   assert.strictEqual(r.data.side, 'B');
   r = await httpJson(server.base + '/api/match/cancel', { method: 'POST', body: { id: id2, clientId: 'srv-B' } });
-  assert.strictEqual(r.data.cancelled, false);
-  assert.strictEqual((await httpJson(server.base + '/api/match/' + id2)).status, 200);
-  await httpJson(server.base + '/api/match/' + id2 + '/close', { method: 'POST', body: {} });
+  assert.strictEqual(r.data.cancelled, true, 'picking 阶段允许取消');
+  assert.strictEqual((await httpJson(server.base + '/api/match/' + id2)).status, 404);
+
+  // playing 阶段不受理 cancel
+  r = await httpJson(server.base + '/api/match/join', { method: 'POST', body: { clientId: 'srv-B2', name: '乙', avatar: '' } });
+  const id2b = r.data.id;
+  r = await httpJson(server.base + '/api/match/join', { method: 'POST', body: { clientId: 'srv-C2', name: '丙', avatar: '' } });
+  assert.strictEqual(r.data.id, id2b);
+  await httpJson(server.base + '/api/match/' + id2b + '/pref', { method: 'POST', body: { seat: 'A', pref: 'first' } });
+  await httpJson(server.base + '/api/match/' + id2b + '/pref', { method: 'POST', body: { seat: 'B', pref: 'second' } });
+  r = await httpJson(server.base + '/api/match/cancel', { method: 'POST', body: { id: id2b, clientId: 'srv-B2' } });
+  assert.strictEqual(r.data.cancelled, false, 'playing 阶段不能取消');
+  assert.strictEqual((await httpJson(server.base + '/api/match/' + id2b)).status, 200);
+  await httpJson(server.base + '/api/match/' + id2b + '/close', { method: 'POST', body: {} });
 
   // 3) 只有 clientId 时移除该 clientId 的等待房间
   r = await httpJson(server.base + '/api/match/join', { method: 'POST', body: { clientId: 'srv-D', name: '丁', avatar: '' } });
