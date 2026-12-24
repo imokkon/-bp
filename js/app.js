@@ -7,7 +7,7 @@
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.10';
+  const APP_VERSION = '0.11';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -186,6 +186,7 @@
         return res.json();
       }).then(function (data) {
         if (!data || typeof data.version !== 'string') return;
+        self._serverNote = (data.note && String(data.note).trim()) || '';  // 服务器可随时改的公告，更新横幅/报错时展示
         if (self._compareVersion(data.version, APP_VERSION) > 0) self._showUpdateBanner(data.version);
       }).catch(function () { /* 网络失败静默忽略 */ });
     },
@@ -194,11 +195,14 @@
       if ($('update-banner')) return;
       const el = document.createElement('div');
       el.id = 'update-banner';
+      const note = this._serverNote ? ('<div class="update-note">' + esc(this._serverNote) + '</div>') : '';
       el.innerHTML = '<span>发现新版本 <strong>v' + esc(latestVersion) + '</strong>（当前 v' + esc(APP_VERSION) + '）</span>' +
         '<button type="button" class="update-btn" id="btn-do-update" title="选 E 盘或 D 盘上安装 bp 模拟器的目录">更新</button>' +
-        '<button type="button" class="update-close" onclick="this.parentNode.remove()" title="关闭">✕</button>';
+        '<button type="button" class="update-btn" id="btn-manual-download" title="直接下载安装包，手动解压覆盖到安装目录">手动下载 bp.zip</button>' +
+        '<button type="button" class="update-close" onclick="this.parentNode.remove()" title="关闭">✕</button>' + note;
       document.body.insertBefore(el, document.body.firstChild);
       $('btn-do-update').addEventListener('click', function () { App.doUpdate(); });
+      $('btn-manual-download').addEventListener('click', function () { App._manualDownload(); });
     },
 
     // 一键更新：从服务器下载 bp.zip，选安装目录后自动解压覆盖（必须全部文件校验成功才算完成，完成自动刷新）
@@ -271,6 +275,7 @@
         setTimeout(function () { try { location.reload(); } catch (e) {} }, 120);
       })().catch(function (e) {
         if (btn) { btn.textContent = '更新'; btn.disabled = false; }
+        const note = self._serverNote ? ('\n\n' + self._serverNote) : '';
         const notFound = e && (e.name === 'NotFoundError' || (e.message || '').indexOf('could not be found') >= 0);
         if (notFound) {
           // 记住的安装目录已失效（目录被改名/移动了）→ 清掉句柄，下次重新选目录
@@ -278,11 +283,23 @@
             const tx = db.transaction('handles', 'readwrite');
             tx.objectStore('handles').delete('dir');
           }).catch(function () {});
-          alert('安装目录已失效（可能被改名或移动了）。请再点一次「更新」，重新选择安装目录。');
+          alert('安装目录已失效（可能被改名或移动了）。请再点一次「更新」重新选择目录，或点「手动下载 bp.zip」覆盖。' + note);
           return;
         }
-        if (e && e.name !== 'AbortError' && e.name !== 'NotAllowedError') alert('更新失败：' + e.message);
+        if (e && e.name !== 'AbortError' && e.name !== 'NotAllowedError') alert('更新失败：' + e.message + note);
       });
+    },
+
+    // 手动下载安装包：直接拉服务器 /bp.zip 触发浏览器下载（自动更新失败时的兜底）
+    _manualDownload: function () {
+      const base = this.cloud ? this.cloud.baseUrl : 'http://your.server.example:18080';
+      const a = document.createElement('a');
+      a.href = base + '/bp.zip?t=' + Date.now();
+      a.download = '猫娘bp.zip';
+      a.target = '_blank';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
     },
 
     // 当前网页所在目录（从 file:// URL 解析，用于提示/默认）
