@@ -140,7 +140,20 @@ async function api(base, p, o) {
 function joinApi(base, clientId, name, avatar) {
   return api(base, '/api/match/join', { method: 'POST', body: { clientId: clientId, name: name || '', avatar: avatar || '' } });
 }
-function moveApi(base, mid, side, name) {
+async function prefApi(base, mid, seat, pref) {
+  return api(base, '/api/match/' + mid + '/pref', { method: 'POST', body: { seat: seat, pref: pref } });
+}
+async function ensurePlayingApi(base, mid) {
+  const g = await getMatch(base, mid);
+  if (!g.data) return g;
+  if (g.data.phase === 'picking') {
+    if (!g.data.prefA) await prefApi(base, mid, 'A', 'first');
+    if (!g.data.prefB) await prefApi(base, mid, 'B', 'second');
+  }
+  return g;
+}
+async function moveApi(base, mid, side, name) {
+  await ensurePlayingApi(base, mid);
   return api(base, '/api/match/' + mid + '/move', { method: 'POST', body: { side: side, name: name } });
 }
 function getMatch(base, mid, clientId, side) {
@@ -296,6 +309,28 @@ function createClient(base, opts) {
   // 替换为本地 cloud（baseUrl 指向本地临时服务器）
   App.cloud = window.WuwaBP.Cloud.create({ baseUrl: base, fetchFn: fetchProxy });
 
+  // 除专门测试选边 UI 外，测试客户端进入选边阶段时自动选不同边（座位 A 选先手、座位 B 选后手），保持旧测试假设的 A/B 边
+  if (opts.autoPref !== false) {
+    const origOpenSidePick = App._openSidePick.bind(App);
+    App._openSidePick = function (m) {
+      origOpenSidePick(m);
+      const modal = document.getElementById('side-pick-modal');
+      if (modal && !modal.hidden) {
+        const cur = App.onlineMatch || m || {};
+        const seat = App.onlineSeat || cur.seat || 'A';
+        const myPref = seat === 'A' ? cur.prefA : cur.prefB;
+        if (!myPref) {
+          const pref = seat === 'A' ? 'first' : 'second';
+          setTimeout(function () {
+            if (!App.onlineMatch) return;
+            const btn = document.getElementById(seat === 'A' ? 'btn-pick-first' : 'btn-pick-second');
+            if (btn && !btn.disabled) btn.click();
+          }, 0);
+        }
+      }
+    };
+  }
+
   window.confirm = function (msg) {
     confirmMsgs.push(String(msg || ''));
     return confirmResult !== false;
@@ -348,7 +383,7 @@ function createClient(base, opts) {
 
 async function waitWaitingA(client, label) {
   await waitFor(function () {
-    return client.App.onlineMatch && client.App.onlineSide === 'A' &&
+    return client.App.onlineMatch && client.App.onlineSeat === 'A' &&
       client.App.mode !== 'online' &&
       client.document.getElementById('btn-cancel-match').hidden === false &&
       client.document.getElementById('btn-start').disabled === true &&
@@ -718,19 +753,23 @@ test('API：/api/match/cancel 语义与边界（重复取消、错误归属、�
     assert.strictEqual(r.data.cancelled, true);
     assert.strictEqual((await getMatch(s.base, r2)).status, 404);
 
-    // 已匹配对局：取消无效
+    // 已匹配进入选边/对局后：选边前可取消（由客户端/玩家取消匹配），开打后取消无效
     const a3 = await joinApi(s.base, 'can-a', '甲');
     const r3 = a3.data.id;
     const b3 = await joinApi(s.base, 'can-b', '乙');
     assert.strictEqual(b3.data.id, r3);
+    // 选边阶段不取消（先完成选边进入 playing）
+    await prefApi(s.base, r3, 'A', 'first');
+    await prefApi(s.base, r3, 'B', 'second');
     r = await api(s.base, '/api/match/cancel', { method: 'POST', body: { id: r3, clientId: 'can-a' } });
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.data.cancelled, false, 'matched room must not be cancelled');
+    assert.strictEqual(r.data.cancelled, false, 'playing room must not be cancelled');
     r = await api(s.base, '/api/match/cancel', { method: 'POST', body: { id: r3 } });
     assert.strictEqual(r.data.cancelled, false);
     let g = await getMatch(s.base, r3);
     assert.strictEqual(g.status, 200);
     assert.deepStrictEqual(g.data.players, { A: true, B: true });
+    assert.strictEqual(g.data.phase, 'playing');
 
     // 未知/空 payload/非法 JSON
     r = await api(s.base, '/api/match/cancel', { method: 'POST', body: { id: 'nope', clientId: 'can-a' } });
@@ -790,6 +829,8 @@ test('API：撤回/重开规则（撤到自己的最后一手之前；可连带�
     const a = await joinApi(s.base, 'ur-a', '甲');
     const mid = a.data.id;
     await joinApi(s.base, 'ur-b', '乙');
+    await prefApi(s.base, mid, 'A', 'first');
+    await prefApi(s.base, mid, 'B', 'second');
 
     // 空局撤回
     let r = await api(s.base, '/api/match/' + mid + '/undo', { method: 'POST', body: { side: 'A' } });
@@ -1126,7 +1167,16 @@ test('API：非法 payload / 非对象 JSON / 无效路径 / OPTIONS 等边界�
     assert.strictEqual(r.data.profileA.name.length, 20, 'name truncated to 20');
     const room = r.data.id;
 
-    // room 只有 A：move 的 payload 边界
+    // 让 B 加入并完成选边，房间进入 playing，再测 move 的 payload 边界
+    r = await joinApi(s.base, 'payload-b', '乙');
+    assert.strictEqual(r.status, 200, r.text);
+    assert.strictEqual(r.data.id, room);
+    assert.strictEqual(r.data.side, 'B');
+    r = await prefApi(s.base, room, 'A', 'first');
+    assert.strictEqual(r.status, 200, r.text);
+    r = await prefApi(s.base, room, 'B', 'first');
+    assert.strictEqual(r.status, 200, r.text);
+
     r = await moveApi(s.base, room, 'A', '');
     assert.strictEqual(r.status, 400);
     assert.ok(r.text.indexOf('角色名为空') !== -1);
@@ -1137,7 +1187,7 @@ test('API：非法 payload / 非对象 JSON / 无效路径 / OPTIONS 等边界�
     assert.strictEqual(r.status, 400);
     r = await api(s.base, '/api/match/' + room + '/move', { method: 'POST', body: { name: ROSTER_NAMES[0] } });
     assert.strictEqual(r.status, 400);
-    assert.ok(r.text.indexOf('还没轮到你') !== -1, r.text);
+    assert.ok(r.text.indexOf('side 必须是') !== -1, r.text);
     r = await api(s.base, '/api/match/' + room + '/move', { method: 'POST', rawBody: '[]', contentType: 'application/json' });
     assert.strictEqual(r.status, 400);
     assert.ok(r.text.indexOf('payload must be object') !== -1, r.text);
@@ -1161,10 +1211,12 @@ test('API：非法 payload / 非对象 JSON / 无效路径 / OPTIONS 等边界�
     assert.strictEqual(r.headers.get('access-control-allow-origin'), '*');
     assert.ok((r.headers.get('access-control-allow-methods') || '').indexOf('POST') !== -1);
 
-    // fetch 无 body 的 join 也按 {} 处理：会加入前面 trim-me 遗留的等待房成为 B 方
+    // fetch 无 body 的 join 也按 {} 处理：会加入新建的等待房成为 B 方
+    const waitA = await joinApi(s.base, 'wait-a', '等待甲');
+    assert.strictEqual(waitA.status, 200, waitA.text);
     r = await api(s.base, '/api/match/join', { method: 'POST' });
     assert.strictEqual(r.status, 200);
-    assert.strictEqual(r.data.id, room, 'anonymous join fills existing waiting room');
+    assert.strictEqual(r.data.id, waitA.data.id, 'anonymous join fills existing waiting room');
     assert.strictEqual(r.data.side, 'B');
   });
 });
@@ -1293,7 +1345,7 @@ test('UI：两客户端匹配（A等待→B加入）；先手/后手/当前回�
       assert.strictEqual(B.document.getElementById('setup-panel').hidden, true);
       assert.strictEqual(B.document.getElementById('draft-panel').hidden, false);
       await waitOpponentContains(B, '甲', 'B sees opponent 甲');
-      assert.strictEqual(B.statusText().indexOf('已匹配，你是 B 方') === 0, true);
+      assert.ok(/匹配|选边|对局/.test(B.statusText()), B.statusText());
       assert.strictEqual(B.App.draft.getNextAction().side, 'A', 'first turn is A');
       assert.strictEqual(B.App._isHumanTurn(), false, 'B must wait for A first');
       assert.strictEqual(B.document.getElementById('pool-hint').textContent.indexOf('等待对方') !== -1, true);
@@ -2086,12 +2138,12 @@ test('UI 回归：等待匹配时切到人机模式——自动取消等待、�
   });
 });
 
-test('UI 回归：取消匹配请求在途时对手加入——服务端拒绝取消后客户端自动解散房间，不留下幽灵房', async function () {
+test('UI 回归：取消匹配请求在途时对手加入——取消清除选边房间并让 B 收到 404 回到设置页', async function () {
   await usingServer({}, async function (s) {
     let A = null, B = null;
     try {
-      A = createClient(s.base, { clientId: 'ui-race-a', name: '甲' });
-      B = createClient(s.base, { clientId: 'ui-race-b', name: '乙' });
+      A = createClient(s.base, { clientId: 'ui-race-a', name: '甲', autoPref: false });
+      B = createClient(s.base, { clientId: 'ui-race-b', name: '乙', autoPref: false });
       A.startOnline();
       await waitWaitingA(A, 'A waiting');
       const r1 = A.App.onlineMatch.id;
@@ -2105,9 +2157,9 @@ test('UI 回归：取消匹配请求在途时对手加入——服务端拒绝�
       assert.strictEqual(A.App.onlineMatch, null, 'A locally cancelled');
       await sleep(60);
 
-      // B 先加入，服务器把 B 配到 A 的旧等待房
+      // B 先加入，服务器把 B 配到 A 的旧等待房，进入选边阶段
       B.startOnline();
-      await waitMatched(B, 'B', 'B matched to room before cancel reached server');
+      await waitFor(function () { return B.App.onlineMatch && B.App.onlineMatch.phase === 'picking' && B.document.getElementById('side-pick-modal').hidden === false; }, 'B enters picking modal', 4000);
       assert.strictEqual(B.App.onlineMatch.id, r1);
 
       releaseCancel();
@@ -2115,15 +2167,11 @@ test('UI 回归：取消匹配请求在途时对手加入——服务端拒绝�
         const e = A.localEntries('POST', '/api/match/cancel');
         return e.length === 1 && e[0].status === 200;
       }, 'cancel response returned');
-      // 客户端收到 cancelled:false 后应补发 /close 解散房间
-      await waitFor(function () { return A.localEntries('POST', '/api/match/' + r1 + '/close').length >= 1; }, 'client closes matched room after refused cancel', 3000);
-      const g = await getMatch(s.base, r1);
-      assert.strictEqual(g.status, 404, 'room should be dissolved after client fallback close');
-      // B 下一轮轮询收到 404 后界面应回到 setup，而不是卡在棋盘
+      await waitFor(async function () { const g = await getMatch(s.base, r1); return g.status === 404; }, 'picking room removed by cancel', 3000);
+      // B 下一轮轮询收到 404 后界面应回到 setup，而不是卡在棋盘/选边框
       B.App._pollOnlineMatch();
-      await waitFor(function () { return B.App.onlineMatch === null && B.document.getElementById('setup-panel').hidden === false; }, 'B returns to setup after room dissolved', 3000);
-      assert.strictEqual(B.App.mode !== 'online' || B.document.getElementById('draft-panel').hidden === true, true);
-      assert.ok(A.statusText().indexOf('已解散') !== -1 || A.statusText().indexOf('关闭') !== -1, A.statusText());
+      await waitFor(function () { return B.App.onlineMatch === null && B.document.getElementById('setup-panel').hidden === false && B.document.getElementById('side-pick-modal').hidden === true; }, 'B returns to setup after room dissolved', 3000);
+      assert.ok(A.statusText().indexOf('已取消匹配') !== -1, A.statusText());
     } finally { closeAll(A, B); }
   });
 });

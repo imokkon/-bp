@@ -173,22 +173,50 @@ def record_result(winner_cid, loser_cid):
         save_users(users)
 
 
+def _match_phase(m):
+    ph = m.get('phase')
+    if ph in ('waiting', 'picking', 'playing', 'finished'):
+        return ph
+    if not m.get('players', {}).get('B'):
+        return 'waiting'
+    if m.get('finished'):
+        return 'finished'
+    if m.get('sideOfA'):
+        return 'playing'
+    return 'picking'
+
+
+def _seat_for_side(m, side):
+    if m.get('sideOfA') == side:
+        return 'A'
+    if m.get('sideOfB') == side:
+        return 'B'
+    return None
+
+
 def match_public(m, viewer_client_id=None):
+    phase = _match_phase(m)
     out = {
         'id': m['id'],
+        'phase': phase,
         'players': m['players'], 'moves': m['moves'], 'used': m['used'],
         'finished': m['finished'], 'winner': m['winner'],
         'createdAt': m['createdAt'], 'updatedAt': m['updatedAt'],
         'stepIndex': len(m['moves']),
         'profileA': get_user(m.get('clientA')),
         'profileB': get_user(m.get('clientB')),
+        'prefA': m.get('prefA'), 'prefB': m.get('prefB'),
+        'diceA': m.get('diceA'), 'diceB': m.get('diceB'),
+        'sideOfA': m.get('sideOfA'), 'sideOfB': m.get('sideOfB'),
     }
-    # 返回「查看者」在哪一边，客户端据此恢复自己的 side（重连关键）
+    # 查看者的座位与最终游戏 side（选边结束后 side 才确定）
     if viewer_client_id:
         if m.get('clientA') == viewer_client_id:
-            out['side'] = 'A'
+            out['seat'] = 'A'
+            out['side'] = m.get('sideOfA') or 'A'
         elif m.get('clientB') == viewer_client_id:
-            out['side'] = 'B'
+            out['seat'] = 'B'
+            out['side'] = m.get('sideOfB') or 'B'
     return out
 
 
@@ -198,6 +226,12 @@ def _touch_side(m, side):
         m['lastSeenA'] = now
     elif side == 'B':
         m['lastSeenB'] = now
+
+
+def _touch_game_side(m, side):
+    seat = _seat_for_side(m, side)
+    if seat:
+        _touch_side(m, seat)
 
 
 def _cleanup_matches():
@@ -242,6 +276,14 @@ def match_join(client_id='', name='', avatar=''):
                 raise ValueError('不能和自己对战')
             waiting['players']['B'] = True
             waiting['clientB'] = client_id
+            waiting['phase'] = 'picking'
+            waiting['prefA'] = None
+            waiting['prefB'] = None
+            waiting['diceA'] = None
+            waiting['diceB'] = None
+            waiting['sideOfA'] = None
+            waiting['sideOfB'] = None
+            waiting['updatedAt'] = _now_ms()
             _touch_side(waiting, 'B')
             return waiting, 'B'
         mid = uuid.uuid4().hex[:12]
@@ -252,10 +294,65 @@ def match_join(client_id='', name='', avatar=''):
             'clientB': None,
             'moves': [], 'used': [],
             'finished': False, 'winner': None,
+            'phase': 'waiting',
+            'prefA': None, 'prefB': None, 'diceA': None, 'diceB': None,
+            'sideOfA': None, 'sideOfB': None,
             'createdAt': _now_ms(), 'updatedAt': _now_ms(), 'lastSeenA': _now_ms(), 'lastSeenB': 0,
         }
         MATCHES[mid] = m
         return m, 'A'
+
+
+def match_pref(mid, seat, pref):
+    """选边：双方都进房后进入 picking；两个 pref 到齐结算最终 side（相同则掷骰子，大的后手=B）。"""
+    seat = (seat or '').strip().upper()
+    pref = (pref or '').strip().lower()
+    if seat not in ('A', 'B'):
+        raise ValueError('seat 必须是 A 或 B')
+    if pref not in ('first', 'second'):
+        raise ValueError('pref 必须是 first 或 second')
+    with MATCH_LOCK:
+        m = MATCHES.get(mid)
+        if not m:
+            raise ValueError('对局不存在')
+        if not m['players'].get('B'):
+            raise ValueError('对手尚未加入，无法选边')
+        phase = _match_phase(m)
+        key = 'pref' + seat
+        if phase in ('playing', 'finished'):
+            if m.get(key) == pref:
+                return m  # 幂等重复提交
+            raise ValueError('选边已结束，无法修改')
+        if phase != 'picking':
+            raise ValueError('当前不在选边阶段')
+        if m.get(key) and m.get(key) != pref:
+            raise ValueError('已提交选边，不能修改')
+        m[key] = pref
+        _touch_side(m, seat)
+        m['updatedAt'] = _now_ms()
+        if m.get('prefA') and m.get('prefB'):
+            pa, pb = m.get('prefA'), m.get('prefB')
+            if pa != pb:
+                m['sideOfA'] = 'A' if pa == 'first' else 'B'
+                m['sideOfB'] = 'A' if pb == 'first' else 'B'
+            else:
+                # 平局自动重掷，直到点数不同；大的后手（side B），小的先手（side A）
+                while True:
+                    da = secrets.randbelow(100) + 1
+                    db = secrets.randbelow(100) + 1
+                    if da != db:
+                        break
+                m['diceA'] = da
+                m['diceB'] = db
+                if da > db:
+                    m['sideOfA'] = 'B'
+                    m['sideOfB'] = 'A'
+                else:
+                    m['sideOfA'] = 'A'
+                    m['sideOfB'] = 'B'
+            m['phase'] = 'playing'
+            m['updatedAt'] = _now_ms()
+    return m
 
 
 def match_move(mid, side, name):
@@ -266,6 +363,13 @@ def match_move(mid, side, name):
             raise ValueError('对局不存在')
         if m['finished']:
             raise ValueError('对局已结束')
+        phase = _match_phase(m)
+        if phase == 'picking':
+            raise ValueError('选边尚未完成')
+        if phase != 'playing':
+            raise ValueError('当前不在禁选阶段')
+        if side not in ('A', 'B'):
+            raise ValueError('side 必须是 A 或 B')
         idx = len(m['moves'])
         if idx >= len(DRAFT_STEPS):
             raise ValueError('对局已结束')
@@ -280,10 +384,11 @@ def match_move(mid, side, name):
             raise ValueError('该角色已被禁选')
         m['moves'].append({'step': idx, 'side': side, 'action': exp_action, 'name': name})
         m['used'].append(name)
-        _touch_side(m, side)
+        _touch_game_side(m, side)
         m['updatedAt'] = _now_ms()
         if len(m['moves']) >= len(DRAFT_STEPS):
             m['finished'] = True
+            m['phase'] = 'finished'
     return m
 
 
@@ -295,6 +400,8 @@ def match_undo(mid, side):
             raise ValueError('对局不存在')
         if m.get('scored'):
             raise ValueError('对局已结算，无法撤回')
+        if _match_phase(m) == 'picking':
+            raise ValueError('选边阶段无法撤回')
         if not m['moves']:
             raise ValueError('没有可撤回的')
         # 找到自己最后一手的位置
@@ -309,8 +416,9 @@ def match_undo(mid, side):
         m['used'] = [mv['name'] for mv in m['moves']]
         m['finished'] = False
         m['winner'] = None
+        m['phase'] = 'playing'
         m['updatedAt'] = _now_ms()
-        _touch_side(m, side)
+        _touch_game_side(m, side)
     return m
 
 
@@ -322,12 +430,15 @@ def match_restart(mid, side):
             raise ValueError('对局不存在')
         if m.get('scored'):
             raise ValueError('对局已结算，无法重开')
+        if _match_phase(m) == 'picking':
+            raise ValueError('选边阶段无法重开')
         m['moves'] = []
         m['used'] = []
         m['finished'] = False
         m['winner'] = None
+        m['phase'] = 'playing'
         m['updatedAt'] = _now_ms()
-        _touch_side(m, side)
+        _touch_game_side(m, side)
     return m
 
 
@@ -350,12 +461,15 @@ def match_finish(mid, winner_side):
         m['finished'] = True
         m['winner'] = winner_side
         m['scored'] = True
+        m['phase'] = 'finished'
         wa = m.get('clientA')
         wb = m.get('clientB')
-    if winner_side == 'A':
-        record_result(wa, wb)
-    elif winner_side == 'B':
-        record_result(wb, wa)
+        side_a = m.get('sideOfA')
+        side_b = m.get('sideOfB')
+    win_cid = wa if side_a == winner_side else (wb if side_b == winner_side else None)
+    lose_cid = wb if win_cid == wa else wa
+    if win_cid:
+        record_result(win_cid, lose_cid)
     return m
 
 
@@ -375,9 +489,9 @@ def match_cancel(mid=None, client_id=None):
             m = MATCHES.get(mid)
             if not m:
                 return False
-            if m.get('finished') or m['players'].get('B'):
+            if m.get('finished') or _match_phase(m) in ('playing', 'finished'):
                 return False
-            if client_id and m.get('clientA') != client_id:
+            if client_id and client_id not in (m.get('clientA'), m.get('clientB')):
                 return False
             MATCHES.pop(mid, None)
             return True
@@ -385,7 +499,8 @@ def match_cancel(mid=None, client_id=None):
             return False
         removed = False
         targets = [k for k, m in MATCHES.items()
-                   if not m.get('finished') and not m['players'].get('B') and m.get('clientA') == client_id]
+                   if not m.get('finished') and _match_phase(m) in ('waiting', 'picking')
+                   and client_id in (m.get('clientA'), m.get('clientB'))]
         for k in targets:
             MATCHES.pop(k, None)
             removed = True
@@ -639,9 +754,11 @@ class H(BaseHTTPRequestHandler):
                 text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
                 payload = json.loads(text or '{}')
                 if not isinstance(payload, dict): payload = {}
-                m, side = match_join(payload.get('clientId'), payload.get('name'), payload.get('avatar'))
-                out = match_public(m)
-                out['side'] = side
+                m, seat = match_join(payload.get('clientId'), payload.get('name'), payload.get('avatar'))
+                out = match_public(m, payload.get('clientId'))
+                out['seat'] = seat
+                if not out.get('side'):
+                    out['side'] = seat
                 self._send(200, json.dumps(out, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             except Exception as e:
                 self._send(400, ('error: ' + str(e)).encode('utf-8'))
@@ -654,6 +771,18 @@ class H(BaseHTTPRequestHandler):
                 if not isinstance(payload, dict): payload = {}
                 cancelled = match_cancel(payload.get('id'), payload.get('clientId'))
                 self._send(200, json.dumps({'cancelled': bool(cancelled)}, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
+        if path.startswith('/api/match/') and path.endswith('/pref'):
+            mid = path[len('/api/match/'):-len('/pref')]
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+                payload = json.loads(text or '{}')
+                if not isinstance(payload, dict): raise ValueError('payload must be object')
+                m = match_pref(mid, payload.get('seat'), payload.get('pref'))
+                self._send(200, json.dumps(match_public(m), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             except Exception as e:
                 self._send(400, ('error: ' + str(e)).encode('utf-8'))
             return

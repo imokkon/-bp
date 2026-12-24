@@ -100,6 +100,7 @@
 
       <div id="draft-panel" hidden>
         <div class="opponent-panel" id="opponent-panel" hidden></div>
+        <div class="side-result" id="side-result" hidden></div>
         <div class="card status-card" id="status-card">
           <div class="status-main">
             <div class="phase-banner" id="phase-banner">A · BAN</div>
@@ -377,6 +378,21 @@
       </div>
     </section>
   </main>
+
+  <div class="modal-mask" id="side-pick-modal" hidden>
+    <div class="modal-card side-pick-card">
+      <h2>选择先手 / 后手</h2>
+      <p class="muted">双方各选「先手」或「后手」：选择不同直接分边；选择相同则各掷 1~100 骰子，点数大的当后手、小的当先手，平局自动重掷。</p>
+      <div class="side-pick-actions">
+        <button id="btn-pick-first" class="btn primary side-pick-btn" type="button">先手（A）</button>
+        <button id="btn-pick-second" class="btn primary side-pick-btn" type="button">后手（B）</button>
+      </div>
+      <p class="side-pick-status" id="side-pick-status"></p>
+      <div class="result-actions">
+        <button id="btn-side-cancel" class="btn danger" type="button">取消匹配</button>
+      </div>
+    </div>
+  </div>
 
   <div class="modal-mask" id="report-modal" hidden>
     <div class="modal-card">

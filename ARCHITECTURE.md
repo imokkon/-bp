@@ -47,7 +47,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 
 ### js/app.js —— UI 控制器
 - 6 个页签渲染、事件绑定、组队面板（拖拽/点击）、队伍分数页
-- **线上双人 BP**：`joinOnlineMatch`（自动匹配）、`_pollOnlineMatch` 轮询（1.2 秒一次，`GET /api/match/{id}?side=` 即心跳）、`onlineMove/undoLastMove/restartDraft/finishGame`（线上分支走 `/api/match/*`）
+- **线上双人 BP**：`joinOnlineMatch`（自动匹配）、`_pollOnlineMatch` 轮询（1.2 秒一次，`GET /api/match/{id}?side=` 即心跳）、`_openSidePick/chooseSidePref/_renderSideResult`（匹配后先手/后手自选与掷骰子结果）、`onlineMove/undoLastMove/restartDraft/finishGame`（线上分支走 `/api/match/*`）
 - **用户账号**：`_clientId`（localStorage `bp_client_id`，每设备唯一，跨版本更新不丢）、`_profile/_saveProfile`（localStorage `bp_profile` 存昵称+头像）、`_renderOpponentPanel`（匹配到对手时展示昵称/头像/胜场/负场/胜率）
 - **掉线重连**：`_saveOnlineSession/_tryReconnectOnline`（sessionStorage `bp_online_match` 记住房间号+side，刷新页面自动重连）
 - **热更新**：`checkUpdate`（拉 `/version.json` 对比 `APP_VERSION`）+ `doUpdate`（File System Access API `showDirectoryPicker`，目录句柄存 IndexedDB `bp-update-dir` 复用，并发下载 `/update/*` 覆盖本地目录）
@@ -64,7 +64,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 
 ### server/team_scores_server.py —— 云端服务端（Python，仅标准库）
 - 队伍分数/BP 记录：`GET /health`、`GET /team_scores.csv`、`POST /api/team_scores`（合并 + 删除墓碑）、`GET/POST /bp_records.json`、`POST /api/team_blacklist`
-- **线上双人 BP**：`POST /api/match/join`（自动匹配：有等待房就加入成 B，否则新建成 A）、`GET /api/match/{id}?side=`（轮询 + 心跳）、`POST /api/match/{id}/move`、`/undo`（只能撤自己上一手）、`/restart`、`/finish`（记胜负、累计胜场/负场）
+- **线上双人 BP**：`POST /api/match/join`（自动匹配：有等待房就加入成 B，否则新建成 A）、`GET /api/match/{id}?side=`（轮询 + 心跳）、`POST /api/match/{id}/pref`（选边：`seat` + `pref`；同选则服务器掷骰子，大的后手 B）、`POST /api/match/{id}/move`、`/undo`（只能撤自己上一手）、`/restart`、`/finish`（按最终 side 映射座位记胜负）
 - **用户账号/战绩**：`users.json`（clientId → name/avatar/wins/losses）
 - **热更新**：`GET /version.json`、`GET /update/manifest.json`、`GET /update/{file}`、`GET /bp.zip`（从 `bp.zip` 读缓存后逐文件下发）
 - 环境变量 `BP_PORT`（默认 18080）、`BP_DATA_DIR`（默认 /opt/your_app/data）
@@ -75,7 +75,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - **人工录入分数 = 绝对可信**：录入后立即 `pushCloud` 同步，并自动转录到预测分数表（`setTeamOverrides` 覆盖 valid_teams）。
 - **删除墓碑**：队伍分数删除用 `dps<0` 标记，BP 记录删除用 `deleted` 墓碑。服务端按 updatedAt 合并，较新优先。
 - **版本检测/热更新**：`app.js` 里 `APP_VERSION` 对比服务器 `/version.json`，不一致弹提示条；点「更新」从 `/update/*` 并发下载覆盖本地目录（File System Access API + 记住目录句柄）。版本号用 0.01/0.02 递进制。
-- **线上双人 BP（自动匹配）**：无房间码，先来的当 A、后来的当 B；服务器在内存 `MATCHES` 存单局 moves/used，客户端轮询同步（带 `?side=` 即心跳）。
+- **线上双人 BP（自动匹配 + 选边）**：无房间码，先来的当座位 A、后来的当座位 B；房间 phase 为 `waiting → picking → playing → finished`，双方在 picking 阶段用 `/pref` 选先手/后手（选不同直接分，选相同各掷 1~100 骰子、大的当后手 B、平局重掷），最终游戏 side 记在 `sideOfA/sideOfB`；服务器在内存 `MATCHES` 存单局 moves/used，客户端轮询同步（带 `?side=` 即心跳）。
 - **掉线判定**：每边独立心跳（`lastSeenA`/`lastSeenB`），超 15 秒判掉线清房；客户端 sessionStorage 记房间号，刷新页面自动重连。
 - **用户账号/战绩**：`clientId`（localStorage `bp_client_id`，跨版本不丢）作身份，昵称+头像存 `bp_profile`；服务器 `users.json` 累计胜场/负场，匹配到对手时展示对手面板（昵称/头像/胜率）。
 
