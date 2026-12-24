@@ -7,7 +7,7 @@
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.11';
+  const APP_VERSION = '0.12';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -795,7 +795,7 @@
       return true;
     },
 
-    // ================= 线上双人 BP（房间码 + 轮询） =================
+    // ================= 线上双人 BP（自动匹配 + 选边 + 轮询） =================
     _onlineApi: function (path, opts) {
       const base = this.cloud ? this.cloud.baseUrl : 'http://your.server.example:18080';
       const o = Object.assign({ method: 'GET', headers: {} }, opts || {});

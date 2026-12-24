@@ -31,3 +31,6 @@ shot_*.jpg
 verify_*.png
 tmp_profile_*/
 tmp_*/
+
+# 本地维护的预测总表（仅本地保留，不上传）
+预测队伍分数总表.csv
