@@ -7,7 +7,7 @@
   const Data = W.Data, Rules = W.Rules, ModelNS = W.Model, AINS = W.AI, StorageNS = W.Storage;
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.09';
+  const APP_VERSION = '0.10';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -271,6 +271,16 @@
         setTimeout(function () { try { location.reload(); } catch (e) {} }, 120);
       })().catch(function (e) {
         if (btn) { btn.textContent = '更新'; btn.disabled = false; }
+        const notFound = e && (e.name === 'NotFoundError' || (e.message || '').indexOf('could not be found') >= 0);
+        if (notFound) {
+          // 记住的安装目录已失效（目录被改名/移动了）→ 清掉句柄，下次重新选目录
+          self._openUpdateDb().then(function (db) {
+            const tx = db.transaction('handles', 'readwrite');
+            tx.objectStore('handles').delete('dir');
+          }).catch(function () {});
+          alert('安装目录已失效（可能被改名或移动了）。请再点一次「更新」，重新选择安装目录。');
+          return;
+        }
         if (e && e.name !== 'AbortError' && e.name !== 'NotAllowedError') alert('更新失败：' + e.message);
       });
     },

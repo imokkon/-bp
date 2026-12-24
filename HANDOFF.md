@@ -19,7 +19,7 @@
 - **渲染提速**：AI 前五排名（`_renderTop5` 的 `rankMoves`）和听牌高亮（`_renderPool` 的 `pickPriority`）改成 `setTimeout(0)` **异步渲染**，不再阻塞棋盘/角色池的即时更新（原来同步卡 ~0.8-1s，是「选角色卡卡的」主因）。
 - **强制关闭对局**：对局中任一方点「✕ 关闭对局」即 `/close` 移除房间，另一方轮询收到 404 提示「房间已解散」。
 - **匹配等待提示**：A 方等待对手时显示「正在寻找对手中…」，并有「取消匹配」按钮（客户端取消，房间靠 TTL 清）。
-- **热更新**：`checkUpdate` 拉 `/version.json`，点「更新」从 `/update/*` 并发下载覆盖（File System Access API + IndexedDB 记住目录句柄）。
+- **热更新**：`checkUpdate` 拉 `/version.json`，点「更新」从 `/update/*` 并发下载覆盖（File System Access API + IndexedDB 记住目录句柄）。0.10 加了 **SHA-256 校验** + **目录句柄失效处理**：目录被改名/移动后句柄失效（报 "A requested file or directory could not be found"），`doUpdate` 会清掉句柄并提示重新选目录。
 - **测试**：引擎 9 项 + 训练 7 项全过；线上 PvP 已用 3 个智能体实测通过（重连 16/16、撤回 5/5、乐观更新+完整 26 步）。
 
 ## 2. 还没做完 / 待办
