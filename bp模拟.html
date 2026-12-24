@@ -15,7 +15,7 @@
         <img class="brand-badge brand-icon" src="assets/catgirl1.png" alt="猫娘BP图标" />
         <div>
           <h1>猫娘BP 模拟器</h1>
-          <p class="subtitle">人机对练 · AI 最高胜率禁选 · 记录与权重录入</p>
+          <p class="subtitle">人机对练 · 双人 BP · AI 自动模拟 · 线上对战 · 记录与权重录入</p>
         </div>
       </div>
       <nav class="tabs" id="main-tabs">
@@ -63,33 +63,33 @@
         <div class="mode-choice" id="mode-choice" style="margin:.6rem 0">
           <label class="radio-card" style="display:inline-flex;margin:.2rem .6rem .2rem 0">
             <input type="radio" name="play-mode" value="human" checked />
-            <span><strong>人机对练</strong><small>你执掌一方，AI 执掌另一方</small></span>
+            <span><strong>人机对练</strong><small>你和 AI 各执一方</small></span>
           </label>
           <label class="radio-card" style="display:inline-flex;margin:.2rem .6rem .2rem 0">
             <input type="radio" name="play-mode" value="aivai" />
-            <span><strong>AI vs AI（纯 AI 自动模拟）</strong><small>双方都由 AI 自动禁选并计算结果</small></span>
+            <span><strong>AI vs AI（纯 AI 自动模拟）</strong><small>两边都由 AI 自动禁选并直接出结果</small></span>
           </label>
           <label class="radio-card" style="display:inline-flex;margin:.2rem 0">
             <input type="radio" name="play-mode" value="pvp" />
-            <span><strong>双人 BP（双方都由人选）</strong><small>A/B 双方轮流手动点击，方便实际测试</small></span>
+            <span><strong>双人 BP（双方都由人选）</strong><small>同一台设备上两人轮流点击禁选，适合练习或线下对练</small></span>
           </label>
           <label class="radio-card" style="display:inline-flex;margin:.2rem 0">
             <input type="radio" name="play-mode" value="online" />
-            <span><strong>线上双人 BP</strong><small>不同地点两人加入同一对局（房间码）</small></span>
+            <span><strong>线上对战（自动匹配真人）</strong><small>联网自动匹配对手，匹配后双方各自选先手/后手，再在各自设备上禁选</small></span>
           </label>
         </div>
         <div class="side-choice" id="side-choice">
           <label class="radio-card">
             <input type="radio" name="human-side" value="A" checked />
-            <span><strong>我方先手（A）</strong><small>第一轮 A 先禁先选；第二轮后手</small></span>
+            <span><strong>我方先手（A）</strong><small>第一轮先禁先选；第二轮后禁后选</small></span>
           </label>
           <label class="radio-card">
             <input type="radio" name="human-side" value="B" />
-            <span><strong>我方后手（B）</strong><small>第一轮后手；第二轮 B 先禁先选</small></span>
+            <span><strong>我方后手（B）</strong><small>第一轮后禁后选；第二轮先禁先选</small></span>
           </label>
         </div>
         <div class="online-choice" id="online-choice" hidden style="margin:.6rem 0">
-          <span class="muted" id="online-status">双方都点下方「开始线上对战」即可自动匹配（先来的 A、后来的 B）</span>
+          <span class="muted" id="online-status">双方都点「开始线上对战」即可自动匹配真人对手；匹配成功后各自选先手/后手，再开始禁选。</span>
           <button id="btn-cancel-match" class="btn" type="button" hidden style="margin-left:.5rem">取消匹配</button>
         </div>
         <div class="setup-actions">
@@ -104,7 +104,7 @@
         <div class="card status-card" id="status-card">
           <div class="status-main">
             <div class="phase-banner" id="phase-banner">A · BAN</div>
-            <div class="status-step" id="status-step">第 1/18 步</div>
+            <div class="status-step" id="status-step">第 1/26 步</div>
             <div class="status-action" id="status-action">A · BAN 1</div>
             <div class="status-turn" id="status-turn">你的回合</div>
           </div>
@@ -157,7 +157,7 @@
             </div>
           </div>
           <div class="pool-filters" id="pool-filters">
-            <input type="search" id="pool-search" class="pool-search" placeholder="搜索角色名 / 首字母（如 ams）…" autocomplete="off" />
+            <input type="search" id="pool-search" class="pool-search" placeholder="搜索角色名 / 拼音 / 首字母（如 ams、suoming）…" autocomplete="off" />
             <span class="muted" id="pool-filter-count"></span>
           </div>
           <div class="pool-groups" id="pool">
@@ -301,7 +301,7 @@
           <button type="button" id="btn-manual-pool-toggle" class="btn btn-sm">展开全部</button>
         </div>
         <div class="manual-pool" id="manual-team-pool"></div>
-        <p class="muted" id="manual-add-status">分数 ≥100 按结算分、&lt;100 按 0+1 万 DPS。</p>
+        <p class="muted" id="manual-add-status">分数 ≥100 按结算分、&lt;100 按 0+1 万 DPS（如填 9.1 表示 9.1 万 DPS）。</p>
         <div id="team-manual-list"></div>
       </div>
       <div class="card">
@@ -328,7 +328,7 @@
           <h2>举报与矫正记录</h2>
           <span class="muted">在结算页每支队伍旁点击「举报/矫正」提交</span>
         </div>
-        <p class="muted">举报需选择原因：<strong>队伍不可能</strong>（加入黑名单，AI 之后不会再组出该队伍）或 <strong>队伍分数严重超标</strong>（填写正确分数/DPS 覆盖内置数值）。</p>
+        <p class="muted">举报需选择原因：<strong>队伍不可能</strong>（加入黑名单，AI 之后不会再组出该队伍）、<strong>队伍很猎奇</strong>（按 3000 分弱队处理，AI 会降低优先级，但极端情况仍可能选）或 <strong>队伍分数严重超标</strong>（填写正确分数/DPS 覆盖内置数值）。</p>
         <div id="reports-list" class="records-list"></div>
       </div>
       <div class="card">
@@ -343,37 +343,52 @@
     <!-- ===================== 规则说明 ===================== -->
     <section class="tab-panel" id="tab-help" hidden>
       <div class="card">
-        <h2>规则：猫娘BP S2 单局禁选</h2>
+        <h2>四种模式怎么选</h2>
         <ul class="help-list">
-          <li>新版蛇形 26 步：双方各禁 4 名、各选 9 名（I=左/先手方→A，J=右/后手方→B）。</li>
-          <li>本局被任一方禁用或选过的角色不可再选。</li>
-          <li>26 步顺序：1 A禁 / 2 B禁 / 3 A禁 / 4 B禁 → 5 A选 / 6 B选 / 7 B选 / 8 A选 / 9 A选 / 10 B选 / 11 B选 / 12 A选 / 13 A选 / 14 B选 → 15 B禁 / 16 A禁 / 17 A禁 / 18 B禁 → 19 B选 / 20 A选 / 21 A选 / 22 B选 / 23 B选 / 24 A选 / 25 A选 / 26 B选。</li>
-          <li>选完后每人用 9 名角色组成三队（3/3/3），替补不固定（2 体力奶妈可重复上场，自由决定上几人）。</li>
-          <li>组队定位：每队 1 主C + 1 副C + 1 治疗/辅助；部分奶妈（维里奈、白芷、守岸人、莫宁、卜灵、穗穗）按游戏设定可出场 2 次（选入后可进 2 支队伍，也可不进），其余角色均只能出场 1 次。</li>
+          <li><strong>人机对练</strong>：你先选「我方先手 / 我方后手」，AI 扮演另一方；轮到你时点角色池里的角色禁选。</li>
+          <li><strong>双人 BP</strong>：同一台设备上两人轮流点，适合线下对练或测试。</li>
+          <li><strong>AI vs AI</strong>：两边都由 AI 自动完成 26 步禁选，直接看结果和每步胜率前五选。</li>
+          <li><strong>线上对战</strong>：联网自动匹配真人对手；匹配成功后双方各自选先手 / 后手，再在各自设备上禁选。</li>
         </ul>
       </div>
       <div class="card">
-        <h2>环境：终焉矩阵 第9期 / S2 第四阶段 · 奇点扩张（本期，见根目录 矩阵环境.png）</h2>
-        <p class="muted">数据来源：用户提供的 矩阵环境.png + nanoka.cc newtower/18.json + th.gl matrix_9 + 怪物详情。三队接力从第 1 轮初始状态开始，每队 2 分钟；第 1 轮 5 个 BOSS 依次为：</p>
-        <table class="help-table">
-          <thead><tr><th>波次</th><th>BOSS</th><th>高抗元素</th><th>特性（第 1 轮）</th><th>HP / 倍率 / 满分</th></tr></thead>
-          <tbody>
-            <tr><td>B1</td><td>飞廉之猩</td><td>气动抗性</td><td>受到伤害降低 20%；被谐度破坏时受到伤害 +12.5%，可叠 4 层（最高 +50%，近似 0.8→1.3 倍）</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
-            <tr><td>B2</td><td>达妮娅</td><td>热熔抗性</td><td>受到所有异常效应伤害最终 +25%；受到【霜结】后最终伤害 +30%（15 秒）</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
-            <tr><td>B3</td><td>无冠者</td><td>湮灭抗性</td><td>响应同奏的角色 30 秒内对其最终伤害 +40%</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
-            <tr><td>B4</td><td>辛吉勒姆</td><td>衍射抗性</td><td>声骸技能附加【迷航】：每层受伤 +10%（最多 5 层），5 层额外 +30%；本体受伤 -25%（声骸队近似 5 层=1.55，普通队≈1.05）</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
-            <tr><td>B5</td><td>矩阵奇藏</td><td>全属性抗性相同</td><td>造成伤害获得 1.1 倍积分（倍率 0.000918），击败额外 +1000 分</td><td>6,171,024 / 0.000918 / 6,665</td></tr>
-          </tbody>
-        </table>
-        <p class="muted">本期通用强化：敌人受到伤害最终 +20%，受到共鸣解放伤害最终 +20%（与上期普攻 +20% 不同）。其余增幅回路：异常效应强化（附加异常效应受伤 +25% 30s；霜渐效应伤害 +80%）、基础伤害强化（护盾时伤害 +25% 2s；声骸技能 +65%；同奏响应 +55% 30s）、谐度破坏强化（谐度·偏移全队 +25% 30s；震谐伤害后 +30% 30s）。抗性：默认 20% / 逆抗 60% → 0.5 倍伤害；自带同元素减抗/无视时取 0.85（露帕/达妮娅-热熔、洛瑟菈-冷凝、千咲/漂泊者·湮灭/穗穗-湮灭、菲比/漂泊者·衍射-衍射）。</p>
+        <h2>规则：猫娘杯 BP 单局禁选</h2>
+        <ul class="help-list">
+          <li>双方各禁 4 名、各选 9 名，一共 26 步，按「蛇形」顺序来回轮换（A = 先手方，B = 后手方）。</li>
+          <li>第 1 轮（1~14 步）：1 A禁 / 2 B禁 / 3 A禁 / 4 B禁 → 5 A选 / 6 B选 / 7 B选 / 8 A选 / 9 A选 / 10 B选 / 11 B选 / 12 A选 / 13 A选 / 14 B选。</li>
+          <li>第 2 轮（15~26 步）：15 B禁 / 16 A禁 / 17 A禁 / 18 B禁 → 19 B选 / 20 A选 / 21 A选 / 22 B选 / 23 B选 / 24 A选 / 25 A选 / 26 B选。</li>
+          <li>本局被任一方禁用或选过的角色，双方都不能再选。</li>
+          <li>选完后，每人用 9 名角色排出三支三人队（共 9 个上场位）接力打 BOSS；普通角色只能上场 1 次。</li>
+          <li>2 体力通奶：白芷、维里奈、守岸人、卜灵、莫宁、穗穗可以上场 2 次（进两支队伍，每队最多算 1 次），其余角色均只能出场 1 次；有奶妈重复上场时，多出来的角色当替补，也可以不重复。</li>
+          <li>常见配队是 1 名主 C + 2 名辅助（副 C / 治疗 / 护盾等），有没有问题以系统内置的合法配队库为准。</li>
+          <li>线上对战选边：双方匹配成功后各自选「先手 / 后手」；选得不同就直接分边；选得相同则各掷 1~100 骰子，点数大的当后手、点数小的当先手，平局自动重掷，直到分出结果（先手 = A，后手 = B）。</li>
+        </ul>
       </div>
       <div class="card">
-        <h2>AI 与简化假设</h2>
+        <h2>环境：终焉矩阵 S3 第一阶段（第 10 期 / cycle 10）· 奇点扩张</h2>
+        <p class="muted">三队接力从第 1 轮开始打：每队 2 分钟，从上一队没打完的 BOSS 接着打，打完 5 个 BOSS 或三队时间用完就结束。实际游戏里第 2、3 轮会再打一轮同样的 5 个 BOSS（等级、血量、得分倍率更高）；本模拟器目前只按第 1 轮（R1）的 5 个 BOSS 计算。数据来源：游戏内本期矩阵数据 + nanoka 怪物/角色数据 + 社区拉表与实测配队整理。</p>
+        <table class="help-table">
+          <thead><tr><th>波次</th><th>BOSS</th><th>高抗元素</th><th>主要特性（第 1 轮）</th><th>HP / 倍率 / 满分</th></tr></thead>
+          <tbody>
+            <tr><td>B1</td><td>无常凶鹭</td><td>湮灭抗性</td><td>击败后当前队伍 15 秒内免疫伤害且不被打断；攻击命中角色会使其每秒损失 3% 最大生命（持续 6 秒，不致死）；角色血量高于 50% 时，它受到的最终伤害 +10%。第 2 轮起掉血更快。</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B2</td><td>海维夏</td><td>衍射抗性</td><td>受到的震谐伤害最终 +100%；处于「震谐·偏移」时被谐度破坏命中，受到的伤害最终 +15%（15 秒）。带震谐或谐度破坏角色的队伍打它更占优。</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B3</td><td>飞廉之猩</td><td>气动抗性</td><td>受到的伤害降低 20%；被谐度破坏命中后，每层受到的伤害 +12.5%，最多叠 4 层（最高 +50%，和减伤合算后约 1.3 倍）。带谐度破坏角色的队伍打它明显更疼，不带则只有 0.8 倍。</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B4</td><td>天演溯心</td><td>导电抗性</td><td>附近角色响应同奏时叠 1 层【悖谬】，最多 2 层；每层使它受到的最终伤害 +15%（最高 +30%）；2 层时它的全属性抗性归零。带同奏角色的队伍打它更占优。</td><td>5,611,511 / 0.000834 / 4,680</td></tr>
+            <tr><td>B5</td><td>矩阵奇藏</td><td>全属性抗性相同</td><td>造成伤害获得 1.1 倍积分（倍率 0.000918），击败额外 +1000 分。</td><td>6,171,024 / 0.000918 / 6,665</td></tr>
+          </tbody>
+        </table>
+        <p class="muted">本期增幅回路（每支队伍会自动选对它最有利的一个）：通用强化（敌人受到伤害 +20%，受到共鸣技能伤害 +20%）；谐度破坏强化（附加谐度·偏移时全队伤害 +25% 30 秒；附加恒谐·偏移时全队 +20%、自己 +30% 30 秒；附加震谐·偏移时伤害 +30% 30 秒）；基础伤害强化（获得护盾时伤害 +25% 2 秒；声骸技能伤害 +65%；响应同奏时伤害 +25% 30 秒）；异常效应强化（附加异常效应时目标受到伤害 +25% 30 秒；聚爆效应伤害 +80%）。</p>
+        <p class="muted">抗性怎么算：BOSS 默认 20% 抗性；用它的高抗元素打，按 60% 抗性算，伤害约打五折（0.5 倍）。如果队伍里有能无视或削弱该元素抗性的角色（如露帕、达妮娅 打热熔；洛瑟菈 打冷凝；千咲、穗穗 打湮灭；菲比 打衍射），逆抗时按 0.85 倍算。</p>
+      </div>
+      <div class="card">
+        <h2>AI 怎么选人 / 简化说明</h2>
         <ul class="help-list">
-          <li>AI 对每个候选动作模拟剩余禁选（贪心补完），用模型估算最终胜率并选择最高的一手。</li>
-          <li>队伍 DPS 模型：只允许「合法配队数据库」里的组合（wuwawiki 3.8 的 129 支队 + 替代角色、wc-upload 70 条配队偏好、wuwacalc 主C 0+1 拉表、TEIO/猫眼石 0 链数据），直接使用查到的 DPS（万，0+1 标准面板）；不清楚分数的队伍默认按 4000 分档（等价 0+1 DPS 约 7.012 万）；未收录的拼凑组合也按默认 4000 分档，不再显示 0 分。</li>
-          <li>胜率公式：P(A) = 1 / (1 + exp(-k × (SA - SB) / (SA + SB)))，k 默认 10，输出限制在 1%~99%；只用双方模拟总分的分差/总分，不在胜率层引入角色前置权重（单一全局斜率 k 后续可用真实胜负样本拟合）。</li>
-          <li>由于是粗略模型，分数与胜率只用于相对比较；你可以在「权重录入」里用靠谱 BP 记录或手动改权重来调整 AI 选人偏好（权重均为正数且有上下限，不会把某个角色的数据信息清零）。</li><li>BP 结果页与 AI 对局记录会显示双方 BAN 的 3 名角色；命令行 AI 模拟脚本也会逐局打印 A/B 的 BAN。</li>
+          <li>AI 每一步会先挑出优先度靠前的若干候选，再逐个模拟「后面双方按固定优先度选完」，比较最终胜率，选胜率最高的一手；页面上的「AI 胜率前五选」会列出当前最值得选的 5 个。</li>
+          <li>队伍强度：系统内置合法配队库（来自社区拉表与实测：wuwacalc、猫眼石、TEIO、wuwawiki 及同定位替代等），每支队伍直接查表取 0+1 标准面板的 DPS；分数不清楚的队伍先按 4000 分档估算；不在配队库里的拼凑组合按 3000 分弱队处理（AI 极端情况仍可能选）；被举报「队伍不可能」拉黑的队伍不算有效配队。</li>
+          <li>计分：按三队接力打第 1 轮 5 个 BOSS 模拟，每队 2 分钟；伤害 × BOSS 倍率得到分数，击败矩阵奇藏额外 +1000 分。每支队伍会自动选对它加成最高的增幅回路，并计入 BOSS 抗性和特性（表格里的特性是按游戏规则简化后的近似）。</li>
+          <li>胜率：P(A) = 1 / (1 + exp(-4 × (A 分 - B 分) / (A 分 + B 分)))，结果限制在 1%~99%；分差越大，胜率越极端。只比较双方模拟总分，不额外加角色权重。</li>
+          <li>分数和胜率只是粗估，用来比较不同选法；你可以在「权重录入」里按靠谱记录或手动调整 AI 的选人偏好（权重有上下限，不会把某个角色清零），也可以在「举报矫正」里纠正错误分数或不可能队伍。</li>
+          <li>结果页和 BP 记录会显示双方各 4 个 BAN 位；AI vs AI 每步也会给出胜率前五选。</li>
         </ul>
       </div>
     </section>
@@ -417,7 +432,7 @@
   </div>
 
   <footer class="app-footer">
-    <span>猫娘BP 模拟器 · 本地单机运行 · 数据保存在浏览器 localStorage</span>
+    <span>猫娘BP 模拟器 · 数据保存在本机浏览器，支持联网同步分数与线上对战</span>
   </footer>
 
   <script src="js/data.js?v=20261221g"></script>

@@ -1,4 +1,4 @@
-# 猫娘杯 BP 模拟器 · 模块与开发说明
+# 猫娘BP 模拟器 · 模块与开发说明
 
 > 给后续开发（含新会话）看的完整手册。改代码前先读这个，避免把项目搞炸。
 
@@ -15,10 +15,10 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 ## 1. 每个模块是干啥的
 
 ### js/data.js —— 静态数据（单点真相，改数据只改这里）
-- `RAW.roster`：58 名角色（name/avatar/element/role_tags 等）
+- `RAW.roster`：59 名角色（其中 7 名已标记 removed，当前实际可用 52 名；含 name/avatar/element/role_tags 等）
 - `RAW.weights`：角色权重 `base/f2/f3` + 定位标签 `is_main/is_healer/is_fast/is_amp` + 特性标签 `negative/electro/frost/pojun/unison/echo/shield` + **`is_2vigor`**（2 体力奶妈=1）
 - `RAW.waves`：S3P1 五个 BOSS（无常凶鹭/海维夏/飞廉之猩/天演溯心/矩阵奇藏），含 `resist_element`/`trait`/`estimated_hp`/`damega_rate`
-- `RAW.valid_teams`：372 支合法队伍（members/dps/main/source/conf/weak）
+- `RAW.valid_teams`：363 支合法队伍（members/dps/main/source/conf/weak）
 - `DRAFT_STEPS`：26 步禁选序列（各禁 4 选 9）
 - 常量：`win_prob_k=4`、`k_template=0.57`、`min_team_score=3500`
 
@@ -49,7 +49,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - 6 个页签渲染、事件绑定、组队面板（拖拽/点击）、队伍分数页
 - **线上双人 BP**：`joinOnlineMatch`（自动匹配）、`_pollOnlineMatch` 轮询（1.2 秒一次，`GET /api/match/{id}?side=` 即心跳）、`_openSidePick/chooseSidePref/_renderSideResult`（匹配后先手/后手自选与掷骰子结果）、`onlineMove/undoLastMove/restartDraft/finishGame`（线上分支走 `/api/match/*`）
 - **用户账号**：`_clientId`（localStorage `bp_client_id`，每设备唯一，跨版本更新不丢）、`_profile/_saveProfile`（localStorage `bp_profile` 存昵称+头像）、`_renderOpponentPanel`（匹配到对手时展示昵称/头像/胜场/负场/胜率）
-- **掉线重连**：`_saveOnlineSession/_tryReconnectOnline`（sessionStorage `bp_online_match` 记住房间号+side，刷新页面自动重连）
+- **掉线重连**：`_saveOnlineSession` 只记录会话；`_tryReconnectOnline` 保留但不自动调用（刷新后需手动重新匹配，60 秒内同 clientId 会复用服务器原房间）
 - **热更新**：`checkUpdate`（拉 `/version.json` 对比 `APP_VERSION`）+ `doUpdate`（File System Access API `showDirectoryPicker`，目录句柄存 IndexedDB `bp-update-dir` 复用，并发下载 `/update/*` 覆盖本地目录）
 
 ### scripts/ —— 命令行脚本
@@ -60,7 +60,11 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 ### tests/ —— 测试
 - `engine.test.js`：核心逻辑（9 项）
 - `train_manual.test.js`：训练模块（7 项）
-- `ui.test.js`：jsdom UI 端到端（需 `npm install jsdom`）
+- `ui.test.js`：jsdom UI 端到端 20 项（需 `npm install jsdom`）
+- `online_flow.test.js`：线上匹配/对局/取消/断线/结算端到端（30 项）
+- `online_cancel.test.js`：取消匹配回归（6 项）
+- `online_side.test.js`：匹配后先手/后手自选、掷骰子、平局重掷、完整对局（8 项）
+- `hot_update.test.js`：热更新 manifest/zip 缓存/并发下载（5 项）
 
 ### server/team_scores_server.py —— 云端服务端（Python，仅标准库）
 - 队伍分数/BP 记录：`GET /health`、`GET /team_scores.csv`、`POST /api/team_scores`（合并 + 删除墓碑）、`GET/POST /bp_records.json`、`POST /api/team_blacklist`
@@ -76,7 +80,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - **删除墓碑**：队伍分数删除用 `dps<0` 标记，BP 记录删除用 `deleted` 墓碑。服务端按 updatedAt 合并，较新优先。
 - **版本检测/热更新**：`app.js` 里 `APP_VERSION` 对比服务器 `/version.json`，不一致弹提示条；点「更新」从 `/update/*` 并发下载覆盖本地目录（File System Access API + 记住目录句柄）。版本号用 0.01/0.02 递进制。
 - **线上双人 BP（自动匹配 + 选边）**：无房间码，先来的当座位 A、后来的当座位 B；房间 phase 为 `waiting → picking → playing → finished`，双方在 picking 阶段用 `/pref` 选先手/后手（选不同直接分，选相同各掷 1~100 骰子、大的当后手 B、平局重掷），最终游戏 side 记在 `sideOfA/sideOfB`；服务器在内存 `MATCHES` 存单局 moves/used，客户端轮询同步（带 `?side=` 即心跳）。
-- **掉线判定**：每边独立心跳（`lastSeenA`/`lastSeenB`），超 15 秒判掉线清房；客户端 sessionStorage 记房间号，刷新页面自动重连。
+- **掉线判定**：每边独立心跳（`lastSeenA`/`lastSeenB`），默认超 60 秒判掉线清房（测试可覆盖 TTL）；自动重连已按用户要求移除，客户端不自动回房，但 60 秒内重新点「开始线上对战」可凭同 clientId 回到原房间。
 - **用户账号/战绩**：`clientId`（localStorage `bp_client_id`，跨版本不丢）作身份，昵称+头像存 `bp_profile`；服务器 `users.json` 累计胜场/负场，匹配到对手时展示对手面板（昵称/头像/胜率）。
 
 ## 3. 发版流程（重要）
@@ -97,8 +101,8 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 
 ## 5. 服务器
 
-- 阿里云 `your.server.example`，SSH `root`（密码记在记忆里，见记忆系统「猫娘杯BP模拟器服务器访问」）。
-- 部署：`server/team_scores_server.py` 上传到 `/opt/your_app/`，`nohup python3 team_scores_server.py > server.log 2>&1 &`。
+- 阿里云 `your.server.example`，SSH `deploy@your.server.example`（`~/.ssh/your_deploy_key`，passwordless sudo）。
+- 部署：systemd 服务 `wuwa-bp`，文件在 `/opt/your_app/`（属 root，先 scp 到 `/tmp` 再 `sudo install -m 644` 覆盖，再 `sudo systemctl restart wuwa-bp`）。
 - 数据文件：`/opt/your_app/data/team_scores.csv`（队伍分数）、`bp_records.json`（BP 记录）、`users.json`（用户昵称/头像/胜场/负场）。
 - 热更新文件：`/opt/your_app/bp.zip`（更新包，服务端缓存后逐文件下发）、`/opt/your_app/version.json`（最新版本号）。
-- 线上对局状态在内存 `MATCHES`（单进程，重启即清，靠心跳 15 秒清理掉线房）。
+- 线上对局状态在内存 `MATCHES`（单进程，重启即清，靠心跳 60 秒清理掉线房；测试可用 `MATCH_TTL_SEC` 覆盖）。

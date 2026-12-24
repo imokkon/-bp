@@ -1,4 +1,4 @@
-/* AUTO-GENERATED from clean/teams/bp_sim_data.json — 猫娘杯 BP 模拟器数据（环境：矩阵第9期/S2第四阶段 奇点扩张） */
+/* AUTO-GENERATED from clean/teams/bp_sim_data.json — 猫娘BP 模拟器数据（环境：S3 第一阶段 / 第10期 奇点扩张） */
 (function(root, factory){
   if (typeof module !== 'undefined' && module.exports) { module.exports = factory(); }
   else { root.WuwaBP = root.WuwaBP || {}; root.WuwaBP.Data = factory(); }
@@ -2818,10 +2818,10 @@
     "base_res": "全属性抗性相同"
   }
 ],
-  "buff": "通用强化（敌人受到伤害最终提升20%，受到共鸣解放伤害最终提升20%）",
+  "buff": "通用强化（敌人受到伤害最终提升20%，受到共鸣技能伤害最终提升20%）",
   "k_template": 0.57,
   "source": "玄方杯S1 S2P3 数据（nanoka + wuwacalc 240方案拟合）",
-  "season": "S2 第四阶段（第9期）奇点扩张",
+  "season": "S3 第一阶段（第10期）奇点扩张",
   "win_prob_k": 4,
   "win_prob_formula": "P_A = clamp(1/(1+exp(-k*(SA-SB)/(SA+SB))), 0.01, 0.99), k=win_prob_k; relative score difference / total score",
   "valid_teams": [
