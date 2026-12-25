@@ -98,6 +98,13 @@
     });
     if (this._rankCache.size >= 128) this._rankCache.delete(this._rankCache.keys().next().value);
     this._rankCache.set(cacheKey, scored);
+    // 前几步连续 BAN 时，多个高优先角色在贪心补完后会得出完全相同的胜率（都会在后续 BAN 中一起被禁掉）；
+    // 若候选里存在足够多不同胜率，优先展示不同胜率的代表，避免“胜率前五选五个一模一样”。
+    const distinct = [];
+    for (let i = 0; i < scored.length; i++) {
+      if (!distinct.some(function (x) { return Math.abs(x.winProb - scored[i].winProb) < 1e-9; })) distinct.push(scored[i]);
+    }
+    if (distinct.length >= n) return distinct.slice(0, n);
     return scored.slice(0, n);
   };
 
