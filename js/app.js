@@ -8,7 +8,7 @@
   const DEFAULT_CLOUD = (W.Cloud && W.Cloud.DEFAULT_BASE) || '';
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.16';
+  const APP_VERSION = '0.17';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -132,6 +132,25 @@
     _optimisticPending: false,
     _onlineEpoch: 0,        // 匹配/轮询会话代次：取消或重新匹配后，过期响应一律丢弃
     _cancelPending: null,   // 最近一次取消请求的 Promise，重新匹配前先等它落地，避免取消/加入乱序
+    // ---- 限时 PVP（/api/timed/*）独立状态：与旧 online PVP 完全隔离 ----
+    timedMatch: null,
+    timedSeat: null,
+    timedSide: null,
+    timedTimer: null,       // 轮询 setTimeout id
+    timedTickTimer: null,   // 本地 100ms 倒计时渲染 interval id
+    timedClock: null,       // { seq, stepIndex, durationMs, graceMs, baseRemainingMs, baseAt, expired }
+    timedSeq: 0,            // 最近一次接受的服务器 timer.seq（用于丢弃过期响应）
+    timedEpoch: 0,          // 限时会话代次：取消/重置/重新匹配后过期响应一律丢弃
+    timedApplied: 0,
+    timedPending: false,    // 落子/撤回/重开/resync 在途时禁用角色池
+    _timedStarted: false,
+    _timedFinishing: false,
+    _timedPolling: false,
+    _timedJoining: false,
+    _timedCancelPending: null,
+    _timedResyncToken: 0,
+    _timedSessionKey: '',
+    _timedMoveFlags: null,  // 结算清理后仍保留 moves 的 auto/timeout 标记用于日志展示
 
     _initialized: false,
 
@@ -397,10 +416,12 @@
         const modeSel = document.querySelector('input[name="play-mode"]:checked');
         const mode = modeSel ? modeSel.value : 'human';
         if (mode === 'online') { self.joinOnlineMatch(); return; }
+        if (mode === 'timedpvp') { self.startTimedPvp(); return; }
         const sel = document.querySelector('input[name="human-side"]:checked');
         self.startGame(sel ? sel.value : 'A', mode);
       });
       $('btn-cancel-match').addEventListener('click', function () { self.cancelMatchmaking(); });
+      if ($('btn-cancel-timed-match')) $('btn-cancel-timed-match').addEventListener('click', function () { self.cancelTimedMatchmaking(); });
       $('btn-close-match').addEventListener('click', function () { self.forceCloseMatch(); });
       $('btn-pick-first').addEventListener('click', function () { self.chooseSidePref('first'); });
       $('btn-pick-second').addEventListener('click', function () { self.chooseSidePref('second'); });
@@ -408,18 +429,23 @@
       document.querySelectorAll('input[name="play-mode"]').forEach(function (r) {
         r.addEventListener('change', function () {
           const val = document.querySelector('input[name="play-mode"]:checked').value;
-          const isHuman = val === 'human';
-          const isOnline = val === 'online';
-          if (val !== 'online' && self.onlineMatch && self.mode !== 'online') {
+          // 跨模式切换：无论当前是否已进入对局，都先收尾另一套会话（等待/选边/playing 都对）
+          if (val !== 'online' && (self.onlineMatch || self.onlineTimer)) {
             self.cancelMatchmaking();
           }
-          if ($('side-choice')) $('side-choice').style.display = isHuman ? '' : 'none';
-          if ($('online-choice')) $('online-choice').hidden = !isOnline;
-          if ($('btn-start')) {
-            if (!self.onlineMatch || self.mode === 'online') $('btn-start').disabled = false;
-            $('btn-start').textContent = isHuman ? '开始 BP' : (val === 'pvp' ? '开始双人 BP' : (isOnline ? '开始线上对战' : '开始 AI 对局'));
+          if (val !== 'timedpvp' && (self.timedMatch || self._timedJoining || self.timedTimer || self.timedClock)) {
+            self.cancelTimedMatchmaking();
           }
+          self._syncModeUI(val);
         });
+      });
+      // 页面从后台切回：立即按本地时钟刷新倒计时，并触发一次轮询用服务器 remainingMs 校正
+      document.addEventListener('visibilitychange', function () {
+        if (document.hidden) return;
+        if (self.timedMatch) {
+          self._renderTimedTimer();
+          self._pollTimedMatch();
+        }
       });
       $('pool-search').addEventListener('input', function (ev) {
         self.poolSearch = (ev.target.value || '').trim();
@@ -712,21 +738,49 @@
       if (cancel) cancel.hidden = true;
       const closeBtn = $('btn-close-match');
       if (closeBtn) closeBtn.hidden = true;
-      const btn = $('btn-start');
-      if (btn) {
-        btn.disabled = false;
-        const sel = document.querySelector('input[name="play-mode"]:checked');
-        const val = sel ? sel.value : 'human';
-        btn.textContent = val === 'human' ? '开始 BP' : (val === 'pvp' ? '开始双人 BP' : (val === 'online' ? '开始线上对战' : '开始 AI 对局'));
-      }
+      const sel = document.querySelector('input[name="play-mode"]:checked');
+      this._syncModeUI(sel ? sel.value : 'human');
       if (typeof statusText === 'string') {
         const status = $('online-status');
         if (status) status.textContent = statusText;
       }
     },
 
+    // ================= 模式入口（human=PVE / pvp=练习模式 / online=PVP / timedpvp=PVP 计时版） =================
+    _modeStartText: function (val) {
+      if (val === 'pvp') return '开始双人 BP';
+      if (val === 'online') return '开始线上对战';
+      if (val === 'timedpvp') return '开始限时 PVP';
+      return '开始 BP';
+    },
+
+    _syncModeUI: function (val) {
+      val = (val === 'pvp' || val === 'online' || val === 'timedpvp') ? val : 'human';
+      if ($('side-choice')) $('side-choice').style.display = val === 'human' ? '' : 'none';
+      if ($('online-choice')) $('online-choice').hidden = val !== 'online';
+      if ($('timed-choice')) $('timed-choice').hidden = val !== 'timedpvp';
+      if ($('btn-start')) {
+        const timedBusy = !!(this.timedMatch && this.mode !== 'timedpvp');
+        if (!timedBusy) {
+          if (!this.onlineMatch || this.mode === 'online') $('btn-start').disabled = false;
+          $('btn-start').textContent = this._modeStartText(val);
+        }
+      }
+      return val;
+    },
+
+    _resetSaveUi: function () {
+      const saveBtn = $('btn-save-record');
+      if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存 BP 记录'; }
+      if ($('manual-score-a')) $('manual-score-a').value = '';
+      if ($('manual-score-b')) $('manual-score-b').value = '';
+      if ($('record-note')) $('record-note').value = '';
+    },
+
     showSetup: function () {
       this._resetOnlineState('');
+      this._resetTimedState('');
+      this._resetSaveUi();
       this.mode = 'human';
       $('setup-panel').hidden = false;
       $('draft-panel').hidden = true;
@@ -739,10 +793,12 @@
     },
 
     startGame: function (humanSide, mode) {
+      // 跨模式开启本地对局前，先完整收尾旧 PVP / 旧限时会话（含 playing 房间关闭）
       if (this.onlineMatch || this.onlineTimer) this.cancelMatchmaking();
+      if (this.timedMatch || this._timedJoining || this.timedTimer || this.timedClock) this.cancelTimedMatchmaking();
       this._closeSidePick();
       const sr0 = $('side-result'); if (sr0) { sr0.hidden = true; sr0.textContent = ''; }
-      this.mode = (mode === 'aivai' || mode === 'pvp') ? mode : 'human';
+      this.mode = (mode === 'pvp') ? 'pvp' : 'human';
       this.humanSide = this.mode === 'human' ? (humanSide === 'B' ? 'B' : 'A') : null;
       this.aiSide = this.mode === 'human' ? otherSide(this.humanSide) : null;
       this.draft = new Rules.DraftState();
@@ -770,12 +826,12 @@
     },
 
     advanceAI: function () {
-      if (this.mode === 'pvp') return;
+      if (this.mode !== 'human') return;
       let guard = 0;
       while (this.draft && !this.draft.finished && guard < 40) {
         const act = this.draft.getNextAction();
         if (!act) break;
-        if (this.mode === 'human' && act.side !== this.aiSide) break;
+        if (act.side !== this.aiSide) break;
         const ranking = this.bot.rankMoves(this.draft, act.side, 5);
         const chosen = ranking[0].name;
         this.draft.apply(chosen);
@@ -797,9 +853,9 @@
     },
 
     humanMove: function (name) {
-      if (this.mode === 'aivai') return false;
       if (!this.draft || this.draft.finished) return false;
       if (this.mode === 'online') return this.onlineMove(name);
+      if (this.mode === 'timedpvp') return this.timedMove(name);
       const act = this.draft.getNextAction();
       if (!act) return false;
       if (this.mode === 'human' && act.side !== this.humanSide) return false;
@@ -845,12 +901,18 @@
     _openSidePick: function (m) {
       const modal = $('side-pick-modal');
       if (!modal) return;
+      const isTimed = !this.onlineMatch && (this.mode === 'timedpvp' || !!this.timedMatch);
       if (m) {
-        this.onlineMatch = m;
-        if (m.seat) this.onlineSeat = m.seat;
+        if (isTimed) {
+          this.timedMatch = m;
+          if (m.seat) this.timedSeat = m.seat;
+        } else {
+          this.onlineMatch = m;
+          if (m.seat) this.onlineSeat = m.seat;
+        }
       }
-      const cur = this.onlineMatch || m || {};
-      const seat = this.onlineSeat || cur.seat;
+      const cur = isTimed ? (this.timedMatch || m || {}) : (this.onlineMatch || m || {});
+      const seat = isTimed ? (this.timedSeat || cur.seat) : (this.onlineSeat || cur.seat);
       const myPref = seat === 'A' ? cur.prefA : cur.prefB;
       const bf = $('btn-pick-first'), bs = $('btn-pick-second'), st = $('side-pick-status');
       if (bf) { bf.disabled = !!myPref; bf.classList.toggle('selected', myPref === 'first'); }
@@ -867,10 +929,11 @@
     _renderSideResult: function (m) {
       const el = $('side-result');
       if (!el) return;
-      if (this.mode !== 'online' || !m || !m.sideOfA || !m.sideOfB) {
+      const isTimed = !this.onlineMatch && (this.mode === 'timedpvp' || !!this.timedMatch);
+      if ((this.mode !== 'online' && !isTimed) || !m || !m.sideOfA || !m.sideOfB) {
         el.hidden = true; el.textContent = ''; return;
       }
-      const seat = this.onlineSeat || m.seat || 'A';
+      const seat = isTimed ? (this.timedSeat || m.seat || 'A') : (this.onlineSeat || m.seat || 'A');
       const myPref = seat === 'A' ? m.prefA : m.prefB;
       const oppPref = seat === 'A' ? m.prefB : m.prefA;
       const mySide = seat === 'A' ? m.sideOfA : m.sideOfB;
@@ -897,6 +960,7 @@
 
     chooseSidePref: function (pref) {
       const self = this;
+      if (this.timedMatch && !this.onlineMatch) { this._chooseTimedSidePref(pref); return; }
       if (!this.onlineMatch || !this.onlineMatch.id) return;
       const seat = this.onlineSeat || this.onlineMatch.seat;
       if (!seat) return;
@@ -939,6 +1003,7 @@
       const status = $('online-status');
       const btn = $('btn-start');
       if (this.onlineMatch) { if (status) status.textContent = '你已经在匹配/对局中了。'; return; }
+      if (this.timedMatch || this._timedJoining || this.timedTimer || this.timedClock) this.cancelTimedMatchmaking();
       if (btn) { btn.disabled = true; btn.textContent = '匹配中…'; }
       const prof = this._saveProfileFromUI();
       const epoch = this._onlineEpoch = (this._onlineEpoch || 0) + 1;
@@ -1091,6 +1156,7 @@
       this._startOnlinePolling();
     },
     cancelMatchmaking: function () {
+      if (this.timedMatch && !this.onlineMatch) { this.cancelTimedMatchmaking(); return; }
       const roomId = this.onlineMatch && this.onlineMatch.id;
       // 会话代次 +1：让所有在途的加入/轮询回调失效，否则旧轮询响应回来会把 onlineMatch 写回，
       // 之后再点「开始线上对战」会命中「你已经在匹配/对局中了」而无任何反应
@@ -1127,6 +1193,7 @@
       }
     },
     forceCloseMatch: function () {
+      if (this.timedMatch && !this.onlineMatch) { this.forceCloseTimedMatch(); return; }
       const self = this;
       if (!this.onlineMatch) return;
       if (!window.confirm('确定要强制关闭本局吗？双方都会退出。')) return;
@@ -1145,6 +1212,7 @@
     },
 
     _beginOnlineGame: function (match) {
+      if (this.timedMatch || this.timedTimer || this._timedJoining) this.cancelTimedMatchmaking();
       if (match) {
         this.onlineMatch = match;
         if (match.seat) this.onlineSeat = match.seat;
@@ -1166,7 +1234,7 @@
       $('result-panel').hidden = true;
       const closeBtn = $('btn-close-match');
       if (closeBtn) closeBtn.hidden = false;
-      $('record-note').value = '';
+      this._resetSaveUi();
       if ($('save-status')) $('save-status').textContent = '';
       const opp = (this.onlineSeat === 'A' ? this.onlineMatch.profileB : this.onlineMatch.profileA);
       this._renderOpponentPanel(opp);
@@ -1298,28 +1366,719 @@
       return true;
     },
 
+    // ================= 限时 PVP（PVP 计时版：/api/timed/*，与旧 online 完全隔离） =================
+    // 关键约定：
+    //  - 服务器 moves 是唯一权威；本地 draft 在成功响应/轮询/resync 时按 moves 对齐（失败回滚）。
+    //  - 倒计时只用服务器返回的相对 remainingMs 建立本地基准（performance.now()），不依赖服务器/本机时钟差；
+    //    同一 timer.seq 的轮询只校正剩余时间，不重置满时长；新 seq（落子/撤回/重开/自动落子）才换新基准。
+    //  - 客户端绝不本地判超时落子或判负；到 0 只禁用角色池并等待服务器 auto 落子。
+    _timedNow: function () {
+      return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    },
+
+    _timedRemainingMs: function () {
+      if (!this.timedClock) return 0;
+      const elapsed = this._timedNow() - this.timedClock.baseAt;
+      return Math.max(0, this.timedClock.baseRemainingMs - elapsed);
+    },
+
+    _timedApi: function (path, opts) {
+      const base = this.cloud ? this.cloud.baseUrl : DEFAULT_CLOUD;
+      const o = Object.assign({ method: 'GET', headers: {} }, opts || {});
+      if (o.body) { o.headers['Content-Type'] = 'application/json'; o.body = JSON.stringify(o.body); }
+      const sep = path.indexOf('?') >= 0 ? '&' : '?';
+      return fetch(base + path + sep + 't=' + Date.now(), o).then(function (res) {
+        return res.text().then(function (txt) {
+          let d = null;
+          try { d = JSON.parse(txt); } catch (e) { d = null; }
+          if (!res.ok) {
+            const err = new Error((d && d.error) || txt || ('HTTP ' + res.status));
+            err.status = res.status;
+            throw err;
+          }
+          return d;
+        });
+      });
+    },
+
+    _deriveTimedSide: function (m) {
+      const seat = this.timedSeat || (m && m.seat) || null;
+      if (m && seat === 'A' && m.sideOfA) return m.sideOfA;
+      if (m && seat === 'B' && m.sideOfB) return m.sideOfB;
+      if (m && m.side) return m.side;
+      return this.timedSide || seat;
+    },
+
+    _saveTimedSession: function (id, seat, side) {
+      if (!id) return;
+      const key = id + '|' + (seat || '') + '|' + (side || '');
+      if (this._timedSessionKey === key) return;
+      this._timedSessionKey = key;
+      try { localStorage.setItem('bp_timed_match', JSON.stringify({ id: id, seat: seat || null, side: side || null, clientId: this._clientId() })); } catch (e) {}
+    },
+
+    _clearTimedSession: function () {
+      this._timedSessionKey = '';
+      try { localStorage.removeItem('bp_timed_match'); } catch (e) {}
+    },
+
+    // 入口：选中 timedpvp 点「开始限时 PVP」→ /api/timed/join（同 clientId 重连由服务端判定）
+    startTimedPvp: function () {
+      const self = this;
+      const status = $('timed-status');
+      const btn = $('btn-start');
+      const cancel = $('btn-cancel-timed-match');
+      if (this.timedMatch) { if (status) status.textContent = '你已经在匹配/对局中了。'; return; }
+      if (this.onlineMatch || this.onlineTimer) this.cancelMatchmaking();
+      if (btn) { btn.disabled = true; btn.textContent = '匹配中…'; }
+      if (cancel) cancel.hidden = true;
+      const prof = this._saveProfileFromUI();
+      const epoch = this.timedEpoch = (this.timedEpoch || 0) + 1;
+      const pending = this._timedCancelPending;
+      this._timedCancelPending = null;
+      this._timedJoining = true;
+      // 与旧 online 一致：等上一次取消请求落地再 join，避免取消/加入乱序
+      new Promise(function (resolve) {
+        let done = false;
+        const fin = function () { if (done) return; done = true; resolve(); };
+        const timer = setTimeout(fin, 1500);
+        if (pending && typeof pending.then === 'function') {
+          pending.then(function () { clearTimeout(timer); fin(); }, function () { clearTimeout(timer); fin(); });
+        } else { clearTimeout(timer); fin(); }
+      }).then(function () {
+        if (self.timedEpoch !== epoch) return null;
+        return self._timedApi('/api/timed/join', { method: 'POST', body: { clientId: self._clientId(), name: prof.name, avatar: prof.avatar } });
+      }).then(function (m) {
+        if (!m || self.timedEpoch !== epoch) {
+          // join 在取消之后才返回：清理本次旧请求产生的房间；但若它其实是当前新房间/新 join 正在复用，不要误取消
+          const curId = self.timedMatch && self.timedMatch.id;
+          if (m && m.id && !self._timedJoining && !(curId && curId === m.id)) {
+            self._timedApi('/api/timed/cancel', { method: 'POST', body: { id: m.id, clientId: self._clientId() } }).catch(function () {});
+          }
+          return;
+        }
+        self._applyTimedJoinResult(m);
+      }).catch(function (e) {
+        if (self.timedEpoch !== epoch) return;
+        self._timedJoining = false;
+        if (btn) { btn.disabled = false; btn.textContent = '开始限时 PVP'; }
+        if (cancel) cancel.hidden = true;
+        if (status) status.textContent = '加入失败：' + String((e && e.message) || e).replace(/^error:\s*/, '');
+      });
+    },
+
+    _applyTimedJoinResult: function (m) {
+      this._timedJoining = false;
+      this.timedMatch = m;
+      this.timedSeat = m.seat || 'A';
+      const side = this._deriveTimedSide(m);
+      if (side) this.timedSide = side;
+      this._timedStarted = false;
+      this._timedFinishing = false;
+      this.timedPending = false;
+      this.timedApplied = 0;
+      this._saveTimedSession(m.id, this.timedSeat, this.timedSide);
+      const phase = m.phase || (!m.players || !m.players.B ? 'waiting' : (m.sideOfA ? 'playing' : 'picking'));
+      const status = $('timed-status');
+      const cancel = $('btn-cancel-timed-match');
+      if (phase === 'waiting' || !m.players || !m.players.B) {
+        if (status) status.textContent = '正在寻找对手中…（你已进入房间，等待对方加入）';
+        if (cancel) cancel.hidden = false;
+        this._clearTimedClock();
+        this._scheduleTimedPoll();
+      } else if (phase === 'picking') {
+        if (status) status.textContent = '双方已匹配，请选择先手/后手。';
+        if (cancel) cancel.hidden = true;
+        this._clearTimedClock();
+        this._openSidePick(m);
+        this._scheduleTimedPoll();
+      } else {
+        if (status) status.textContent = '已匹配，进入对局。';
+        if (cancel) cancel.hidden = true;
+        this._beginTimedGame(m);
+      }
+    },
+
+    _chooseTimedSidePref: function (pref) {
+      const self = this;
+      if (!this.timedMatch || !this.timedMatch.id) return;
+      const seat = this.timedSeat || this.timedMatch.seat;
+      if (!seat) return;
+      const bf = $('btn-pick-first'), bs = $('btn-pick-second'), st = $('side-pick-status');
+      const cancel = $('btn-side-cancel');
+      if (bf) bf.disabled = true;
+      if (bs) bs.disabled = true;
+      if (cancel) cancel.disabled = true;
+      if (st) st.textContent = '正在提交选边…';
+      const epoch = this.timedEpoch || 0;
+      const mid = this.timedMatch.id;
+      this._timedApi('/api/timed/' + mid + '/pref', { method: 'POST', body: { seat: seat, pref: pref } }).then(function (m) {
+        if (self.timedEpoch !== epoch || !self.timedMatch || self.timedMatch.id !== mid || !m) return;
+        if (cancel) cancel.disabled = false;
+        if (self._timedStateIsStale(m)) { self._scheduleTimedPoll(); return; }
+        self._applyTimedState(m);
+        self._scheduleTimedPoll();
+      }).catch(function (e) {
+        if (self.timedEpoch !== epoch || !self.timedMatch || self.timedMatch.id !== mid) return;
+        if (cancel) cancel.disabled = false;
+        if (st) st.textContent = '提交选边失败：' + String((e && e.message) || e).replace(/^error:\s*/, '');
+        const cur = self.timedSeat === 'A' ? self.timedMatch.prefA : self.timedMatch.prefB;
+        if (!cur) {
+          const bf2 = $('btn-pick-first'), bs2 = $('btn-pick-second');
+          if (bf2) bf2.disabled = false;
+          if (bs2) bs2.disabled = false;
+        }
+      });
+    },
+
+    _beginTimedGame: function (m) {
+      if (this.onlineMatch || this.onlineTimer) this.cancelMatchmaking();
+      if (m) {
+        this.timedMatch = m;
+        if (m.seat) this.timedSeat = m.seat;
+        const side = this._deriveTimedSide(m);
+        if (side) this.timedSide = side;
+      }
+      this._closeSidePick();
+      this.mode = 'timedpvp';
+      this._timedStarted = true;
+      this._timedFinishing = false;
+      this.timedPending = false;
+      this._timedPolling = false;
+      this._timedMoveFlags = null;
+      this.draft = new Rules.DraftState();
+      this.timedApplied = 0;
+      this._syncTimedDraft(this.timedMatch || { moves: [] });
+      this.result = null;
+      this.pendingRecord = null;
+      this.savedRecordId = null;
+      this.currentTop5 = [];
+      this.top5Log = [];
+      this.builders = null;
+      this.manualResults = { A: null, B: null };
+      this.currentWinProbA = null;
+      $('setup-panel').hidden = true;
+      $('draft-panel').hidden = false;
+      $('result-panel').hidden = true;
+      const closeBtn = $('btn-close-match');
+      if (closeBtn) closeBtn.hidden = false;
+      const cancel = $('btn-cancel-timed-match');
+      if (cancel) cancel.hidden = true;
+      this._resetSaveUi();
+      if ($('save-status')) $('save-status').textContent = '';
+      const opp = this.timedSeat === 'A' ? (this.timedMatch && this.timedMatch.profileB) : (this.timedMatch && this.timedMatch.profileA);
+      this._renderOpponentPanel(opp);
+      this._renderSideResult(this.timedMatch);
+      this._saveTimedSession(this.timedMatch && this.timedMatch.id, this.timedSeat, this.timedSide);
+      this._acceptTimedTimer(this.timedMatch, (this.timedMatch && this.timedMatch.phase) || 'playing');
+      if (this.timedMatch && (this.timedMatch.finished || this.draft.finished)) { this._maybeFinishTimed(); return; }
+      this.renderDraft();
+      this._scheduleTimedPoll();
+    },
+
+    // 以服务器 moves 为准对齐本地 draft（追加/重建；数量变少或同名步不同则整体重建）
+    _syncTimedDraft: function (m) {
+      const moves = (m && m.moves) || [];
+      const hist = (this.draft && this.draft.history) || [];
+      let same = hist.length === moves.length;
+      if (same) {
+        for (let i = 0; i < moves.length; i++) {
+          if (!hist[i] || hist[i].name !== moves[i].name) { same = false; break; }
+        }
+      }
+      if (!same) {
+        this.draft = new Rules.DraftState();
+        for (let i = 0; i < moves.length; i++) this.draft.apply(moves[i].name);
+      }
+      this.timedApplied = this.draft.history.length;
+    },
+
+    // 只接受服务器 timer：新 seq/stepIndex 建立新基准；同 seq 只校正 remainingMs（不重置满时长）
+    _acceptTimedTimer: function (m, phase) {
+      phase = phase || (m && m.phase) || '';
+      const playing = !!(m && phase === 'playing' && !m.finished);
+      if (!playing) { this._clearTimedClock(); return; }
+      const t = m.timer;
+      if (!t) return;
+      const c = this.timedClock;
+      const fresh = !c || c.seq !== t.seq || c.stepIndex !== t.stepIndex;
+      if (t.seq > (this.timedSeq || 0)) this.timedSeq = t.seq;
+      const now = this._timedNow();
+      const serverRem = Math.max(0, Number(t.remainingMs) || 0);
+      if (fresh) {
+        this.timedClock = {
+          seq: t.seq,
+          stepIndex: t.stepIndex,
+          durationMs: t.durationMs || 60000,
+          graceMs: t.graceMs != null ? t.graceMs : 1000,
+          baseRemainingMs: serverRem,
+          baseAt: now,
+          expired: false
+        };
+      } else {
+        // 同 seq 只用服务器值校正，且不得让延迟到达的旧快照把已归零的倒计时“复活”
+        const localRem = this._timedRemainingMs();
+        const use = Math.min(localRem, serverRem);
+        c.durationMs = t.durationMs || c.durationMs;
+        c.graceMs = t.graceMs != null ? t.graceMs : c.graceMs;
+        c.baseRemainingMs = use;
+        c.baseAt = now;
+        if (use <= 0) c.expired = true;
+      }
+      this._ensureTimedTick();
+      this._renderTimedTimer();
+    },
+
+    _clearTimedClock: function () {
+      this._stopTimedTick();
+      this.timedClock = null;
+      this._renderTimedTimer();
+    },
+
+    _ensureTimedTick: function () {
+      const self = this;
+      if (this.timedTickTimer) return;
+      this.timedTickTimer = setInterval(function () { self._renderTimedTimer(); }, 100);
+    },
+
+    _stopTimedTick: function () {
+      if (this.timedTickTimer) { clearInterval(this.timedTickTimer); this.timedTickTimer = null; }
+    },
+
+    _onTimedExpired: function () {
+      // 到 0：只禁用角色池并提示，绝不本地落子/判负；等服务器 auto 落子经轮询推进
+      const btns = this._poolButtons || [];
+      for (let i = 0; i < btns.length; i++) { try { btns[i].btn.disabled = true; } catch (e) {} }
+      const all = document.querySelectorAll('#pool .char-btn');
+      for (let i = 0; i < all.length; i++) { try { all[i].disabled = true; } catch (e) {} }
+      const hint = $('pool-hint');
+      if (hint) hint.textContent = '时间到，等待自动落子…';
+      const turn = $('status-turn');
+      if (turn) turn.textContent = '时间到，等待自动落子…';
+      this._updateDraftSideButtons();
+    },
+
+    _renderTimedTimer: function () {
+      const el = $('timed-timer');
+      if (!el) return;
+      const clock = this.timedClock;
+      const show = this.mode === 'timedpvp' && !!this.draft && !this.draft.finished && !!this.timedMatch &&
+        !this.timedMatch.finished && !!clock && this.timedMatch.phase === 'playing';
+      if (!show) {
+        if (!el.hidden) el.hidden = true;
+        el.classList.remove('warn', 'danger', 'expired');
+        el.removeAttribute('data-remaining-ms');
+        el.removeAttribute('data-seq');
+        el.removeAttribute('data-urgent');
+        return;
+      }
+      const remaining = this._timedRemainingMs();
+      const sec = Math.ceil(remaining / 1000);
+      const expired = remaining <= 0;
+      const urgent = remaining <= 5000;
+      const txt = expired ? '时间到，等待自动落子…' : ('剩余 ' + sec + ' 秒');
+      const textEl = $('timed-timer-text');
+      if (textEl) { if (textEl.textContent !== txt) textEl.textContent = txt; }
+      else if (el.textContent !== txt) el.textContent = txt;
+      el.hidden = false;
+      el.classList.toggle('warn', urgent);
+      el.classList.toggle('danger', urgent);
+      el.classList.toggle('expired', expired);
+      el.setAttribute('data-remaining-ms', String(Math.round(remaining)));
+      el.setAttribute('data-seq', String(clock.seq));
+      if (urgent) el.setAttribute('data-urgent', '1'); else el.removeAttribute('data-urgent');
+      if (expired && !clock.expired) {
+        clock.expired = true;
+        this._onTimedExpired();
+      }
+    },
+
+    _timedCanAct: function () {
+      if (this.mode !== 'timedpvp' || !this.timedMatch || !this.draft || this.draft.finished) return false;
+      if (this.timedPending) return false;
+      const act = this.draft.getNextAction();
+      if (!act) return false;
+      if (act.side !== this.timedSide) return false;
+      if (this.timedMatch.phase && this.timedMatch.phase !== 'playing') return false;
+      if (this.timedMatch.finished) return false;
+      const clock = this.timedClock;
+      if (!clock || clock.stepIndex !== act.actionIndex) return false;
+      if (this.timedMatch.moves && this.timedMatch.moves.length !== this.draft.history.length) return false;
+      return this._timedRemainingMs() > 0;
+    },
+
+    // 丢弃过期/旧的轮询快照（旧 seq、旧步数、已进入 playing 后返回的 picking 等）
+    _timedStateIsStale: function (m) {
+      if (!m) return true;
+      const cur = this.timedMatch;
+      if (!cur) return false;
+      const curPhase = cur.phase || '';
+      const incPhase = m.phase || '';
+      if ((curPhase === 'playing' || curPhase === 'finished') && (incPhase === 'waiting' || incPhase === 'picking')) return true;
+      const curSeq = Math.max(this.timedSeq || 0, this.timedClock ? this.timedClock.seq : 0);
+      const incSeq = m.timer ? m.timer.seq : 0;
+      if (curSeq && incSeq && incSeq < curSeq) return true;
+      if (curSeq && !incSeq && incPhase === 'playing' && !m.finished) return true;
+      if (incPhase === 'playing' || incPhase === 'finished') {
+        const curMoves = this.draft ? this.draft.history.length : (this.timedApplied || 0);
+        if (Array.isArray(m.moves) && m.moves.length < curMoves && !(incSeq && incSeq > curSeq)) return true;
+      }
+      return false;
+    },
+
+    // 核心状态应用（来自 join/poll/pref/move/undo/restart/resync 的服务器 state）
+    _applyTimedState: function (m) {
+      if (!m) return;
+      const oldMoves = (this.timedMatch && this.timedMatch.moves) || [];
+      this.timedMatch = m;
+      if (m.seat) this.timedSeat = m.seat;
+      const side = this._deriveTimedSide(m);
+      if (side) this.timedSide = side;
+      this._saveTimedSession(m.id, this.timedSeat, this.timedSide);
+      const phase = m.phase || (!m.players || !m.players.B ? 'waiting' : (m.sideOfA ? 'playing' : 'picking'));
+      const status = $('timed-status');
+      const cancel = $('btn-cancel-timed-match');
+      if (phase === 'waiting') {
+        if (status) status.textContent = '正在寻找对手中…（你已进入房间，等待对方加入）';
+        if (cancel) cancel.hidden = false;
+        this._clearTimedClock();
+        this._scheduleTimedPoll();
+        return;
+      }
+      if (phase === 'picking') {
+        if (status) status.textContent = '双方已匹配，请选择先手/后手。';
+        if (cancel) cancel.hidden = true;
+        this._clearTimedClock();
+        this._openSidePick(m);
+        this._scheduleTimedPoll();
+        return;
+      }
+      // playing / finished
+      if (cancel) cancel.hidden = true;
+      this._closeSidePick();
+      const opp = this.timedSeat === 'A' ? m.profileB : m.profileA;
+      this._renderOpponentPanel(opp);
+      if (!this._timedStarted || this.mode !== 'timedpvp' || !this.draft) {
+        this._beginTimedGame(m);
+        return;
+      }
+      this._renderSideResult(m);
+      this._syncTimedDraft(m);
+      // 新增的超时自动落子：日志/状态提示可辨认
+      const newMoves = m.moves || [];
+      if (newMoves.length > oldMoves.length) {
+        let sawAuto = false;
+        for (let i = oldMoves.length; i < newMoves.length; i++) {
+          if (newMoves[i] && (newMoves[i].auto || newMoves[i].timeout)) sawAuto = true;
+        }
+        if (sawAuto) {
+          const st = $('save-status');
+          if (st) st.textContent = '上一步已超时，系统已自动随机落子（超时自动）。';
+        }
+      }
+      this._acceptTimedTimer(m, phase);
+      if (m.finished || this.draft.finished) { this._maybeFinishTimed(); return; }
+      this.renderDraft();
+      this._scheduleTimedPoll();
+    },
+
+    _scheduleTimedPoll: function () {
+      const self = this;
+      if (this.timedTimer) { clearTimeout(this.timedTimer); this.timedTimer = null; }
+      if (!this.timedMatch || this._timedPolling) return;
+      const phase = this.timedMatch.phase || '';
+      const delay = (this.mode === 'timedpvp' || phase === 'playing') ? 320 : 650;
+      this.timedTimer = setTimeout(function () {
+        self.timedTimer = null;
+        self._pollTimedMatch();
+      }, delay);
+    },
+
+    _stopTimedPolling: function () {
+      if (this.timedTimer) { clearTimeout(this.timedTimer); this.timedTimer = null; }
+    },
+
+    _pollTimedMatch: function () {
+      const self = this;
+      if (!this.timedMatch) return;
+      if (this.timedTimer) { clearTimeout(this.timedTimer); this.timedTimer = null; }
+      if (this._timedPolling) return;
+      const epoch = this.timedEpoch || 0;
+      const matchId = this.timedMatch.id;
+      const side = this.timedSide || this.timedSeat || '';
+      const q = '?clientId=' + encodeURIComponent(this._clientId()) + (side ? ('&side=' + encodeURIComponent(side)) : '');
+      this._timedPolling = true;
+      this._timedApi('/api/timed/' + matchId + q).then(function (m) {
+        if (self.timedEpoch !== epoch || !self.timedMatch || self.timedMatch.id !== matchId) return;
+        if (self._timedStateIsStale(m)) return;
+        self._applyTimedState(m);
+      }).catch(function (e) {
+        if (self.timedEpoch !== epoch || !self.timedMatch || self.timedMatch.id !== matchId) return;
+        const status = e && e.status;
+        if (status === 404 || /not found|404/i.test((e && e.message) || '')) {
+          self._handleTimedRoomGone();
+        }
+      }).finally(function () {
+        if (self.timedEpoch === epoch) self._timedPolling = false;
+        if (self.timedEpoch === epoch && self.timedMatch && self.timedMatch.id === matchId && !self._timedFinishing) {
+          self._scheduleTimedPoll();
+        }
+      });
+    },
+
+    _handleTimedRoomGone: function () {
+      this.showSetup();
+      const st = $('timed-status');
+      if (st) st.textContent = '房间已解散（对方离开了）。';
+    },
+
+    _maybeFinishTimed: function () {
+      if (this._timedFinishing) return;
+      this._timedFinishing = true;
+      this._stopTimedPolling();
+      this._stopTimedTick();
+      this.finishGame();
+    },
+
+    timedFinish: function (winnerSide) {
+      if (!this.timedMatch || !this.timedMatch.id) return Promise.resolve(null);
+      return this._timedApi('/api/timed/' + this.timedMatch.id + '/finish', { method: 'POST', body: { winner: winnerSide } });
+    },
+
+    timedMove: function (name) {
+      const self = this;
+      if (!this.timedMatch || !this.draft || this.draft.finished) return false;
+      if (this.timedPending) return false;
+      if (!this._timedCanAct()) return false;
+      const act = this.draft.getNextAction();
+      if (!act) return false;
+      if (!this.draft.isValidMove(name)) return false;
+      const stepIndex = act.actionIndex;
+      // 乐观更新（仅本地视觉）；服务器响应/轮询/失败 resync 均以服务器 moves 为准
+      this.draft.apply(name);
+      this.timedApplied = this.draft.history.length;
+      this.timedPending = true;
+      this.renderDraft();
+      const epoch = this.timedEpoch || 0;
+      const mid = this.timedMatch.id;
+      const side = this.timedSide;
+      this._timedApi('/api/timed/' + mid + '/move', { method: 'POST', body: { side: side, name: name, stepIndex: stepIndex } }).then(function (m) {
+        if (self.timedEpoch !== epoch || !self.timedMatch || self.timedMatch.id !== mid) return;
+        self.timedPending = false;
+        // 响应可能被更晚的轮询（如后续步超时自动落子）超越：旧 state 不得覆盖新 state
+        if (self._timedStateIsStale(m)) {
+          self.renderDraft();
+          self._scheduleTimedPoll();
+          return;
+        }
+        self._applyTimedState(m);
+      }).catch(function (e) {
+        if (self.timedEpoch !== epoch || !self.timedMatch || self.timedMatch.id !== mid) return;
+        const msg = String((e && e.message) || e || '落子失败').replace(/^error:\s*/, '');
+        // 回滚本地乐观落子到最近确认的服务器状态（timedMatch 从不写入乐观落子）
+        self._syncTimedDraft(self.timedMatch);
+        self.renderDraft();
+        const st = $('save-status');
+        if (st) {
+          if (/已超时/.test(msg)) st.textContent = msg;
+          else if (/下一步|计时器已失效/.test(msg)) st.textContent = '已超时，系统已自动落子（' + msg + '）';
+          else st.textContent = '落子失败：' + msg;
+        }
+        self._resyncTimedAfterFailure(epoch, mid);
+      });
+      return true;
+    },
+
+    _resyncTimedAfterFailure: function (epoch, mid) {
+      const self = this;
+      const token = this._timedResyncToken = (this._timedResyncToken || 0) + 1;
+      this.timedPending = true;
+      const side = this.timedSide || this.timedSeat || '';
+      const q = '?clientId=' + encodeURIComponent(this._clientId()) + (side ? ('&side=' + encodeURIComponent(side)) : '');
+      this._timedApi('/api/timed/' + mid + q).then(function (m) {
+        if (self.timedEpoch !== epoch || self._timedResyncToken !== token) return;
+        if (!self.timedMatch || self.timedMatch.id !== mid) { self.timedPending = false; return; }
+        self.timedPending = false;
+        if (!m) return;
+        // 本请求在失败之后发起，直接以服务器最新 state 为准（强制接受，允许回滚乐观落子）
+        self._applyTimedState(m);
+      }).catch(function (e) {
+        if (self.timedEpoch !== epoch || self._timedResyncToken !== token) return;
+        if (!self.timedMatch || self.timedMatch.id !== mid) return;
+        const status = e && e.status;
+        if (status === 404 || /not found|404/i.test((e && e.message) || '')) {
+          self.timedPending = false;
+          self._handleTimedRoomGone();
+          return;
+        }
+        self.timedPending = false;
+        self._syncTimedDraft(self.timedMatch);
+        self.renderDraft();
+        self._scheduleTimedPoll();
+      });
+    },
+
+    timedUndo: function () {
+      const self = this;
+      if (this.mode !== 'timedpvp' || !this.timedMatch || !this.draft || this.draft.finished) return false;
+      if (this.timedPending) return false;
+      if (this.timedClock && (this.timedClock.expired || this._timedRemainingMs() <= 0)) {
+        const st = $('save-status'); if (st) st.textContent = '时间到，等待系统自动落子，无法撤回';
+        return false;
+      }
+      const epoch = this.timedEpoch || 0;
+      const mid = this.timedMatch.id;
+      const side = this.timedSide;
+      this.timedPending = true;
+      // 不主动重置旧计时；成功响应的 state 带新 seq 接管，旧 timer 自然作废
+      this._timedApi('/api/timed/' + mid + '/undo', { method: 'POST', body: { side: side } }).then(function (m) {
+        if (self.timedEpoch !== epoch || !self.timedMatch || self.timedMatch.id !== mid) return;
+        self.timedPending = false;
+        if (self._timedStateIsStale(m)) {
+          self.renderDraft();
+          self._scheduleTimedPoll();
+          return;
+        }
+        self._applyTimedState(m);
+      }).catch(function (e) {
+        if (self.timedEpoch !== epoch || !self.timedMatch || self.timedMatch.id !== mid) return;
+        const msg = String((e && e.message) || e || '撤回失败').replace(/^error:\s*/, '');
+        const st = $('save-status');
+        if (st) st.textContent = '撤回失败：' + msg;
+        self._resyncTimedAfterFailure(epoch, mid);
+      });
+      return true;
+    },
+
+    timedRestart: function () {
+      const self = this;
+      if (this.mode !== 'timedpvp' || !this.timedMatch || !this.draft) return false;
+      if (this.timedPending) return false;
+      if (this.timedClock && (this.timedClock.expired || this._timedRemainingMs() <= 0)) {
+        const st = $('save-status'); if (st) st.textContent = '时间到，等待系统自动落子，无法重开';
+        return false;
+      }
+      if (typeof window.confirm === 'function' && !window.confirm('确定要重开吗？当前对局的禁选都会被清空。')) return false;
+      const epoch = this.timedEpoch || 0;
+      const mid = this.timedMatch.id;
+      const side = this.timedSide;
+      this.timedPending = true;
+      this._timedApi('/api/timed/' + mid + '/restart', { method: 'POST', body: { side: side } }).then(function (m) {
+        if (self.timedEpoch !== epoch || !self.timedMatch || self.timedMatch.id !== mid) return;
+        self.timedPending = false;
+        if (self._timedStateIsStale(m)) {
+          self.renderDraft();
+          self._scheduleTimedPoll();
+          return;
+        }
+        self._applyTimedState(m);
+      }).catch(function (e) {
+        if (self.timedEpoch !== epoch || !self.timedMatch || self.timedMatch.id !== mid) return;
+        const msg = String((e && e.message) || e || '重开失败').replace(/^error:\s*/, '');
+        const st = $('save-status');
+        if (st) st.textContent = '重开失败：' + msg;
+        self._resyncTimedAfterFailure(epoch, mid);
+      });
+      return true;
+    },
+
+    forceCloseTimedMatch: function () {
+      const self = this;
+      if (!this.timedMatch) return;
+      if (!window.confirm('确定要强制关闭本局吗？双方都会退出。')) return;
+      const mid = this.timedMatch.id;
+      this._timedApi('/api/timed/' + mid + '/close', { method: 'POST', body: {} }).then(function () {
+        self.showSetup();
+        const status = $('timed-status');
+        if (status) status.textContent = '已关闭本局。';
+      }).catch(function (e) {
+        const msg = '关闭失败：' + String((e && e.message) || e).replace(/^error:\s*/, '');
+        const status = $('timed-status');
+        if (status) status.textContent = msg;
+        const st = $('save-status');
+        if (st) st.textContent = msg;
+      });
+    },
+
+    cancelTimedMatchmaking: function () {
+      const roomId = this.timedMatch && this.timedMatch.id;
+      const clientId = this._clientId();
+      this._resetTimedState('已取消匹配。');
+      // 通知服务器移除仍在等待/选边的房间；join 在途（无 roomId）时按 clientId 兜底清理
+      const self = this;
+      this._timedCancelPending = this._timedApi('/api/timed/cancel', { method: 'POST', body: roomId ? { id: roomId, clientId: clientId } : { clientId: clientId } })
+        .then(function (res) {
+          if (roomId && res && res.cancelled === false) {
+            // 对手恰好已加入/已开局：强制解散，避免对手卡在幽灵房间（与旧 online 取消竞态一致）
+            return self._timedApi('/api/timed/' + roomId + '/close', { method: 'POST', body: {} }).catch(function () {});
+          }
+        })
+        .catch(function () { /* 取消失败不影响本地退出；服务器会按掉线 TTL 清理 */ });
+    },
+
+    _resetTimedState: function (statusText) {
+      this.timedEpoch = (this.timedEpoch || 0) + 1;
+      this._stopTimedPolling();
+      this._timedPolling = false;
+      this._stopTimedTick();
+      this.timedClock = null;
+      this.timedSeq = 0;
+      this._clearTimedSession();
+      this.timedMatch = null;
+      this.timedSeat = null;
+      this.timedSide = null;
+      this.timedApplied = 0;
+      this.timedPending = false;
+      this._timedStarted = false;
+      this._timedFinishing = false;
+      this._timedJoining = false;
+      this._timedCancelPending = null;
+      this._timedResyncToken = (this._timedResyncToken || 0) + 1;
+      this._timedMoveFlags = null;
+      this._closeSidePick();
+      const sr = $('side-result'); if (sr) { sr.hidden = true; sr.textContent = ''; }
+      this._renderOpponentPanel(null);
+      const cancel = $('btn-cancel-timed-match');
+      if (cancel) cancel.hidden = true;
+      const closeBtn = $('btn-close-match');
+      if (closeBtn) closeBtn.hidden = true;
+      this._renderTimedTimer();
+      const sel = document.querySelector('input[name="play-mode"]:checked');
+      this._syncModeUI(sel ? sel.value : 'human');
+      const status = $('timed-status');
+      if (status) status.textContent = (typeof statusText === 'string' && statusText !== '') ? statusText : '每步 60 秒限时，超时自动随机禁选。';
+    },
+
     _updateDraftSideButtons: function () {
       const undoBtn = $('btn-undo-draft');
       const restartBtn = $('btn-restart-draft');
+      let timedLocked = false;
+      if (this.mode === 'timedpvp') {
+        if (this.timedClock && (this.timedClock.expired || this._timedRemainingMs() <= 0)) timedLocked = true;
+        if (this.timedMatch && (this.timedMatch.moves || []).some(function (m) { return m.auto || m.timeout; })) timedLocked = true;
+      }
       if (undoBtn) {
         const hasHist = !!(this.draft && this.draft.history && this.draft.history.length > 0);
-        let canUndo = hasHist && this.mode !== 'aivai';
-        if (this.mode === 'online' && hasHist) {
-          // 线上：只要自己落过子就能撤回（即使现在轮到对方）
+        let canUndo = hasHist;
+        if ((this.mode === 'online' || this.mode === 'timedpvp') && hasHist) {
+          // 线上/限时：只要自己落过子就能撤回（即使现在轮到对方）；限时到 0 或已出现超时自动落子则锁定
           const self = this;
-          canUndo = this.draft.history.some(function (h) { return h.side === self.onlineSide; });
+          const mySide = this.mode === 'timedpvp' ? this.timedSide : this.onlineSide;
+          canUndo = this.draft.history.some(function (h) { return h.side === mySide; });
         }
+        if (timedLocked) canUndo = false;
         undoBtn.disabled = !canUndo;
-        undoBtn.title = this.mode === 'aivai' ? 'AI vs AI 自动对局不支持撤回，请使用重开' : (canUndo ? '撤回上一步' : '当前没有可撤回的操作');
+        undoBtn.title = canUndo ? '撤回上一步' : (timedLocked ? '时间到或已出现超时自动落子，无法撤回' : '当前没有可撤回的操作');
       }
       if (restartBtn) {
-        restartBtn.disabled = !this.draft;
-        restartBtn.title = '按当前模式和先后手重新开始本局 BP';
+        restartBtn.disabled = !this.draft || timedLocked;
+        restartBtn.title = timedLocked ? '时间到或已出现超时自动落子，无法重开' : '按当前模式和先后手重新开始本局 BP';
       }
     },
 
     undoLastMove: function () {
-      if (!this.draft || this.mode === 'aivai') return false;
+      if (!this.draft) return false;
+      if (this.mode === 'timedpvp') return this.timedUndo();
       if (this.mode === 'online') {
         const self = this;
         this._onlineApi('/api/match/' + this.onlineMatch.id + '/undo', { method: 'POST', body: { side: this.onlineSide } }).then(function (m) {
@@ -1366,6 +2125,7 @@
 
     restartDraft: function () {
       if (!this.draft) return false;
+      if (this.mode === 'timedpvp') return this.timedRestart();
       // PvP/线上重开会清空双方禁选，加 2 级确认
       if (this.mode === 'online' || this.mode === 'pvp') {
         if (typeof window.confirm === 'function' && !window.confirm('确定要重开吗？当前对局的禁选都会被清空。')) return false;
@@ -1399,10 +2159,25 @@
       const om = this.onlineMatch;
       const myOnlineSide = this.onlineSide;
       const myOnlineSeat = this.onlineSeat;
+      const wasTimed = this.mode === 'timedpvp';
+      const tm = this.timedMatch;
+      const myTimedSide = this.timedSide;
+      const myTimedSeat = this.timedSeat;
+      const finishResultRef = this.result;
       if (wasOnline && om) {
         const self = this;
         this._onlineApi('/api/match/' + om.id + '/finish', { method: 'POST', body: { winner: this.result.winnerSide } }).then(function (m) {
+          if (!self.result || self.result !== finishResultRef || self.mode !== 'online') return;
           const opp = myOnlineSeat === 'A' ? m.profileB : m.profileA;
+          self._renderOpponentPanel(opp);
+        }).catch(function () {});
+      }
+      if (wasTimed && tm) {
+        const self = this;
+        this.timedFinish(this.result.winnerSide).then(function (m) {
+          if (!m) return;
+          if (!self.result || self.result !== finishResultRef || self.mode !== 'timedpvp') return;
+          const opp = myTimedSeat === 'A' ? m.profileB : m.profileA;
           self._renderOpponentPanel(opp);
         }).catch(function () {});
       }
@@ -1410,12 +2185,19 @@
       const msb = $('manual-score-b') ? parseFloat($('manual-score-b').value) : NaN;
       this.pendingRecord = {
         mode: this.mode,
-        humanSide: wasOnline ? null : this.humanSide,
-        aiSide: wasOnline ? null : this.aiSide,
+        humanSide: (wasOnline || wasTimed) ? null : this.humanSide,
+        aiSide: (wasOnline || wasTimed) ? null : this.aiSide,
         manualScores: { A: isFinite(msa) ? msa : null, B: isFinite(msb) ? msb : null },
         bans: { A: this.draft.bans.A.slice(), B: this.draft.bans.B.slice() },
         picks: { A: this.draft.picks.A.slice(), B: this.draft.picks.B.slice() },
-        history: this.draft.history.map(function (h) { return Object.assign({}, h); }),
+        history: this.draft.history.map(function (h, idx) {
+          const out = Object.assign({}, h);
+          if (wasTimed && tm && Array.isArray(tm.moves) && tm.moves[idx]) {
+            if (tm.moves[idx].auto) out.auto = true;
+            if (tm.moves[idx].timeout) out.timeout = true;
+          }
+          return out;
+        }),
         aiTop5Log: this.top5Log.map(function (x) {
           return { actionIndex: x.actionIndex, stepNo: x.stepNo, side: x.side, action: x.action, chosen: x.chosen, top5: x.top5.map(function (y) { return Object.assign({}, y); }) };
         }),
@@ -1433,6 +2215,14 @@
         this.pendingRecord.playerB = (om.profileB && om.profileB.name) || '玩家B';
         this._resetOnlineState('');
         this.onlineSide = myOnlineSide; // 结果页显示“你执掌 X 方”；点再来一局时由 showSetup 清掉
+      }
+      if (wasTimed && tm) {
+        const timedMovesForLog = Array.isArray(tm.moves) ? tm.moves.slice() : null;
+        this.pendingRecord.playerA = (tm.profileA && tm.profileA.name) || '玩家A';
+        this.pendingRecord.playerB = (tm.profileB && tm.profileB.name) || '玩家B';
+        this._resetTimedState('');
+        this.timedSide = myTimedSide; // 结果页显示“你执掌 X 方”；点再来一局时由 showSetup 清掉
+        this._timedMoveFlags = timedMovesForLog; // 结算后日志仍能看出哪些步是超时自动
       }
       this._renderLog();
       $('draft-panel').hidden = true;
@@ -1503,15 +2293,16 @@
       $('status-action').textContent = act.side + ' · ' + act.action.toUpperCase() + ' ' + act.count +
         (act.count > 1 ? '（还需选择 ' + act.remainingInStep + ' 名）' : '');
       $('status-action').className = 'status-action ' + (isBan ? 'ban' : 'pick') + ' side-' + act.side;
-      $('status-turn').textContent = this.mode === 'aivai' ? 'AI 对局（自动演示）' :
-        (this.mode === 'pvp' ? ('双人 BP：轮到 ' + act.side + ' 方') :
-          (this.mode === 'online' ? (isHumanTurn ? ('你的回合（' + this.onlineSide + ' 方）') : ('等待对方（' + act.side + ' 方）')) :
+      $('status-turn').textContent = this.mode === 'pvp' ? ('双人 BP：轮到 ' + act.side + ' 方') :
+        (this.mode === 'online' ? (isHumanTurn ? ('你的回合（' + this.onlineSide + ' 方）') : ('等待对方（' + act.side + ' 方）')) :
+          (this.mode === 'timedpvp' ? (isHumanTurn ? ('你的回合（' + this.timedSide + ' 方）') :
+            ((this.timedClock && this._timedRemainingMs() <= 0) ? '时间到，等待自动落子…' : ('等待对方（' + act.side + ' 方）'))) :
             (isHumanTurn ? ('你的回合（' + this.humanSide + '）') : ('AI 回合（' + this.aiSide + '）'))));
       $('status-turn').classList.toggle('human', isHumanTurn);
       const roleTxt = function (self, side) {
-        if (self.mode === 'aivai') return 'AI';
         if (self.mode === 'pvp') return '玩家' + side;
         if (self.mode === 'online') return self.onlineSide === side ? ('你（' + side + '）') : ('对方（' + side + '）');
+        if (self.mode === 'timedpvp') return self.timedSide === side ? ('你（' + side + '）') : ('对方（' + side + '）');
         return self.humanSide === side ? '你' : 'AI';
       };
       $('side-a-role').textContent = roleTxt(this, 'A');
@@ -1527,6 +2318,7 @@
       this._renderPool(isHumanTurn);
       this._renderLog();
       this._updateDraftSideButtons();
+      this._renderTimedTimer();
       // AI 前五排名耗时大（同步会卡 ~0.5-1s），延后异步渲染，让棋盘/角色池先即时更新
       const selfR = this;
       setTimeout(function () { try { selfR._renderTop5(act); } catch (e) {} }, 0);
@@ -1537,7 +2329,7 @@
       try { ranking = this.bot.rankMoves(this.draft, act.side, 5); } catch (e) { ranking = []; }
       this.currentTop5 = ranking;
       const hint = $('top5-hint');
-      if (hint) hint.textContent = '当前行动方 ' + act.side + ' · ' + act.action.toUpperCase() + ' ' + act.count + ' · 按模型估算胜率排序';
+      if (hint) hint.textContent = '当前行动方 ' + act.side + ' · ' + act.action.toUpperCase() + ' ' + act.count;
       const el = $('ai-top5');
       if (!el) return;
       if (!ranking.length) { el.innerHTML = '<li class="muted">—</li>'; return; }
@@ -1582,6 +2374,7 @@
       if (!act) return false;
       if (this.mode === 'pvp') return true;
       if (this.mode === 'online') return act.side === this.onlineSide;
+      if (this.mode === 'timedpvp') return this._timedCanAct();
       return this.mode === 'human' && act.side === this.humanSide;
     },
 
@@ -1672,15 +2465,21 @@
       const curAct = this.draft.getNextAction();
       const curIsBan = curAct && curAct.action === 'ban';
       const actWord = curIsBan ? '禁用（BAN）' : '选择（PICK）';
-      if (this.mode === 'aivai') $('pool-hint').textContent = 'AI vs AI 自动模拟中（角色池仅供查看）';
-      else if (this.mode === 'pvp') $('pool-hint').textContent = '双人 BP：轮到 ' + curAct.side + ' 方 ' + actWord + ' — 点击角色' + (curIsBan ? '将其禁用' : '将其选入');
+      if (this.mode === 'pvp') $('pool-hint').textContent = '双人 BP：轮到 ' + curAct.side + ' 方 ' + actWord + ' — 点击角色' + (curIsBan ? '将其禁用' : '将其选入');
       else if (this.mode === 'online') $('pool-hint').textContent = isHumanTurn ? ('轮到你（' + this.onlineSide + ' 方）：' + actWord + ' — 点击角色' + (curIsBan ? '将其禁用' : '将其选入')) : ('等待对方（' + curAct.side + ' 方）' + (curIsBan ? '禁用' : '选择') + '…');
+      else if (this.mode === 'timedpvp') {
+        const timedExpired = !!(this.timedClock && this._timedRemainingMs() <= 0);
+        $('pool-hint').textContent = timedExpired ? '时间到，等待自动落子…' :
+          (isHumanTurn ? ('轮到你（' + this.timedSide + ' 方）：' + actWord + ' — 点击角色' + (curIsBan ? '将其禁用' : '将其选入')) : ('等待对方（' + curAct.side + ' 方）' + (curIsBan ? '禁用' : '选择') + '…'));
+      }
       else $('pool-hint').textContent = isHumanTurn ? ('轮到你：' + actWord + ' — 点击角色' + (curIsBan ? '将其禁用' : '将其选入')) : ('等待 AI ' + (curIsBan ? '禁用' : '选择') + '…');
     },
 
     _renderLog: function () {
       const byIdx = {};
       for (let i = 0; i < this.top5Log.length; i++) byIdx[this.top5Log[i].actionIndex] = this.top5Log[i];
+      const timedMoves = (this.mode === 'timedpvp' && this.timedMatch && Array.isArray(this.timedMatch.moves)) ? this.timedMatch.moves
+        : ((this.mode === 'timedpvp' && Array.isArray(this._timedMoveFlags)) ? this._timedMoveFlags : null);
       const items = this.draft.history.map(function (h) {
         const clsSide = h.side === 'A' ? 'log-side-a' : 'log-side-b';
         const clsAct = h.action === 'ban' ? 'log-ban' : 'log-pick';
@@ -1691,8 +2490,11 @@
             return (i + 1) + '.' + esc(x.name) + ' ' + (x.winProb * 100).toFixed(1) + '%';
           }).join(' ｜ ') + '</div>';
         }
+        let autoTxt = '';
+        const tm = timedMoves ? timedMoves[h.actionIndex] : null;
+        if (tm && (tm.auto || tm.timeout)) autoTxt = ' <span class="log-timeout">（超时自动）</span>';
         return '<li><span class="' + clsSide + '">' + h.side + '</span> ' +
-          '<span class="' + clsAct + '">' + h.action.toUpperCase() + '</span> ' + esc(h.name) + topTxt + '</li>';
+          '<span class="' + clsAct + '">' + h.action.toUpperCase() + '</span> ' + esc(h.name) + autoTxt + topTxt + '</li>';
       });
       $('draft-log').innerHTML = items.join('');
       const logCard = $('draft-log').parentElement;
@@ -1856,7 +2658,7 @@
       if (!el || !this.builders || !this.draft) return;
       const st = this.builders[side];
       const mr = this.manualResults[side];
-      const modeRole = this.mode === 'aivai' ? 'AI' : (this.mode === 'pvp' ? ('玩家' + side) : (this.mode === 'online' ? (this.onlineSide === side ? '你' : '对方') : (this.humanSide === side ? '你' : 'AI')));
+      const modeRole = this.mode === 'pvp' ? ('玩家' + side) : ((this.mode === 'online' || this.mode === 'timedpvp') ? (((this.mode === 'timedpvp' ? this.timedSide : this.onlineSide) === side) ? '你' : '对方') : (this.humanSide === side ? '你' : 'AI'));
       const inputs = st.scoreInputs || ['', '', ''];
       let html = '<div class="builder-head">' +
         '<div><strong>' + side + ' · ' + modeRole + '</strong> <span class="muted">9 名已选角色：把头像拖到下方队伍，或点击头像再点击目标位置</span></div>' +
@@ -1910,11 +2712,12 @@
       const a = this.manualResults.A, b = this.manualResults.B;
       const complete = !!(a && b);
       const wp = complete ? this.currentWinProbA : null;
-      $('result-sub').textContent = (this.mode === 'pvp' ? '双人 BP 对局' : (this.mode === 'online' ? ('线上双人 BP 对局（你执掌 ' + this.onlineSide + ' 方）') : (this.mode === 'aivai' ? 'AI vs AI 对局' : ('你执掌 ' + this.humanSide)))) +
+      $('result-sub').textContent = (this.mode === 'pvp' ? '双人 BP 对局' : (this.mode === 'online' ? ('线上双人 BP 对局（你执掌 ' + this.onlineSide + ' 方）') :
+        (this.mode === 'timedpvp' ? ('线上限时 BP 对局（你执掌 ' + this.timedSide + ' 方）') : ('你执掌 ' + this.humanSide)))) +
         (complete ? (' · 模型估算胜率 A ' + (wp * 100).toFixed(1) + '%') : ' · 请先完成双方组队');
       const sideCard = function (side) {
         const mr = this.manualResults[side];
-        const role = (this.mode === 'aivai' ? 'AI' : (this.mode === 'pvp' ? ('玩家' + side) : (this.mode === 'online' ? (this.onlineSide === side ? '你' : '对方') : (this.humanSide === side ? '你' : 'AI'))));
+        const role = (this.mode === 'pvp' ? ('玩家' + side) : ((this.mode === 'online' || this.mode === 'timedpvp') ? (((this.mode === 'timedpvp' ? this.timedSide : this.onlineSide) === side) ? '你' : '对方') : (this.humanSide === side ? '你' : 'AI')));
         if (!mr) {
           const st = this.builders[side];
           const cnt = st.teams.map(function (t) { return t.length + '/3'; }).join(' · ');
@@ -2172,14 +2975,14 @@
         const bansA = (rec.bans && rec.bans.A || []).join('、');
         const bansB = (rec.bans && rec.bans.B || []).join('、');
         let ownerTxt, winTxt;
-        if (rec.mode === 'online') {
+        if (rec.mode === 'online' || rec.mode === 'timedpvp') {
           ownerTxt = esc(rec.playerA || '玩家A') + ' vs ' + esc(rec.playerB || '玩家B');
           winTxt = '胜者 ' + (rec.winnerSide === 'A' ? esc(rec.playerA || '玩家A') : esc(rec.playerB || '玩家B'));
         } else if (rec.mode === 'pvp') {
           ownerTxt = '双人 BP';
           winTxt = '胜者 ' + rec.winnerSide;
         } else {
-          ownerTxt = rec.humanSide ? ('你执掌 ' + rec.humanSide) : 'AI vs AI';
+          ownerTxt = rec.humanSide ? ('你执掌 ' + rec.humanSide) : '对局';
           winTxt = rec.humanSide ? (rec.winnerSide === rec.humanSide ? '你胜' : 'AI胜') : ('胜者 ' + rec.winnerSide);
         }
         const ms = rec.manualScores && (rec.manualScores.A != null || rec.manualScores.B != null)
@@ -2993,7 +3796,7 @@
           const d = new Date(rec.createdAt);
           const ds = isNaN(d.getTime()) ? rec.createdAt : d.toLocaleString('zh-CN');
           return '<label class="trusted-option"><input type="checkbox" class="trusted-pick" data-id="' + esc(rec.id) + '"' +
-            (rec.trusted ? ' checked' : '') + ' /> ' + esc(ds) + ' · ' + esc(rec.mode === 'pvp' ? '双人BP' : (rec.humanSide ? ('你' + rec.humanSide) : 'AI vs AI')) + ' · ' +
+            (rec.trusted ? ' checked' : '') + ' /> ' + esc(ds) + ' · ' + esc(rec.mode === 'online' ? '线上BP' : (rec.mode === 'timedpvp' ? '线上限时BP' : (rec.mode === 'pvp' ? '双人BP' : (rec.humanSide ? ('你' + rec.humanSide) : '对局')))) + ' · ' +
             rec.scores.A + ':' + rec.scores.B + ' · 胜者 ' + esc(rec.winnerSide) +
             (rec.scoreUploadedAt ? ' <span class="tag-uploaded">实测 ×3 学习率</span>' : '') + '</label>';
         }).join('');

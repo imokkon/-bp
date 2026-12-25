@@ -507,6 +507,520 @@ def match_cancel(mid=None, client_id=None):
         return removed
 
 
+# ---------- 限时 PVP 对战（与上面 /api/match/* 完全隔离，独立状态/锁/计时） ----------
+TIMED_MATCHES = {}
+TIMED_LOCK = threading.Lock()
+TIMED_TURN_MS = 60000  # 每步固定 60 秒
+TIMED_GRACE_MS = 1000  # 手动落子宽限：deadline + grace 内到达仍有效；自动落子在其后触发
+TIMED_TTL_SEC = 180  # 心跳掉线清理（monotonic 计时；需大于单步 60s+宽限，保证掉线方先触发自动落子）
+# data.js 中 removed 的 7 人：手动落子仍走 ROSTER_NAMES 既有校验，超时自动选择只从可用角色中挑
+TIMED_REMOVED_NAMES = {'凌阳', '釉瑚', '炽霞', '渊武', '秋水', '鉴心', '丹瑾'}
+TIMED_ACTIVE_ROSTER = tuple(sorted(ROSTER_NAMES - TIMED_REMOVED_NAMES))
+
+
+def _timed_phase(m):
+    ph = m.get('phase')
+    if ph in ('waiting', 'picking', 'playing', 'finished'):
+        return ph
+    if not m.get('players', {}).get('B'):
+        return 'waiting'
+    if m.get('finished'):
+        return 'finished'
+    if m.get('sideOfA'):
+        return 'playing'
+    return 'picking'
+
+
+def _timed_touch_side(m, seat, now=None):
+    if now is None:
+        now = time.monotonic()
+    if seat == 'A':
+        m['lastSeenA'] = now
+    elif seat == 'B':
+        m['lastSeenB'] = now
+
+
+def _timed_touch_game_side(m, side, now=None):
+    seat = _seat_for_side(m, side)
+    if seat:
+        _timed_touch_side(m, seat, now)
+
+
+def _timed_pick_random(legal):
+    """超时自动动作的随机选择（独立函数便于测试 monkeypatch）。"""
+    return secrets.choice(legal)
+
+
+def _timed_new_timer(m, now):
+    """为当前步创建全新的计时器（seq 递增，旧计时器立即作废）。"""
+    m['timerSeq'] = int(m.get('timerSeq') or 0) + 1
+    m['timer'] = {
+        'seq': m['timerSeq'],
+        'stepIndex': len(m['moves']),
+        'deadline': now + TIMED_TURN_MS / 1000.0,
+        'durationMs': TIMED_TURN_MS,
+        'graceMs': TIMED_GRACE_MS,
+    }
+
+
+def _timed_timer_public(t, now):
+    if not t:
+        return None
+    rem = (t['deadline'] - now) * 1000.0
+    remaining = int(round(rem))
+    if remaining < 0:
+        remaining = 0
+    return {
+        'seq': t['seq'],
+        'stepIndex': t['stepIndex'],
+        'durationMs': t.get('durationMs', TIMED_TURN_MS),
+        'remainingMs': remaining,
+        'graceMs': t.get('graceMs', TIMED_GRACE_MS),
+    }
+
+
+def _timed_public_locked(m, viewer_client_id=None, now=None):
+    if now is None:
+        now = time.monotonic()
+    phase = _timed_phase(m)
+    t = m.get('timer')
+    # 已结束/未在 playing 时不暴露计时器
+    timer = _timed_timer_public(t, now) if (phase == 'playing' and not m.get('finished') and t) else None
+    out = {
+        'id': m['id'],
+        'phase': phase,
+        'players': m['players'], 'moves': m['moves'], 'used': m['used'],
+        'finished': m['finished'], 'winner': m['winner'],
+        'createdAt': m['createdAt'], 'updatedAt': m['updatedAt'],
+        'stepIndex': len(m['moves']),
+        'profileA': get_user(m.get('clientA')),
+        'profileB': get_user(m.get('clientB')),
+        'prefA': m.get('prefA'), 'prefB': m.get('prefB'),
+        'diceA': m.get('diceA'), 'diceB': m.get('diceB'),
+        'sideOfA': m.get('sideOfA'), 'sideOfB': m.get('sideOfB'),
+        'timer': timer,
+    }
+    if viewer_client_id:
+        if m.get('clientA') == viewer_client_id:
+            out['seat'] = 'A'
+            out['side'] = m.get('sideOfA') or 'A'
+        elif m.get('clientB') == viewer_client_id:
+            out['seat'] = 'B'
+            out['side'] = m.get('sideOfB') or 'B'
+    return out
+
+
+def timed_public(m, viewer_client_id=None):
+    with TIMED_LOCK:
+        return _timed_public_locked(m, viewer_client_id)
+
+
+def _timed_legal_for_auto(m):
+    used = set(m.get('used') or [])
+    return [n for n in TIMED_ACTIVE_ROSTER if n not in used]
+
+
+def _timed_apply_auto_move_locked(m, expected_seq, now):
+    """执行一步超时自动落子。仅当计时器 seq 仍匹配（未被撤回/重开/新步作废）时生效。"""
+    t = m.get('timer')
+    if not t or t.get('seq') != expected_seq:
+        return False
+    if m.get('finished') or _timed_phase(m) != 'playing':
+        return False
+    idx = len(m['moves'])
+    if t.get('stepIndex') != idx or idx >= len(DRAFT_STEPS):
+        m['timer'] = None
+        return False
+    side, action = DRAFT_STEPS[idx]
+    legal = _timed_legal_for_auto(m)
+    if not legal:
+        m['timer'] = None
+        return False
+    name = _timed_pick_random(legal)
+    if not isinstance(name, str) or name not in TIMED_ACTIVE_ROSTER or name in m['used']:
+        # 防御：monkeypatch/异常返回值不合法时退化为首个可用合法角色
+        name = legal[0]
+    m['moves'].append({
+        'step': idx, 'side': side, 'action': action, 'name': name,
+        'auto': True, 'timeout': True,
+    })
+    m['used'].append(name)
+    m['updatedAt'] = _now_ms()
+    if len(m['moves']) >= len(DRAFT_STEPS):
+        m['finished'] = True
+        m['phase'] = 'finished'
+        m['timer'] = None
+    else:
+        _timed_new_timer(m, now)
+    # 注意：超时自动落子不代表该玩家在线，绝不能刷新 lastSeen（否则 TTL 掉线清理永远不生效）
+    return True
+
+
+def _timed_apply_due_locked(m, now):
+    """把已超过 deadline + grace 的当前步自动落子（可能连续推进多步，但每步都会新建完整计时）。"""
+    changed = False
+    for _ in range(len(DRAFT_STEPS) + 1):
+        t = m.get('timer')
+        if not t or m.get('finished') or _timed_phase(m) != 'playing':
+            break
+        if now <= t['deadline'] + t.get('graceMs', TIMED_GRACE_MS) / 1000.0:
+            break
+        if not _timed_apply_auto_move_locked(m, t['seq'], now):
+            break
+        changed = True
+    return changed
+
+
+def _timed_cleanup_locked(now):
+    dead = []
+    ttl = TIMED_TTL_SEC
+    for k, m in TIMED_MATCHES.items():
+        if not m['players'].get('B'):
+            if now - m.get('lastSeenA', now) > ttl:
+                dead.append(k)
+        else:
+            if now - m.get('lastSeenA', 0) > ttl or now - m.get('lastSeenB', 0) > ttl:
+                dead.append(k)
+    for k in dead:
+        TIMED_MATCHES.pop(k, None)
+    return dead
+
+
+def timed_match_resolve():
+    """后台 worker：清理掉线房间 + 推进所有到期自动落子。"""
+    with TIMED_LOCK:
+        now = time.monotonic()
+        dead = _timed_cleanup_locked(now)
+        for m in list(TIMED_MATCHES.values()):
+            try:
+                _timed_apply_due_locked(m, now)
+            except Exception:
+                pass
+        return dead
+
+
+def timed_join(client_id='', name='', avatar=''):
+    """自动匹配 / 断线重连（限时房间）。"""
+    client_id = (client_id or '').strip()
+    if client_id:
+        update_user(client_id, name, avatar)
+    timed_match_resolve()
+    with TIMED_LOCK:
+        now = time.monotonic()
+        if client_id:
+            for m in TIMED_MATCHES.values():
+                if m.get('finished'):
+                    continue
+                if m.get('clientA') == client_id:
+                    _timed_touch_side(m, 'A', now)
+                    return m, 'A'
+                if m.get('clientB') == client_id:
+                    _timed_touch_side(m, 'B', now)
+                    return m, 'B'
+        waiting = next((m for m in TIMED_MATCHES.values() if not m['players']['B'] and not m['finished']), None)
+        if waiting:
+            if client_id and client_id == waiting.get('clientA'):
+                raise ValueError('不能和自己对战')
+            waiting['players']['B'] = True
+            waiting['clientB'] = client_id
+            waiting['phase'] = 'picking'
+            waiting['prefA'] = None
+            waiting['prefB'] = None
+            waiting['diceA'] = None
+            waiting['diceB'] = None
+            waiting['sideOfA'] = None
+            waiting['sideOfB'] = None
+            waiting['updatedAt'] = _now_ms()
+            _timed_touch_side(waiting, 'B', now)
+            return waiting, 'B'
+        mid = uuid.uuid4().hex[:12]
+        now_ms = _now_ms()
+        m = {
+            'id': mid,
+            'players': {'A': True, 'B': False},
+            'clientA': client_id,
+            'clientB': None,
+            'moves': [], 'used': [],
+            'finished': False, 'winner': None,
+            'phase': 'waiting',
+            'prefA': None, 'prefB': None, 'diceA': None, 'diceB': None,
+            'sideOfA': None, 'sideOfB': None,
+            'createdAt': now_ms, 'updatedAt': now_ms,
+            'lastSeenA': now, 'lastSeenB': 0,
+            'timer': None, 'timerSeq': 0, 'scored': False,
+        }
+        TIMED_MATCHES[mid] = m
+        return m, 'A'
+
+
+def timed_get(mid, side='', client_id=''):
+    """轮询 + 心跳；返回 public state（含相对剩余时间）。房间不存在返回 None。"""
+    with TIMED_LOCK:
+        m = TIMED_MATCHES.get(mid)
+        if not m:
+            return None
+        now = time.monotonic()
+        cid = (client_id or '').strip()
+        side = (side or '').strip().upper()
+        if cid:
+            if m.get('clientA') == cid:
+                side = 'A'
+            elif m.get('clientB') == cid:
+                side = 'B'
+        _timed_touch_side(m, side, now)
+        _timed_apply_due_locked(m, now)
+        return _timed_public_locked(m, cid or None, now)
+
+
+def timed_pref(mid, seat, pref):
+    seat = (seat or '').strip().upper()
+    pref = (pref or '').strip().lower()
+    if seat not in ('A', 'B'):
+        raise ValueError('seat 必须是 A 或 B')
+    if pref not in ('first', 'second'):
+        raise ValueError('pref 必须是 first 或 second')
+    with TIMED_LOCK:
+        m = TIMED_MATCHES.get(mid)
+        if not m:
+            raise ValueError('对局不存在')
+        if not m['players'].get('B'):
+            raise ValueError('对手尚未加入，无法选边')
+        phase = _timed_phase(m)
+        key = 'pref' + seat
+        if phase in ('playing', 'finished'):
+            if m.get(key) == pref:
+                return m
+            raise ValueError('选边已结束，无法修改')
+        if phase != 'picking':
+            raise ValueError('当前不在选边阶段')
+        if m.get(key) and m.get(key) != pref:
+            raise ValueError('已提交选边，不能修改')
+        now = time.monotonic()
+        m[key] = pref
+        _timed_touch_side(m, seat, now)
+        m['updatedAt'] = _now_ms()
+        if m.get('prefA') and m.get('prefB'):
+            pa, pb = m.get('prefA'), m.get('prefB')
+            if pa != pb:
+                m['sideOfA'] = 'A' if pa == 'first' else 'B'
+                m['sideOfB'] = 'A' if pb == 'first' else 'B'
+            else:
+                while True:
+                    da = secrets.randbelow(100) + 1
+                    db = secrets.randbelow(100) + 1
+                    if da != db:
+                        break
+                m['diceA'] = da
+                m['diceB'] = db
+                if da > db:
+                    m['sideOfA'] = 'B'
+                    m['sideOfB'] = 'A'
+                else:
+                    m['sideOfA'] = 'A'
+                    m['sideOfB'] = 'B'
+            m['phase'] = 'playing'
+            m['finished'] = False
+            m['winner'] = None
+            m['updatedAt'] = _now_ms()
+            _timed_new_timer(m, now)  # 进入 playing 立即为第 0 步起表
+    return m
+
+
+def timed_move(mid, side, name, step_index=None):
+    name = name.strip() if isinstance(name, str) else name
+    with TIMED_LOCK:
+        m = TIMED_MATCHES.get(mid)
+        if not m:
+            raise ValueError('对局不存在')
+        if m['finished']:
+            last = m['moves'][-1] if m['moves'] else None
+            if last and last.get('auto'):
+                raise ValueError('已超时，系统已自动落子并进入下一步，对局已结束，请刷新')
+            raise ValueError('对局已结束')
+        phase = _timed_phase(m)
+        if phase == 'picking':
+            raise ValueError('选边尚未完成')
+        if phase != 'playing':
+            raise ValueError('当前不在禁选阶段')
+        if side not in ('A', 'B'):
+            raise ValueError('side 必须是 A 或 B')
+        now = time.monotonic()
+        # 先让超时自动落子生效；若本次请求触发了自动落子，则拒绝该过期手动请求
+        if _timed_apply_due_locked(m, now):
+            if m['finished']:
+                raise ValueError('已超时，系统已自动落子并进入下一步，对局已结束，请刷新')
+            raise ValueError('已超时，系统已自动落子并进入下一步，请刷新')
+        idx = len(m['moves'])
+        if idx >= len(DRAFT_STEPS):
+            raise ValueError('对局已结束')
+        exp_side, exp_action = DRAFT_STEPS[idx]
+        if side != exp_side:
+            raise ValueError('还没轮到你（若已超时系统会自动落子并进入下一步，请刷新）')
+        if step_index is not None:
+            try:
+                si = int(step_index)
+            except Exception:
+                si = -1
+            if si != idx:
+                raise ValueError('对局已进入下一步，请刷新')
+        elif (idx > 0 and DRAFT_STEPS[idx - 1][0] == side and m['moves'] and m['moves'][-1].get('auto')):
+            # 同一方连续两步且上一步是超时自动落子时，不带 stepIndex 的迟到请求无法区分是上一步还是当前步，强制拒绝
+            raise ValueError('缺少 stepIndex，请刷新后重试')
+        if not name:
+            raise ValueError('角色名为空')
+        if not isinstance(name, str) or name not in ROSTER_NAMES:
+            raise ValueError('角色不存在')
+        if name in m['used']:
+            if any(mv.get('timeout') and mv.get('name') == name for mv in m['moves']):
+                raise ValueError('已超时，系统已自动落子并进入下一步，请刷新')
+            raise ValueError('该角色已被禁选')
+        t = m.get('timer')
+        if not t or t.get('stepIndex') != idx:
+            raise ValueError('计时器已失效，请刷新')
+        # 此时 now <= deadline + grace（否则上面 _timed_apply_due_locked 已处理）
+        m['moves'].append({'step': idx, 'side': side, 'action': exp_action, 'name': name})
+        m['used'].append(name)
+        _timed_touch_game_side(m, side, now)
+        m['updatedAt'] = _now_ms()
+        if len(m['moves']) >= len(DRAFT_STEPS):
+            m['finished'] = True
+            m['phase'] = 'finished'
+            m['timer'] = None
+        else:
+            _timed_new_timer(m, now)
+    return m
+
+
+def timed_undo(mid, side):
+    with TIMED_LOCK:
+        m = TIMED_MATCHES.get(mid)
+        if not m:
+            raise ValueError('对局不存在')
+        if m.get('scored'):
+            raise ValueError('对局已结算，无法撤回')
+        if _timed_phase(m) == 'picking':
+            raise ValueError('选边阶段无法撤回')
+        if not m['moves']:
+            raise ValueError('没有可撤回的')
+        now = time.monotonic()
+        # 卡点撤回不能逃掉超时：先结算已到期的自动落子，再执行撤回
+        _timed_apply_due_locked(m, now)
+        t = m.get('timer')
+        if t and now > t['deadline']:
+            raise ValueError('已超时，等待系统自动落子，无法撤回')
+        idx = -1
+        for i in range(len(m['moves']) - 1, -1, -1):
+            if m['moves'][i]['side'] == side:
+                idx = i
+                break
+        if idx < 0:
+            raise ValueError('你还没有落子，无法撤回')
+        # 超时自动落子不可通过撤回抹掉（否则选手可等到超时自动随机后再撤回重选）
+        if any(mv.get('auto') or mv.get('timeout') for mv in m['moves'][idx:]):
+            raise ValueError('超时自动落子不可撤回')
+        m['moves'] = m['moves'][:idx]
+        m['used'] = [mv['name'] for mv in m['moves']]
+        m['finished'] = False
+        m['winner'] = None
+        m['phase'] = 'playing'
+        m['updatedAt'] = _now_ms()
+        _timed_touch_game_side(m, side, now)
+        _timed_new_timer(m, now)  # 回到的当前步给完整 60 秒（新 seq 作废旧 timer）
+    return m
+
+
+def timed_restart(mid, side):
+    with TIMED_LOCK:
+        m = TIMED_MATCHES.get(mid)
+        if not m:
+            raise ValueError('对局不存在')
+        if m.get('scored'):
+            raise ValueError('对局已结算，无法重开')
+        if _timed_phase(m) == 'picking':
+            raise ValueError('选边阶段无法重开')
+        now = time.monotonic()
+        _timed_apply_due_locked(m, now)
+        t = m.get('timer')
+        if t and now > t['deadline']:
+            raise ValueError('已超时，等待系统自动落子，无法重开')
+        if any(mv.get('auto') or mv.get('timeout') for mv in m['moves']):
+            raise ValueError('已有超时自动落子，无法重开')
+        m['moves'] = []
+        m['used'] = []
+        m['finished'] = False
+        m['winner'] = None
+        m['phase'] = 'playing'
+        m['updatedAt'] = _now_ms()
+        _timed_touch_game_side(m, side, now)
+        _timed_new_timer(m, now)
+    return m
+
+
+def timed_finish(mid, winner_side):
+    if winner_side not in ('A', 'B'):
+        raise ValueError('winner 必须是 A 或 B')
+    with TIMED_LOCK:
+        m = TIMED_MATCHES.get(mid)
+        if not m:
+            raise ValueError('对局不存在')
+        if not m['players'].get('B'):
+            raise ValueError('对手尚未加入，无法结算')
+        now = time.monotonic()
+        _timed_apply_due_locked(m, now)
+        if len(m['moves']) < len(DRAFT_STEPS):
+            raise ValueError('对局尚未结束，无法结算')
+        if m.get('scored'):
+            if m.get('winner') == winner_side:
+                return m
+            raise ValueError('已结算过')
+        m['finished'] = True
+        m['winner'] = winner_side
+        m['scored'] = True
+        m['phase'] = 'finished'
+        m['timer'] = None
+        m['updatedAt'] = _now_ms()
+        wa = m.get('clientA')
+        wb = m.get('clientB')
+        side_a = m.get('sideOfA')
+        side_b = m.get('sideOfB')
+    win_cid = wa if side_a == winner_side else (wb if side_b == winner_side else None)
+    lose_cid = wb if win_cid == wa else wa
+    if win_cid:
+        record_result(win_cid, lose_cid)
+    return m
+
+
+def timed_close(mid):
+    with TIMED_LOCK:
+        return TIMED_MATCHES.pop(mid, None)
+
+
+def timed_cancel(mid=None, client_id=None):
+    mid = (mid or '').strip()
+    client_id = (client_id or '').strip()
+    with TIMED_LOCK:
+        if mid:
+            m = TIMED_MATCHES.get(mid)
+            if not m:
+                return False
+            if m.get('finished') or _timed_phase(m) in ('playing', 'finished'):
+                return False
+            if client_id and client_id not in (m.get('clientA'), m.get('clientB')):
+                return False
+            TIMED_MATCHES.pop(mid, None)
+            return True
+        if not client_id:
+            return False
+        removed = False
+        targets = [k for k, m in TIMED_MATCHES.items()
+                   if not m.get('finished') and _timed_phase(m) in ('waiting', 'picking')
+                   and client_id in (m.get('clientA'), m.get('clientB'))]
+        for k in targets:
+            TIMED_MATCHES.pop(k, None)
+            removed = True
+        return removed
+
+
 PORT = int(os.environ.get('BP_PORT', '18080'))
 HEADER = ['key', 'members', 'dps', 'score', 'source', 'updatedAt']
 
@@ -745,9 +1259,25 @@ class H(BaseHTTPRequestHandler):
                 self._send(200, json.dumps(match_public(m, cid or None), ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
             else:
                 self._send(404, b'not found')
+        elif path.startswith('/api/timed/'):
+            mid = path[len('/api/timed/'):]
+            if not mid or '/' in mid:
+                self._send(404, b'not found')
+                return
+            qs = parse_qs(self.path.split('?', 1)[1]) if '?' in self.path else {}
+            side = (qs.get('side') or [''])[0]
+            cid = (qs.get('clientId') or [''])[0]
+            pub = timed_get(mid, side, cid)
+            if pub is not None:
+                self._send(200, json.dumps(pub, ensure_ascii=False).encode('utf-8'), 'application/json; charset=utf-8')
+            else:
+                self._send(404, b'not found')
         else: self._send(404, b'not found')
     def do_POST(self):
         path = self.path.split('?')[0]
+        if path.startswith('/api/timed/'):
+            self._handle_timed_post(path)
+            return
         if path == '/api/match/join':
             try:
                 n = int(self.headers.get('Content-Length') or '0')
@@ -906,6 +1436,76 @@ class H(BaseHTTPRequestHandler):
             self._send(200, snapshot, 'text/csv; charset=utf-8')
         except Exception as e:
             self._send(500, ('error: ' + str(e)).encode('utf-8'))
+    def _timed_read_json(self):
+        n = int(self.headers.get('Content-Length') or '0')
+        text = self.rfile.read(n).decode('utf-8-sig', 'ignore')
+        payload = json.loads(text or '{}')
+        if not isinstance(payload, dict):
+            raise ValueError('payload must be object')
+        return payload
+
+    def _handle_timed_post(self, path):
+        json_ctype = 'application/json; charset=utf-8'
+        def send_json(obj):
+            self._send(200, json.dumps(obj, ensure_ascii=False).encode('utf-8'), json_ctype)
+        if path == '/api/timed/join':
+            try:
+                payload = self._timed_read_json()
+                m, seat = timed_join(payload.get('clientId'), payload.get('name'), payload.get('avatar'))
+                out = timed_public(m, payload.get('clientId'))
+                out['seat'] = seat
+                if not out.get('side'):
+                    out['side'] = seat
+                send_json(out)
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
+        if path == '/api/timed/cancel':
+            try:
+                payload = self._timed_read_json()
+                cancelled = timed_cancel(payload.get('id'), payload.get('clientId'))
+                send_json({'cancelled': bool(cancelled)})
+            except Exception as e:
+                self._send(400, ('error: ' + str(e)).encode('utf-8'))
+            return
+        action = None
+        for suffix in ('/pref', '/move', '/undo', '/restart', '/finish', '/close'):
+            if path.endswith(suffix):
+                action = suffix[1:]
+                mid = path[len('/api/timed/'):-len(suffix)]
+                break
+        if action is None or not mid or '/' in mid:
+            # 与现有未知 POST 路径一致：先读完 body 再 404，避免 keep-alive 残留
+            try:
+                n = int(self.headers.get('Content-Length') or '0')
+                if n > 0:
+                    self.rfile.read(n)
+            except Exception:
+                pass
+            self._send(404, b'not found')
+            return
+        try:
+            payload = self._timed_read_json()
+            if action == 'pref':
+                m = timed_pref(mid, payload.get('seat'), payload.get('pref'))
+                send_json(timed_public(m))
+            elif action == 'move':
+                m = timed_move(mid, payload.get('side'), payload.get('name'), payload.get('stepIndex'))
+                send_json(timed_public(m))
+            elif action == 'undo':
+                m = timed_undo(mid, payload.get('side'))
+                send_json(timed_public(m))
+            elif action == 'restart':
+                m = timed_restart(mid, payload.get('side'))
+                send_json(timed_public(m))
+            elif action == 'finish':
+                m = timed_finish(mid, payload.get('winner'))
+                send_json(timed_public(m))
+            elif action == 'close':
+                timed_close(mid)
+                send_json({'closed': True})
+        except Exception as e:
+            self._send(400, ('error: ' + str(e)).encode('utf-8'))
     def log_message(self, *a): pass
 
 if __name__ == '__main__':
@@ -920,6 +1520,16 @@ if __name__ == '__main__':
             time.sleep(10)
 
     threading.Thread(target=_cleanup_loop, daemon=True).start()
+
+    def _timed_worker_loop():
+        while True:
+            try:
+                timed_match_resolve()
+            except Exception:
+                pass
+            time.sleep(0.05)  # 50~100ms 扫描，兜底超时自动落子 + 掉线清理
+
+    threading.Thread(target=_timed_worker_loop, daemon=True).start()
     print('serving on 0.0.0.0:%d, data=%s' % (PORT, CSV_PATH))
 
     class BPServer(ThreadingHTTPServer):

@@ -158,6 +158,21 @@ function playPlannedPvp(ctx) {
   assert.strictEqual(ctx.App.draft.finished, true, 'planned pvp should finish');
 }
 
+// 快速完成一局练习模式（26 步全手动，无 AI 等待），用于需要一条可保存记录的测试
+function playQuickPvp(ctx) {
+  setMode(ctx, 'pvp');
+  ctx.document.getElementById('btn-start').click();
+  assert.strictEqual(ctx.App.mode, 'pvp');
+  let guard = 0;
+  while (!ctx.App.draft.finished && guard < 40) {
+    guard++;
+    const nm = ctx.App.draft.legalMoves()[0];
+    assert.ok(nm, 'quick pvp legal move should exist');
+    assert.strictEqual(ctx.App.humanMove(nm), true, 'quick pvp move rejected: ' + nm);
+  }
+  assert.strictEqual(ctx.App.draft.finished, true, 'quick pvp should finish');
+}
+
 function setTeamScore(ctx, side, idx, val) {
   const inp = ctx.document.querySelector('#builder-' + side + ' .team-score-input[data-tidx="' + idx + '"]');
   assert.ok(inp, 'team score input missing: ' + side + ' T' + (idx + 1));
@@ -289,7 +304,7 @@ test('初始化：默认界面、4 种模式、6 个标签页、共享文档/人
   assertNoErrors(ctx);
   // 版本文件与前端版本一致
   const versionFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
-  assert.strictEqual(versionFile.version, '0.16');
+  assert.strictEqual(versionFile.version, '0.17');
   // 启动时的自动云拉取/版本检测走离线 mock，被拦截且不影响界面
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/team_scores.csv') !== -1; }), 'cloud pull should be attempted at init');
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/version.json') !== -1; }), 'update check should be attempted at init');
@@ -309,12 +324,17 @@ test('初始化：默认界面、4 种模式、6 个标签页、共享文档/人
   assert.ok(brandIcon && brandIcon.getAttribute('src') === 'assets/catgirl1.png');
   const iconFile = path.join(ROOT, 'assets', 'catgirl1.png');
   assert.ok(fs.existsSync(iconFile) && fs.statSync(iconFile).size > 10000);
-  // 4 种模式与默认侧栏
+  // 4 种模式与默认侧栏（PVE / 练习模式 / PVP / PVP 计时版，不含 aivai）
   const modeValues = Array.from(doc.querySelectorAll('input[name="play-mode"]')).map(function (r) { return r.value; });
-  assert.deepStrictEqual(modeValues, ['human', 'aivai', 'pvp', 'online']);
+  assert.deepStrictEqual(modeValues, ['human', 'pvp', 'online', 'timedpvp']);
+  assert.strictEqual(doc.querySelector('input[name="play-mode"][value="aivai"]'), null, 'aivai mode should be removed');
+  const modeCards = Array.from(doc.querySelectorAll('#mode-choice .radio-card')).map(function (c) { return c.textContent; });
+  assert.ok(/PVE/.test(modeCards[0]) && /练习模式/.test(modeCards[1]) && /PVP/.test(modeCards[2]) && /PVP（计时版）/.test(modeCards[3]), modeCards.join(' | '));
+  assert.ok(/60 秒/.test(modeCards[3]) && /超时自动随机/.test(modeCards[3]), 'timedpvp card should state 60s limit and auto-random');
   assert.strictEqual(doc.querySelector('input[name="play-mode"][value="human"]').checked, true);
   assert.notStrictEqual(doc.getElementById('side-choice').style.display, 'none');
   assert.strictEqual(doc.getElementById('online-choice').hidden, true);
+  assert.strictEqual(doc.getElementById('timed-choice').hidden, true);
   assert.strictEqual(doc.getElementById('btn-cancel-match').hidden, true);
   assert.strictEqual(doc.getElementById('btn-start').textContent, '开始 BP');
   // 未开局不渲染角色池
@@ -330,6 +350,8 @@ test('初始化：默认界面、4 种模式、6 个标签页、共享文档/人
   // 规则/说明文本（4 禁 9 选、26 步蛇形、BOSS 与环境说明）
   const helpText = doc.getElementById('tab-help').textContent;
   assert.ok(/各禁 4 名、各选 9 名/.test(helpText), 'help should state 4 bans / 9 picks');
+  assert.ok(/PVE/.test(helpText) && /练习模式/.test(helpText) && /PVP（计时版）/.test(helpText), 'help should list the 4 new modes');
+  assert.ok(!/AI vs AI|aivai/i.test(helpText), 'help should not mention removed AI vs AI mode');
   assert.ok(/26 步/.test(helpText));
   assert.ok(/飞廉之猩/.test(helpText) && /矩阵奇藏/.test(helpText));
   assert.ok(doc.getElementById('tab-help').querySelectorAll('table.help-table tbody tr').length >= 5);
@@ -499,9 +521,7 @@ test('权重录入：靠谱 BP 微调、手动编辑、重置、持久化', asyn
 test('导入导出（文本）：记录、权重、人工队分数、黑名单、举报在新实例完整还原', async () => {
   const ctx = createApp();
   const App = ctx.App, doc = ctx.document;
-  setMode(ctx, 'aivai');
-  doc.getElementById('btn-start').click();
-  assert.strictEqual(App.draft.finished, true);
+  playQuickPvp(ctx);
   doc.getElementById('record-note').value = '文本导出测试';
   doc.getElementById('btn-save-record').click();
   assert.strictEqual(App.storage.loadRecords().length, 1);
@@ -691,7 +711,7 @@ test('BP 阶段提示：BAN 红色框/大头像、PICK 绿色框、棋盘 BAN(4)
   assertNoErrors(ctx);
 });
 
-test('撤回与重开：人机撤回、双人撤回一步、重开确认、AI 对局禁用撤回', async () => {
+test('撤回与重开：人机撤回、双人撤回一步、重开确认', async () => {
   const ctx = createApp();
   const App = ctx.App, doc = ctx.document, win = ctx.window;
   startHuman(ctx, 'A');
@@ -763,58 +783,74 @@ test('撤回与重开：人机撤回、双人撤回一步、重开确认、AI �
   assert.strictEqual(confirms.length, 2);
   assert.strictEqual(App.mode, 'pvp');
   assert.strictEqual(App.draft.history.length, 0);
-  // AI vs AI：自动完成，不支持撤回
+  // 切回 PVE 再开局：仍是人机模式
   App.showSetup();
-  setMode(ctx, 'aivai');
+  setMode(ctx, 'human');
   doc.getElementById('btn-start').click();
-  assert.strictEqual(App.draft.finished, true);
-  assert.strictEqual(App.undoLastMove(), false, 'aivai should not allow undo');
-  assert.strictEqual(App.draft.finished, true);
+  assert.strictEqual(App.mode, 'human');
+  assert.strictEqual(App.humanSide, 'A');
   assertNoErrors(ctx);
 });
 
-test('AI vs AI 模式：双方自动禁选、自动出结果并可保存记录、录入权重', async () => {
+test('模式入口：PVE / 练习模式 / PVP / PVP（计时版）切换文案与 timedpvp 独立入口', async () => {
   const ctx = createApp();
   const App = ctx.App, doc = ctx.document;
-  setMode(ctx, 'aivai');
+  // PVE 默认：侧栏选边可见
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始 BP');
+  assert.notStrictEqual(doc.getElementById('side-choice').style.display, 'none');
+  assert.strictEqual(doc.getElementById('online-choice').hidden, true);
+  assert.strictEqual(doc.getElementById('timed-choice').hidden, true);
+  // 练习模式：隐藏选边，显示双人按钮文案
+  setMode(ctx, 'pvp');
+  assert.strictEqual(doc.getElementById('side-choice').style.display, 'none');
+  assert.strictEqual(doc.getElementById('online-choice').hidden, true);
+  assert.strictEqual(doc.getElementById('timed-choice').hidden, true);
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始双人 BP');
+  // PVP：显示线上匹配提示，旧按钮文案不变
+  setMode(ctx, 'online');
+  assert.strictEqual(doc.getElementById('side-choice').style.display, 'none');
+  assert.strictEqual(doc.getElementById('online-choice').hidden, false);
+  assert.strictEqual(doc.getElementById('timed-choice').hidden, true);
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始线上对战');
+  // PVP（计时版）：显示限时区与按钮文案；点击走独立 /api/timed/join，不进入旧 PVP 流程
+  const callsBefore = ctx.networkCalls.length;
+  setMode(ctx, 'timedpvp');
+  assert.strictEqual(doc.getElementById('side-choice').style.display, 'none');
+  assert.strictEqual(doc.getElementById('online-choice').hidden, true);
+  assert.strictEqual(doc.getElementById('timed-choice').hidden, false);
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始限时 PVP');
+  assert.strictEqual(doc.getElementById('btn-start').disabled, false);
+  assert.ok(doc.getElementById('timed-status').textContent.length > 0);
+  assert.strictEqual(doc.getElementById('timed-timer').hidden, true, 'timed timer hidden outside playing');
   doc.getElementById('btn-start').click();
-  assert.strictEqual(App.mode, 'aivai');
-  assert.strictEqual(App.humanSide, null);
-  assert.strictEqual(App.draft.finished, true);
-  assert.strictEqual(App.draft.history.length, 26);
-  assert.strictEqual(App.draft.picks.A.length, 9);
-  assert.strictEqual(App.draft.picks.B.length, 9);
-  assert.strictEqual(App.draft.bans.A.length, 4);
-  assert.strictEqual(App.draft.bans.B.length, 4);
-  assert.strictEqual(doc.getElementById('result-panel').hidden, false);
-  assert.ok(doc.getElementById('result-sub').textContent.indexOf('AI vs AI') !== -1);
-  const bansText = doc.getElementById('result-bans').textContent;
-  App.draft.bans.A.concat(App.draft.bans.B).forEach(function (n) { assert.ok(bansText.indexOf(n) !== -1, 'bans should be shown: ' + n); });
-  assert.ok(doc.querySelectorAll('#result-teams .build-char').length >= 18);
-  // 人类接口在 AI vs AI 模式下不可操作
-  assert.strictEqual(App.humanMove(App.draft.legalMoves()[0]), false);
-  // 保存记录（默认自动组队可直接保存）
-  doc.getElementById('record-note').value = 'AI 对局记录';
-  doc.getElementById('btn-save-record').click();
-  const rec = App.storage.loadRecords()[0];
-  assert.ok(rec && rec.humanSide === null && rec.picks.A.length === 9 && rec.picks.B.length === 9);
-  // 记录页正常显示
-  doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
-  assert.ok(/AI vs AI/.test(doc.getElementById('records-list').textContent));
-  // 权重录入正常（胜者使用 record.winnerSide，不依赖 humanSide）
-  doc.querySelector('#main-tabs .tab-btn[data-tab="weights"]').click();
-  assert.strictEqual(doc.querySelectorAll('.trusted-pick').length, 1);
-  doc.querySelector('.trusted-pick').checked = true;
-  doc.getElementById('btn-apply-trusted').click();
-  assert.ok(Object.keys(App.storage.loadOverrides()).length > 0);
+  await tick(20);
+  assert.strictEqual(App.mode, 'human', 'timedpvp offline join failure should not enter a draft game');
+  assert.strictEqual(App.draft, null);
+  assert.strictEqual(App.onlineMatch, null);
+  assert.strictEqual(App.timedMatch, null);
+  assert.strictEqual(doc.getElementById('setup-panel').hidden, false);
+  assert.strictEqual(doc.getElementById('draft-panel').hidden, true);
+  assert.ok(/加入失败/.test(doc.getElementById('timed-status').textContent), doc.getElementById('timed-status').textContent);
+  const newCalls = ctx.networkCalls.slice(callsBefore);
+  assert.strictEqual(newCalls.length, 1, 'timedpvp should trigger exactly one limited-match join request');
+  assert.ok(newCalls[0].indexOf('/api/timed/join') !== -1, newCalls[0]);
+  assert.ok(newCalls[0].indexOf('/api/match/') === -1, 'timedpvp must not touch old /api/match');
+  assert.strictEqual(doc.getElementById('btn-start').disabled, false);
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始限时 PVP');
+  assert.strictEqual(doc.getElementById('timed-timer').hidden, true);
+  // 切回 PVE 恢复正常
+  setMode(ctx, 'human');
+  assert.strictEqual(doc.getElementById('btn-start').textContent, '开始 BP');
+  assert.strictEqual(doc.getElementById('side-choice').style.display, '');
+  assert.strictEqual(doc.getElementById('online-choice').hidden, true);
+  assert.strictEqual(doc.getElementById('timed-choice').hidden, true);
   assertNoErrors(ctx);
 });
 
 test('导入导出 UI：下载触发、文件导入(FileReader)、非法内容提示、重复导入与完整还原', async () => {
   const ctx = createApp();
   const App = ctx.App, doc = ctx.document;
-  setMode(ctx, 'aivai');
-  doc.getElementById('btn-start').click();
+  playQuickPvp(ctx);
   doc.getElementById('record-note').value = '导出测试备注';
   doc.getElementById('btn-save-record').click();
   assert.strictEqual(App.storage.loadRecords().length, 1);
@@ -885,7 +921,7 @@ test('导入导出 UI：下载触发、文件导入(FileReader)、非法内容�
   assertNoErrors(ctx2);
 });
 
-test('AI 胜率前五选：人机每步与 AI vs AI 全程都展示前五名及胜率，结果页可查看每步记录', async () => {
+test('AI 胜率前五选：人机每步都展示前五名及胜率，结果页可查看每步记录', async () => {
   const ctx = createApp();
   const App = ctx.App, doc = ctx.document;
   startHuman(ctx, 'A');
@@ -929,14 +965,6 @@ test('AI 胜率前五选：人机每步与 AI vs AI 全程都展示前五名及�
   const resLines = doc.querySelectorAll('#result-top5-list .rt5-line');
   assert.strictEqual(resLines.length, 26, 'result top5 list should have 26 steps, got ' + resLines.length);
   assert.ok(/\d+\.\d+%/.test(resLines[0].textContent));
-  // AI vs AI：结果页同样展示 26 步前五
-  doc.getElementById('btn-new-game').click();
-  setMode(ctx, 'aivai');
-  doc.getElementById('btn-start').click();
-  assert.strictEqual(App.draft.finished, true);
-  await tick(20);
-  assert.strictEqual(doc.querySelectorAll('#result-top5-list .rt5-line').length, 26);
-  assert.ok(/AI前五：/.test(doc.getElementById('draft-log').textContent));
   assertNoErrors(ctx);
 });
 

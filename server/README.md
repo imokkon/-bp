@@ -40,7 +40,7 @@ WantedBy=multi-user.target
 ```
 team_scores_server.py    服务端程序
 bp.zip                   热更新包（与仓库里的 猫娘bp.zip 一致）
-version.json             最新版本号（格式 {"version":"0.16"}）
+version.json             最新版本号（格式 {"version":"0.17"}）
 data/team_scores.csv     队伍实测分数
 data/bp_records.json     BP 记录
 data/team_blacklist.json 队伍黑名单
@@ -129,6 +129,26 @@ ssh -i "$SSH_KEY" "$SSH_USER@$SERVER_HOST" 'sudo journalctl -u your-service -n 1
 | `POST /api/match/{id}/close` | 强制关闭本局，双方都退出 |
 
 掉线判定：选边/对局中任一方超过 60 秒没有心跳（轮询）就自动清理房间。
+
+### 限时 PVP（`/api/timed/*`，与旧 PVP 完全隔离）
+
+独立的 `TIMED_MATCHES` / `TIMED_LOCK` / 后台 50ms worker；旧 `/api/match/*` 逻辑与状态不受影响。
+
+| 接口 | 说明 |
+|---|---|
+| `POST /api/timed/join` | 同旧 join 自动匹配，返回 `seat`/`side` 与 public state |
+| `POST /api/timed/cancel` | 取消等待/选边房间（playing/finished 不受理）；`{id?,clientId}` |
+| `GET /api/timed/{id}?clientId=&side=` | 轮询 + 心跳；返回含 `timer` 的 public state |
+| `POST /api/timed/{id}/pref` | 选边；双方到齐后进入 `playing` 并立即创建第 0 步 60 秒计时 |
+| `POST /api/timed/{id}/move` | 落子：`{side,name,stepIndex?}`；宽限期内手动有效，超时拒绝并自动落子；同侧连续步上一步为超时自动时强制要求 `stepIndex` |
+| `POST /api/timed/{id}/undo` | 撤回：`{side}`；成功后当前步重新获得完整 60 秒；范围包含超时自动落子或当前已过 deadline 时拒绝 |
+| `POST /api/timed/{id}/restart` | 重开：清空 moves 回到第 0 步重新 60 秒；已出现超时自动落子或当前已过 deadline 时拒绝 |
+| `POST /api/timed/{id}/finish` | 26 步后结算，幂等并映射座位记 users 胜负 |
+| `POST /api/timed/{id}/close` | 强制关闭并移除房间 |
+
+- 时间参数：每步 `TIMED_TURN_MS=60000`；手动网络宽限 `TIMED_GRACE_MS=1000`（`deadline` 前发出、宽限内到达仍有效；`deadline+grace` 后 worker 自动随机落子，moves 标 `auto:true,timeout:true`）；掉线 TTL `TIMED_TTL_SEC=180`（超时自动落子不会刷新心跳）。
+- `timer` 字段（仅 `playing` 且未结束时非 null）：`{seq, stepIndex, durationMs, remainingMs, graceMs}`；`remainingMs` 为响应时到 deadline 的剩余毫秒（不含宽限）。每次自动落子/新一步/撤回/重开都会递增 `seq` 作废旧计时。
+- 自动随机角色从当前未使用的活跃 52 人（排除移除的 7 人）中选取。
 
 ## 环境变量
 

@@ -15,7 +15,7 @@
         <img class="brand-badge brand-icon" src="assets/catgirl1.png" alt="猫娘BP图标" />
         <div>
           <h1>猫娘BP 模拟器</h1>
-          <p class="subtitle">人机对练 · 双人 BP · AI 自动模拟 · 线上对战 · 记录与权重录入</p>
+          <p class="subtitle">PVE · 练习模式 · PVP · PVP（计时版） · 记录与权重录入</p>
         </div>
       </div>
       <nav class="tabs" id="main-tabs">
@@ -60,37 +60,42 @@
     <section class="tab-panel" id="tab-draft">
       <div class="card setup-panel" id="setup-panel">
         <h2>开始新的一局</h2>
-        <div class="mode-choice" id="mode-choice" style="margin:.6rem 0">
-          <label class="radio-card" style="display:inline-flex;margin:.2rem .6rem .2rem 0">
+        <div class="mode-choice" id="mode-choice">
+          <label class="radio-card">
             <input type="radio" name="play-mode" value="human" checked />
-            <span><strong>人机对练</strong><small>你和 AI 各执一方</small></span>
+            <span><strong>PVE</strong><small>你和 AI 各执一方</small></span>
           </label>
-          <label class="radio-card" style="display:inline-flex;margin:.2rem .6rem .2rem 0">
-            <input type="radio" name="play-mode" value="aivai" />
-            <span><strong>AI vs AI（纯 AI 自动模拟）</strong><small>两边都由 AI 自动禁选并直接出结果</small></span>
-          </label>
-          <label class="radio-card" style="display:inline-flex;margin:.2rem 0">
+          <label class="radio-card">
             <input type="radio" name="play-mode" value="pvp" />
-            <span><strong>双人 BP（双方都由人选）</strong><small>同一台设备上两人轮流点击禁选，适合练习或线下对练</small></span>
+            <span><strong>练习模式</strong><small>同一台设备两人轮流禁选</small></span>
           </label>
-          <label class="radio-card" style="display:inline-flex;margin:.2rem 0">
+          <label class="radio-card">
             <input type="radio" name="play-mode" value="online" />
-            <span><strong>线上对战（自动匹配真人）</strong><small>联网自动匹配对手，匹配后双方各自选先手/后手，再在各自设备上禁选</small></span>
+            <span><strong>PVP</strong><small>联网自动匹配真人</small></span>
+          </label>
+          <label class="radio-card">
+            <input type="radio" name="play-mode" value="timedpvp" />
+            <span><strong>PVP（计时版）</strong><small>每步 60 秒限时，超时自动随机</small></span>
           </label>
         </div>
         <div class="side-choice" id="side-choice">
           <label class="radio-card">
             <input type="radio" name="human-side" value="A" checked />
-            <span><strong>我方先手（A）</strong><small>第一轮先禁先选；第二轮后禁后选</small></span>
+            <span><strong>我方先手（A）</strong><small>第一轮先禁先选</small></span>
           </label>
           <label class="radio-card">
             <input type="radio" name="human-side" value="B" />
-            <span><strong>我方后手（B）</strong><small>第一轮后禁后选；第二轮先禁先选</small></span>
+            <span><strong>我方后手（B）</strong><small>第一轮后禁后选</small></span>
           </label>
         </div>
-        <div class="online-choice" id="online-choice" hidden style="margin:.6rem 0">
-          <span class="muted" id="online-status">双方都点「开始线上对战」即可自动匹配真人对手；匹配成功后各自选先手/后手，再开始禁选。</span>
-          <button id="btn-cancel-match" class="btn" type="button" hidden style="margin-left:.5rem">取消匹配</button>
+        <div class="online-choice" id="online-choice" hidden>
+          <span class="muted" id="online-status">点「开始线上对战」自动匹配真人。</span>
+          <button id="btn-cancel-match" class="btn" type="button" hidden>取消匹配</button>
+        </div>
+        <!-- 限时 PVP 入口区：由独立 /api/timed/* 流程驱动，和旧 PVP 隔离 -->
+        <div class="timed-choice" id="timed-choice" hidden>
+          <span class="muted" id="timed-status">每步 60 秒限时，超时自动随机禁选。</span>
+          <button id="btn-cancel-timed-match" class="btn" type="button" hidden>取消匹配</button>
         </div>
         <div class="setup-actions">
           <button id="btn-start" class="btn primary" type="button">开始 BP</button>
@@ -107,6 +112,10 @@
             <div class="status-step" id="status-step">第 1/26 步</div>
             <div class="status-action" id="status-action">A · BAN 1</div>
             <div class="status-turn" id="status-turn">你的回合</div>
+            <div class="timed-timer" id="timed-timer" hidden title="每步限时 60 秒，超时系统自动随机落子">
+              <span class="timed-timer-label">本步倒计时</span>
+              <span class="timed-timer-text" id="timed-timer-text">剩余 60 秒</span>
+            </div>
           </div>
           <div class="winprob">
             <div class="winprob-labels">
@@ -345,10 +354,10 @@
       <div class="card">
         <h2>四种模式怎么选</h2>
         <ul class="help-list">
-          <li><strong>人机对练</strong>：你先选「我方先手 / 我方后手」，AI 扮演另一方；轮到你时点角色池里的角色禁选。</li>
-          <li><strong>双人 BP</strong>：同一台设备上两人轮流点，适合线下对练或测试。</li>
-          <li><strong>AI vs AI</strong>：两边都由 AI 自动完成 26 步禁选，直接看结果和每步胜率前五选。</li>
-          <li><strong>线上对战</strong>：联网自动匹配真人对手；匹配成功后双方各自选先手 / 后手，再在各自设备上禁选。</li>
+          <li><strong>PVE</strong>：你先选「我方先手 / 我方后手」，AI 扮演另一方；轮到你时点角色池里的角色禁选。</li>
+          <li><strong>练习模式</strong>：同一台设备上两人轮流点，适合线下对练或测试。</li>
+          <li><strong>PVP</strong>：联网自动匹配真人对手；匹配成功后双方各自选先手 / 后手，再在各自设备上禁选。</li>
+          <li><strong>PVP（计时版）</strong>：联网匹配，每步 60 秒限时；轮到时立即开始计时，操作/轮询不重置计时；到 0 后约 1 秒网络宽限内只接受提前发出的请求，之后系统随机自动禁选（日志标注「超时自动」）；支持撤回/重开并重置为完整 60 秒，但不能通过撤回/重开抹掉超时自动落子（撤回范围含超时自动落子时拒绝撤回；出现过超时自动落子后拒绝重开）。</li>
         </ul>
       </div>
       <div class="card">
@@ -361,7 +370,7 @@
           <li>选完后，每人用 9 名角色排出三支三人队（共 9 个上场位）接力打 BOSS；普通角色只能上场 1 次。</li>
           <li>2 体力通奶：白芷、维里奈、守岸人、卜灵、莫宁、穗穗可以上场 2 次（进两支队伍，每队最多算 1 次），其余角色均只能出场 1 次；有奶妈重复上场时，多出来的角色当替补，也可以不重复。</li>
           <li>常见配队是 1 名主 C + 2 名辅助（副 C / 治疗 / 护盾等），有没有问题以系统内置的合法配队库为准。</li>
-          <li>线上对战选边：双方匹配成功后各自选「先手 / 后手」；选得不同就直接分边；选得相同则各掷 1~100 骰子，点数大的当后手、点数小的当先手，平局自动重掷，直到分出结果（先手 = A，后手 = B）。</li>
+          <li>PVP 选边：双方匹配成功后各自选「先手 / 后手」；选得不同就直接分边；选得相同则各掷 1~100 骰子，点数大的当后手、点数小的当先手，平局自动重掷，直到分出结果（先手 = A，后手 = B）。</li>
         </ul>
       </div>
       <div class="card">
@@ -388,7 +397,7 @@
           <li>计分：按三队接力打第 1 轮 5 个 BOSS 模拟，每队 2 分钟，自动枚举三队全部 6 种出场顺序取最高；伤害 × BOSS 倍率得到分数，击败矩阵奇藏额外 +1000 分。每支队伍自动选最优增幅回路，并计入保守加权抗性、BOSS 特性与角色增益；完整公式、材料出处与已知未建模项见根目录 ENVIRONMENT.md。</li>
           <li>胜率：P(A) = 1 / (1 + exp(-4 × (A 分 - B 分) / (A 分 + B 分)))，结果限制在 1%~99%；分差越大，胜率越极端。只比较双方模拟总分，不额外加角色权重。</li>
           <li>分数和胜率只是粗估，用来比较不同选法；你可以在「权重录入」里按靠谱记录或手动调整 AI 的选人偏好（权重有上下限，不会把某个角色清零），也可以在「举报矫正」里纠正错误分数或不可能队伍。</li>
-          <li>结果页和 BP 记录会显示双方各 4 个 BAN 位；AI vs AI 每步也会给出胜率前五选。</li>
+          <li>结果页和 BP 记录会显示双方各 4 个 BAN 位；每一步都会给出胜率前五选。</li>
         </ul>
       </div>
     </section>

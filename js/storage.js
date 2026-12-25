@@ -62,7 +62,7 @@
       id: r.id,
       createdAt: createdAt,
       updatedAt: (typeof r.updatedAt === 'string' && r.updatedAt) ? r.updatedAt : createdAt,
-      mode: (r.mode === 'aivai' || r.mode === 'pvp' || r.mode === 'online') ? r.mode : 'human',
+      mode: (r.mode === 'pvp' || r.mode === 'online' || r.mode === 'timedpvp') ? r.mode : 'human',
       playerA: typeof r.playerA === 'string' ? r.playerA : undefined,
       playerB: typeof r.playerB === 'string' ? r.playerB : undefined,
       humanSide: (r.humanSide === 'A' || r.humanSide === 'B') ? r.humanSide : null,

@@ -105,7 +105,11 @@ p { margin: .4rem 0; }
 .section-head { display: flex; align-items: center; justify-content: space-between; gap: .75rem; flex-wrap: wrap; }
 
 /* setup */
+.setup-panel .mode-choice { display: flex; gap: .5rem; margin: .6rem 0; flex-wrap: wrap; }
+.setup-panel .mode-choice .radio-card { min-width: 210px; }
 .setup-panel .side-choice { display: flex; gap: .8rem; margin: .8rem 0; flex-wrap: wrap; }
+.setup-panel .online-choice, .setup-panel .timed-choice { display: flex; align-items: center; gap: .5rem; flex-wrap: wrap; margin: .6rem 0; }
+.setup-panel .online-choice[hidden], .setup-panel .timed-choice[hidden] { display: none; }
 .radio-card {
   display: flex; align-items: center; gap: .6rem; padding: .7rem .9rem;
   border: 1px solid var(--border); border-radius: 10px; background: var(--card-2); cursor: pointer; min-width: 260px;
@@ -543,3 +547,12 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .side-pick-status { min-height: 1.4em; color: #a9c6ff; font-size: .9rem; margin: .5rem 0; }
 .side-result { margin: 0 0 .7rem; padding: .55rem .8rem; border: 1px solid rgba(79,140,255,.55); border-radius: 10px; background: rgba(79,140,255,.1); color: #cfe0ff; font-size: .92rem; font-weight: 600; }
 .side-result[hidden] { display: none; }
+
+/* 限时 PVP 每步倒计时（仅 timedpvp 显示，其它模式 hidden 不占位） */
+.timed-timer { display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .65rem; border-radius: 999px; border: 1px solid rgba(79,140,255,.55); background: rgba(79,140,255,.12); color: #dbe7ff; font-size: .88rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.timed-timer[hidden] { display: none; }
+.timed-timer-label { font-size: .72rem; font-weight: 600; color: #a9c6ff; }
+.timed-timer.warn, .timed-timer.danger { border-color: var(--danger); background: rgba(229,83,75,.2); color: #ffb4ae; box-shadow: 0 0 14px rgba(229,83,75,.28); }
+.timed-timer.warn .timed-timer-label, .timed-timer.danger .timed-timer-label { color: #ffb4ae; }
+.timed-timer.expired { animation: bpBanPulse 1s ease-in-out infinite; }
+.log-timeout { color: #ffb4ae; font-weight: 700; }

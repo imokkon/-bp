@@ -10,7 +10,7 @@
 data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) → storage.js(本地) / cloud.js(云端)
 ```
 
-线上双人 BP、用户战绩、热更新都走 `server/team_scores_server.py`（`/api/match/*`、`users.json`、`/version.json`、`/update/*`）。
+线上双人 BP（旧 PVP）、限时 PVP、用户战绩、热更新都走 `server/team_scores_server.py`（旧 `/api/match/*`、独立 `/api/timed/*`、`users.json`、`/version.json`、`/update/*`）。
 
 ## 1. 每个模块是干啥的
 
@@ -50,6 +50,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 ### js/app.js —— UI 控制器
 - 6 个页签渲染、事件绑定、组队面板（拖拽/点击）、队伍分数页
 - **线上双人 BP**：`joinOnlineMatch`（自动匹配）、`_pollOnlineMatch` 轮询（1.2 秒一次，`GET /api/match/{id}?side=` 即心跳）、`_openSidePick/chooseSidePref/_renderSideResult`（匹配后先手/后手自选与掷骰子结果）、`onlineMove/undoLastMove/restartDraft/finishGame`（线上分支走 `/api/match/*`）
+- **PVP（计时版，与旧 PVP 隔离）**：模式值 `timedpvp`，独立状态 `timedMatch/timedSeat/timedSide/timedClock/timedTimer/timedEpoch/...` 与独立方法 `startTimedPvp/_pollTimedMatch/_beginTimedGame/timedMove/timedUndo/timedRestart/timedFinish/cancelTimedMatchmaking/_renderTimedTimer`；走 `/api/timed/*`，不触碰旧 online 状态。每步 60 秒（轮到时立即计时、点击/轮询/无效操作不重置、同侧连续两步各自独立 60 秒），到 0 禁用池/等待，约 1 秒网络宽限后服务端随机自动落子（moves 带 `auto:true,timeout:true`）；撤回/重开成功会重置完整 60 秒，但不能抹掉超时自动落子（撤回范围含 auto 拒绝；出现过 auto 后重开拒绝）。秒级显示用服务器 `timer.remainingMs` 建立基准 + 100ms 本地递减 + 320ms 轮询校正；轮询/落子带 `stepIndex` 防同侧迟到。
 - **用户账号**：`_clientId`（localStorage `bp_client_id`，每设备唯一，跨版本更新不丢）、`_profile/_saveProfile`（localStorage `bp_profile` 存昵称+头像）、`_renderOpponentPanel`（匹配到对手时展示昵称/头像/胜场/负场/胜率）
 - **掉线重连**：`_saveOnlineSession` 只记录会话；`_tryReconnectOnline` 保留但不自动调用（刷新后需手动重新匹配，60 秒内同 clientId 会复用服务器原房间）
 - **热更新**：`checkUpdate`（拉 `/version.json` 对比 `APP_VERSION`）+ `doUpdate`（File System Access API `showDirectoryPicker`，目录句柄存 IndexedDB `bp-update-dir` 复用，并发下载 `/update/*` 覆盖本地目录）
@@ -71,11 +72,14 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - `online_flow.test.js`：线上匹配/对局/取消/断线/结算端到端（30 项）
 - `online_cancel.test.js`：取消匹配回归（6 项）
 - `online_side.test.js`：匹配后先手/后手自选、掷骰子、平局重掷、完整对局（8 项）
+- `timed_server.test.js`：限时 PVP 服务端（60s 独立计时/宽限/超时随机/撤回重开/TTL/隔离，8 项）
+- `timed_pvp.test.js`：限时 PVP 客户端端到端（计时/超时/撤回重开/跨模式/结算，13 项）
 - `hot_update.test.js`：热更新 manifest/zip 缓存/并发下载（5 项）
 
 ### server/team_scores_server.py —— 云端服务端（Python，仅标准库）
 - 队伍分数/BP 记录：`GET /health`、`GET /team_scores.csv`、`POST /api/team_scores`（合并 + 删除墓碑）、`GET/POST /bp_records.json`、`POST /api/team_blacklist`
-- **线上双人 BP**：`POST /api/match/join`（自动匹配：有等待房就加入成 B，否则新建成 A）、`GET /api/match/{id}?side=`（轮询 + 心跳）、`POST /api/match/{id}/pref`（选边：`seat` + `pref`；同选则服务器掷骰子，大的后手 B）、`POST /api/match/{id}/move`、`/undo`（只能撤自己上一手）、`/restart`、`/finish`（按最终 side 映射座位记胜负）
+- **线上双人 BP（旧 PVP，未改）**：`POST /api/match/join`（自动匹配：有等待房就加入成 B，否则新建成 A）、`GET /api/match/{id}?side=`（轮询 + 心跳）、`POST /api/match/{id}/pref`（选边：`seat` + `pref`；同选则服务器掷骰子，大的后手 B）、`POST /api/match/{id}/move`、`/undo`（只能撤自己上一手）、`/restart`、`/finish`（按最终 side 映射座位记胜负）
+- **限时 PVP（独立 `/api/timed/*`）**：独立 `TIMED_MATCHES/TIMED_LOCK/TIMED_TURN_MS=60000/TIMED_GRACE_MS=1000/TIMED_TTL_SEC=180` 与后台 50ms worker；接口 `POST /api/timed/join`、`/cancel`、`GET /api/timed/{id}`、`POST /api/timed/{id}/pref|move|undo|restart|finish|close`；`timer` 公开 `{seq,stepIndex,durationMs,remainingMs,graceMs}`；move 支持可选 `stepIndex`（同侧连步上一步 auto 后缺失会被拒）；自动落子不刷新 lastSeen，保证掉线 TTL 生效；旧 `/api/match/*` 代码零改动。
 - **用户账号/战绩**：`users.json`（clientId → name/avatar/wins/losses）
 - **热更新**：`GET /version.json`、`GET /update/manifest.json`、`GET /update/{file}`、`GET /bp.zip`（从 `bp.zip` 读缓存后逐文件下发）
 - 环境变量 `BP_PORT`（默认 18080）、`BP_DATA_DIR`（部署目录下的 data 目录）
