@@ -108,6 +108,10 @@ test('Model：队伍强度、抗性/特性与接力计分（S3第一阶段 奇�
   assert.ok(Math.abs(model.synergyMultiplier(model.teamPower(['嘉贝莉娜', '仇远', '露帕'])) - 0.88) < 1e-9);
   // 本期角色增益（如珂莱塔/卜灵/桃祈队）计入 _roleBuff
   assert.ok(model.teamPower(['卜灵', '桃祈', '珂莱塔'])._roleBuff > 1.2, '珂莱塔角色强化应生效');
+  // 默认 4000 占位队不叠加角色强化（防止占位队被 +25% 放大虚高）
+  const jyDef = model.teamPower(['千咲', '夏空', '忌炎']);
+  assert.strictEqual(jyDef.conf, 'default');
+  assert.strictEqual(jyDef._roleBuff, 1, '默认占位队不吃角色强化倍率');
   // 接力模拟合理性与单调性
   const lp = model.teamPower(['景燃', '露帕', '守岸人']);
   const relay = model.simulateRelay([jys, lp, xls]);

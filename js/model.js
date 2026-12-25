@@ -114,7 +114,8 @@
       }
       entry._dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
       entry._profile = this.teamEnvProfiles.get(key) || null;
-      entry._roleBuff = (entry._profile && entry._profile.length >= 7) ? entry._profile[6] : 1;
+      // 默认 4000/3500 占位队不叠加本期角色强化（否则占位分被放大、明显超过拉表队）；只有非占位样本吃角色增益
+      entry._roleBuff = (entry.conf === 'default') ? 1 : ((entry._profile && entry._profile.length >= 7) ? entry._profile[6] : 1);
       entry._pickDps = entry._dpsEff;
       entry._midx = [this._nameIdx.get(t.members[0]), this._nameIdx.get(t.members[1]), this._nameIdx.get(t.members[2])];
       this.validTeams.set(key, entry);
@@ -142,7 +143,7 @@
           for (let j = 0; j < effs.length; j++) sum += effs[j] / base;
           avg = sum / effs.length;
         }
-        entry._pickDps = (entry.weak ? entry.dps * 0.6 : entry.dps) * avg;
+        entry._pickDps = (entry.weak ? entry.dps * 0.6 : entry.dps) * avg * (entry.conf === 'default' ? 0.85 : 1);
       } catch (e) { entry._pickDps = entry._dpsEff; }
     });
   };
@@ -1090,7 +1091,7 @@
         if (i2 !== undefined && (mask[i2] || i2 === ni)) inPool++;
         if (inPool === 3) { if (dpsEff > bestComplete) bestComplete = dpsEff; }
         else if (inPool === 2) { if (dpsEff > bestPair) bestPair = dpsEff; }
-        count++;
+        count += (entry.conf === 'default' ? 0.2 : 1);
       }
     } else {
       const unk = ctx.unknown;
@@ -1109,7 +1110,7 @@
         }
         if (inPool === 3) { if (dpsEff > bestComplete) bestComplete = dpsEff; }
         else if (inPool === 2) { if (dpsEff > bestPair) bestPair = dpsEff; }
-        count++;
+        count += (entry.conf === 'default' ? 0.2 : 1);
       }
     }
     let s = bestComplete * 10 + bestPair * 2.5 + count * 0.01;

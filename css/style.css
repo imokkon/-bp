@@ -152,6 +152,7 @@ p { margin: .4rem 0; }
 
 /* pool */
 .pool-head { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: .5rem; }
+.pool-head-right { display: flex; align-items: center; gap: .6rem; flex-wrap: wrap; }
 .legend { display: flex; gap: .3rem; flex-wrap: wrap; }
 .role-badge { font-size: .68rem; padding: 0 .3rem; border-radius: 4px; margin-left: .2rem; color: #fff; }
 .role-main { background: #b4562c; }
@@ -549,7 +550,7 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .side-result[hidden] { display: none; }
 
 /* 限时 PVP 每步倒计时（仅 timedpvp 显示，其它模式 hidden 不占位） */
-.timed-timer { display: inline-flex; align-items: center; gap: .35rem; padding: .22rem .65rem; border-radius: 999px; border: 1px solid rgba(79,140,255,.55); background: rgba(79,140,255,.12); color: #dbe7ff; font-size: .88rem; font-weight: 700; font-variant-numeric: tabular-nums; }
+.timed-timer { display: inline-flex; align-items: center; gap: .35rem; padding: .3rem .85rem; border-radius: 999px; border: 1px solid rgba(79,140,255,.55); background: rgba(79,140,255,.12); color: #dbe7ff; font-size: 1rem; font-weight: 700; font-variant-numeric: tabular-nums; }
 .timed-timer[hidden] { display: none; }
 .timed-timer-label { font-size: .72rem; font-weight: 600; color: #a9c6ff; }
 .timed-timer.warn, .timed-timer.danger { border-color: var(--danger); background: rgba(229,83,75,.2); color: #ffb4ae; box-shadow: 0 0 14px rgba(229,83,75,.28); }

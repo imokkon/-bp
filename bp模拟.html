@@ -112,10 +112,6 @@
             <div class="status-step" id="status-step">第 1/26 步</div>
             <div class="status-action" id="status-action">A · BAN 1</div>
             <div class="status-turn" id="status-turn">你的回合</div>
-            <div class="timed-timer" id="timed-timer" hidden title="每步限时 60 秒，超时系统自动随机落子">
-              <span class="timed-timer-label">本步倒计时</span>
-              <span class="timed-timer-text" id="timed-timer-text">剩余 60 秒</span>
-            </div>
           </div>
           <div class="winprob">
             <div class="winprob-labels">
@@ -156,13 +152,19 @@
         <div class="card pool-card" id="pool-card">
           <div class="pool-head">
             <h3>角色池 <span class="phase-chip" id="pool-phase-chip">BAN 阶段</span> <span class="muted" id="pool-hint"></span></h3>
-            <div class="legend">
-              <span class="role-badge role-main">主</span>
-              <span class="role-badge role-sup">辅</span>
-              <span class="role-badge role-heal">奶</span>
-              <span class="role-badge role-shield">盾</span>
-              <span class="role-badge role-unison">奏</span>
-              <span class="role-badge role-neg">异</span>
+            <div class="pool-head-right">
+              <div class="timed-timer" id="timed-timer" hidden title="每步限时 60 秒，超时系统自动随机落子">
+                <span class="timed-timer-label">本步倒计时</span>
+                <span class="timed-timer-text" id="timed-timer-text">剩余 60 秒</span>
+              </div>
+              <div class="legend">
+                <span class="role-badge role-main">主</span>
+                <span class="role-badge role-sup">辅</span>
+                <span class="role-badge role-heal">奶</span>
+                <span class="role-badge role-shield">盾</span>
+                <span class="role-badge role-unison">奏</span>
+                <span class="role-badge role-neg">异</span>
+              </div>
             </div>
           </div>
           <div class="pool-filters" id="pool-filters">
