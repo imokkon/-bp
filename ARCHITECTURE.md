@@ -27,7 +27,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - 无 DOM 依赖，可独立测试
 
 ### js/model.js —— 强度/计分/胜率模型
-- `teamPower(team)`：查 valid_teams，返回 dps/main/valid/weak；非法/未收录兜底队固定中性 3000 分且不吃环境乘数
+- `teamPower(team)`：查 valid_teams，返回 dps/main/valid/weak；非法/未收录兜底队固定中性 2500 分且不吃环境乘数
 - `teamCoreShares/chooseMain`：保守输出核（单C只主C；双C按实测/65-35占比；核心奶妈不当主C）
 - `resMultiplier/traitMultiplier/teamProfileStats/buffMultiplier/synergyMultiplier`：保守加权抗性、BOSS 特性、四 Buff 占比公式、角色强化、双下一位拐 0.88 折扣（详见 ENVIRONMENT.md）
 - `evaluateAssignment(picks)`：**9 人选 3 队**，含 2 体力奶妈复用（枚举 0/1/2 个奶妈重复进两队）

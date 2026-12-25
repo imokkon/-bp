@@ -245,25 +245,25 @@ test('Model：合法配队白名单（定位规则：1主C+1副C+1奶/辅、千�
   const sx = model.teamPower(['锁暝', '散华', '守岸人']);
   assert.strictEqual(sx.valid, true);
   assert.ok(sx.dps > 8, '锁暝/散华/守岸人应有拉表 DPS，实际 ' + sx.dps);
-  // 用户校对：秧秧+琳奈、椿非散华 不合法 → 默认 3000 分弱队
-  const invalidDps = 3000 / (10000 * model.k * 0.000834 * 120);
+  // 用户校对：秧秧+琳奈、椿非散华 不合法 → 默认 2500 分弱队
+  const invalidDps = 2500 / (10000 * model.k * 0.000834 * 120);
   assert.strictEqual(model.teamPower(['秧秧·玄翎', '琳奈', '莉莉']).valid, true);
   assert.strictEqual(model.teamPower(['秧秧·玄翎', '琳奈', '莉莉']).weak, true);
   assert.strictEqual(model.teamPower(['椿', '洛可可', '守岸人']).valid, true);
   assert.strictEqual(model.teamPower(['椿', '洛可可', '守岸人']).weak, true);
-  // 双奶妈/同定位重复 不合法 → 默认 3000 分弱队
+  // 双奶妈/同定位重复 不合法 → 默认 2500 分弱队
   assert.strictEqual(model.teamPower(['景燃', '守岸人', '维里奈']).valid, true);
   assert.strictEqual(model.teamPower(['景燃', '守岸人', '维里奈']).weak, true);
-  assert.ok(Math.abs(model.teamPower(['景燃', '守岸人', '维里奈']).dps - invalidDps) < 0.01, '不合法默认3000分 DPS: ' + model.teamPower(['景燃', '守岸人', '维里奈']).dps);
+  assert.ok(Math.abs(model.teamPower(['景燃', '守岸人', '维里奈']).dps - invalidDps) < 0.01, '不合法默认2500分 DPS: ' + model.teamPower(['景燃', '守岸人', '维里奈']).dps);
   // 通用奶妈不能当主C：有非奶主C时 chooseMain 不选核心奶妈
   assert.strictEqual(model.chooseMain(['守岸人', '维里奈', '心']), '心');
   assert.strictEqual(model.chooseMain(['穗穗', '卜灵', '景燃']), '景燃');
-  // 不合法/未收录兜底队不吃 Buff/抗性/特性，单队 120 秒中性分固定 3000
+  // 不合法/未收录兜底队不吃 Buff/抗性/特性，单队 120 秒中性分固定 2500
   const invalidSingle = model.simulateRelay([model.teamPower(['景燃', '守岸人', '维里奈'])]);
-  assert.ok(Math.abs(invalidSingle.totalScore - 3000) < 0.5, '不合法单队应约 3000 分，实际 ' + invalidSingle.totalScore);
+  assert.ok(Math.abs(invalidSingle.totalScore - 2500) < 0.5, '不合法单队应约 2500 分，实际 ' + invalidSingle.totalScore);
   const validDefaultSingle = model.simulateRelay([model.teamPower(['卜灵', '漂泊者', '菲比'])]);
   assert.ok(validDefaultSingle.totalScore > 3000, '合法默认4000队仍应吃环境乘数');
-  // 千咲只能进效应队，其余默认 3000 分弱队
+  // 千咲只能进效应队，其余默认 2500 分弱队
   assert.strictEqual(model.teamPower(['景燃', '尤诺', '千咲']).valid, true);
   assert.strictEqual(model.teamPower(['景燃', '尤诺', '千咲']).weak, true);
   assert.strictEqual(model.teamPower(['椿', '散华', '千咲']).valid, true);

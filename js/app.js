@@ -8,7 +8,7 @@
   const DEFAULT_CLOUD = (W.Cloud && W.Cloud.DEFAULT_BASE) || '';
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.19';
+  const APP_VERSION = '0.20';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -2679,7 +2679,7 @@
         let desc = '';
         if (team.length < 3) desc = '还需 ' + (3 - team.length) + ' 人';
         else if (info) {
-          desc = info.valid === false ? '不合法组合（已拉黑）' : (info.source === 'invalid' ? '不合法组合 · 默认3000分' : (info.weak ? '低于3500档 · ' : '') + 'DPS ' + r1(info.dps) + '万');
+          desc = info.valid === false ? '不合法组合（已拉黑）' : (info.source === 'invalid' ? '不合法组合 · 默认2500分' : (info.weak ? '低于3500档 · ' : '') + 'DPS ' + r1(info.dps) + '万');
         }
         const manualOn = (function () { const v = parseFloat(manualVal); return isFinite(v) && v >= 0; })();
         html += '<div class="team-box tier-row tier-' + (i + 1) + '" data-tidx="' + i + '">' +
@@ -3101,7 +3101,7 @@
       const members = this._teamMembersForKey(key);
       if (!members || members.length !== 3) { if (status) status.textContent = '队伍成员信息异常，无法上传。'; return null; }
       if (!this.model.validTeams.has(key)) {
-        if (status) status.textContent = '该队伍不合法或未收录，按规则默认 3000 分弱队计算，不能上传正常分数。';
+        if (status) status.textContent = '该队伍不合法或未收录，按规则默认 2500 分弱队计算，不能上传正常分数。';
         return null;
       }
       const k = 10000 * this.model.k * 0.000834 * 120;
@@ -3401,8 +3401,8 @@
           const partners = members.filter(function (n) { return n !== main; });
           let chips = '';
           partners.forEach(function (n) { chips += memberChip(n); });
-          const score = it.invalid ? 3000 : ((typeof o.score === 'number' && isFinite(o.score)) ? o.score : Math.round(o.dps * k));
-          const metaTxt = it.invalid ? '不合法/未收录 · 默认3000分（上传分已忽略）' : (r1(o.dps) + '万 · ' + (o.source || '人工录入'));
+          const score = it.invalid ? 2500 : ((typeof o.score === 'number' && isFinite(o.score)) ? o.score : Math.round(o.dps * k));
+          const metaTxt = it.invalid ? '不合法/未收录 · 默认2500分（上传分已忽略）' : (r1(o.dps) + '万 · ' + (o.source || '人工录入'));
           html += '<div class="team-row manual-row" data-key="' + esc(key) + '">' +
             '<span class="tr-name">' + chips + '</span>' +
             '<span class="tr-score">' + score + ' 分</span>' +

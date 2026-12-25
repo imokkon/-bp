@@ -304,7 +304,7 @@ test('初始化：默认界面、4 种模式、6 个标签页、共享文档/人
   assertNoErrors(ctx);
   // 版本文件与前端版本一致
   const versionFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
-  assert.strictEqual(versionFile.version, '0.19');
+  assert.strictEqual(versionFile.version, '0.20');
   // 启动时的自动云拉取/版本检测走离线 mock，被拦截且不影响界面
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/team_scores.csv') !== -1; }), 'cloud pull should be attempted at init');
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/version.json') !== -1; }), 'update check should be attempted at init');
@@ -1174,12 +1174,12 @@ test('单队自由上传 submitManualTeam：槽位选人、校验、分数/DPS �
   assert.ok(Math.abs(ov2[key1].dps - 9.5) < 1e-9);
   assert.strictEqual(ov2[key1].score, Math.round(9.5 * k));
   assert.ok(/已上传 爱弥斯 \/ 琳奈 \/ 莫宁 → 5419 分/.test(doc.getElementById('manual-add-status').textContent), doc.getElementById('manual-add-status').textContent);
-  // 不合法/未收录队伍不能上传正常分数，只能按默认 3000 分弱队
+  // 不合法/未收录队伍不能上传正常分数，只能按默认 2500 分弱队
   const badRes = App.uploadSingleTeamScore('卜灵|爱弥斯|莫特斐', '99999');
   assert.strictEqual(badRes, null, 'invalid team upload should be rejected');
-  assert.ok(/默认 3000 分/.test(doc.getElementById('team-scores-status').textContent), doc.getElementById('team-scores-status').textContent);
+  assert.ok(/默认 2500 分/.test(doc.getElementById('team-scores-status').textContent), doc.getElementById('team-scores-status').textContent);
   assert.ok(!App.storage.loadTeamScoreOverrides()['卜灵|爱弥斯|莫特斐']);
-  // 云端遗留的不合法分数：列表只显示 3000 分（上传分已忽略），不参与模型
+  // 云端遗留的不合法分数：列表只显示 2500 分（上传分已忽略），不参与模型
   const badOv = App.storage.loadTeamScoreOverrides();
   badOv['卜灵|爱弥斯|莫特斐'] = { dps: 175.297, score: 99999, source: '人工录入', updatedAt: '2026-12-23T06:39:37.241Z' };
   App.storage.saveTeamScoreOverrides(badOv);
@@ -1187,9 +1187,9 @@ test('单队自由上传 submitManualTeam：槽位选人、校验、分数/DPS �
   App.renderScores();
   const badRow = doc.querySelector('#team-manual-list .manual-row[data-key="卜灵|爱弥斯|莫特斐"]');
   assert.ok(badRow, 'legacy invalid override row should still be visible for deletion');
-  assert.ok(/3000 分/.test(badRow.textContent), badRow.textContent);
+  assert.ok(/2500 分/.test(badRow.textContent), badRow.textContent);
   assert.ok(/上传分已忽略/.test(badRow.textContent), badRow.textContent);
-  assert.ok(Math.abs(App.model.teamPower(['卜灵', '爱弥斯', '莫特斐']).dps - 3000 / k) < 0.001);
+  assert.ok(Math.abs(App.model.teamPower(['卜灵', '爱弥斯', '莫特斐']).dps - 2500 / k) < 0.001);
   const cleanedOv = App.storage.loadTeamScoreOverrides();
   delete cleanedOv['卜灵|爱弥斯|莫特斐'];
   App.storage.saveTeamScoreOverrides(cleanedOv);
@@ -1235,7 +1235,7 @@ test('单队自由上传 submitManualTeam：槽位选人、校验、分数/DPS �
   assert.ok(Math.abs(App.model.teamPower(team2).dps - rawDps2) < 1e-9, 'deleted team should revert to preset dps');
   assert.ok(/已删除该队伍的人工分数/.test(doc.getElementById('team-scores-status').textContent));
   assert.strictEqual(doc.querySelectorAll('#team-manual-list .manual-row').length, 1);
-  // 不在合法配队库里的队伍默认 3000 分弱队（valid=true, weak=true, source=invalid）
+  // 不在合法配队库里的队伍默认 2500 分弱队（valid=true, weak=true, source=invalid）
   const namesActive = App.model.raw.roster.filter(function (c) { return !c.removed; }).map(function (c) { return c.name; });
   let invalidTrio = null;
   outer:
@@ -1252,7 +1252,7 @@ test('单队自由上传 submitManualTeam：槽位选人、校验、分数/DPS �
   assert.strictEqual(invInfo.valid, true, 'invalid default team should still be valid=true');
   assert.strictEqual(invInfo.weak, true, 'invalid default team should be weak');
   assert.strictEqual(invInfo.source, 'invalid');
-  assert.ok(Math.abs(invInfo.dps - 3000 / k) < 0.001, 'invalid default team should be 3000 score');
+  assert.ok(Math.abs(invInfo.dps - 2500 / k) < 0.001, 'invalid default team should be 2500 score');
   assertNoErrors(ctx);
 });
 

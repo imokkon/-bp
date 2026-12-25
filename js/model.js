@@ -265,8 +265,8 @@
       this.teamCache.set(key, info);
       return info;
     }
-    // 不在合法配队库里的组合：默认记 3000 分（弱队，AI 极端情况仍可选用）
-    const defaultDps = 3000 / (10000 * this.k * 0.000834 * 120);
+    // 不在合法配队库里的组合：默认记 2500 分（弱队，AI 极端情况仍可选用）
+    const defaultDps = 2500 / (10000 * this.k * 0.000834 * 120);
     const info = {
       dps: defaultDps,
       main: main,
@@ -561,7 +561,7 @@
     const cached = teamInfo._waveDps;
     if (cached && teamInfo._waveEpoch === this._cacheEpoch && cached.length === n) return cached;
     const arr = new Array(n);
-    // 不合法/未收录兜底队（source:'invalid'）固定按 3000 分基准，不吃 Buff/抗性/特性乘数
+    // 不合法/未收录兜底队（source:'invalid'）固定按 2500 分基准，不吃 Buff/抗性/特性乘数
     const invalidDefault = teamInfo.source === 'invalid';
     const extra = invalidDefault ? 1 : (this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo));
     const base = teamInfo.dps * 10000 * this.k * extra;
