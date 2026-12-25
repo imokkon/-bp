@@ -4,7 +4,7 @@
   else { root.WuwaBP = root.WuwaBP || {}; root.WuwaBP.Cloud = factory(); }
 })(typeof globalThis !== 'undefined' ? globalThis : this, function () {
   'use strict';
-  const DEFAULT_BASE = 'http://your.server.example:18080';
+  const DEFAULT_BASE = 'http://139.196.83.56:18080';
   function csvEscape(v) {
     var s = String(v == null ? '' : v);
     if (/[",\n]/.test(s)) return '"' + s.replace(/"/g, '""') + '"';
