@@ -9,8 +9,25 @@
 const fs = require('fs');
 const path = require('path');
 const os = require('os');
+const { spawnSync } = require('child_process');
 const ROOT = path.join(__dirname, '..');
 const STAGE = path.join(ROOT, 'output', 'build_staging');
+
+// 发版打包前自动拉一份云端人工队分数到本地时间戳档案；失败不阻塞打包（可用 BP_SKIP_BACKUP=1 跳过）
+if (!process.env.BP_SKIP_BACKUP) {
+  try {
+    const br = spawnSync(process.execPath, [path.join(__dirname, 'backup_team_scores.js')], {
+      cwd: ROOT, timeout: 15000, encoding: 'utf8'
+    });
+    if (br.stdout) process.stdout.write(br.stdout);
+    if (br.status !== 0) {
+      const msg = ((br.stderr || '') + (br.error ? br.error.message : '')).trim();
+      console.warn('人工队分数云备份失败（不影响本地打包）：' + msg);
+    }
+  } catch (e) {
+    console.warn('人工队分数云备份异常（不影响本地打包）：' + (e && e.message ? e.message : e));
+  }
+}
 
 const Data = require(path.join(ROOT, 'js', 'data.js'));
 const keptAvatars = Data.RAW.roster.filter(function (c) { return !c.removed; }).map(function (c) { return c.avatar; });

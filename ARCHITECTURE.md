@@ -62,7 +62,8 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - `sim_ai_games.js`：纯 AI vs AI 批量模拟（`node scripts/sim_ai_games.js [局数]`）
 - `train_ai_manual.js`：**只用人工队数据**的模拟训练（`node scripts/train_ai_manual.js <csv|json> [局数]`）
 - `train_ai_weights.js`：用内置队伍分数表（valid_teams）做加权岭回归训练角色 `base` 权重（`node scripts/train_ai_weights.js` 预览报告，`--apply` 写回 js/data.js；默认 λ=1、5 折交叉验证）
-- `build_zip.js`：构建发布包 staging（`node scripts/build_zip.js`），产出 `猫娘bp.zip` 的最小文件集（压缩交给 PowerShell `Compress-Archive`）
+- `backup_team_scores.js`：从云端拉取人工队分数 CSV 到本地时间戳档案 `分数表留档/人工队分数/`，并刷新 `output/server_team_scores_latest.csv`（`build_zip.js` 打包前会自动调用，失败不阻塞打包；`BP_SKIP_BACKUP=1` 可跳过）
+- `build_zip.js`：构建发布包 staging（`node scripts/build_zip.js`），打包前自动拉取人工队分数备份，产出 `猫娘bp.zip` 的最小文件集（压缩交给 PowerShell `Compress-Archive`）
 
 ### tests/ —— 测试
 - `engine.test.js`：核心逻辑（9 项）
@@ -75,6 +76,7 @@ data.js(静态数据) → model.js(模型) → ai.js(AI决策) → app.js(UI) �
 - `timed_server.test.js`：限时 PVP 服务端（60s 独立计时/宽限/超时随机/撤回重开/TTL/隔离，8 项）
 - `timed_pvp.test.js`：限时 PVP 客户端端到端（计时/超时/撤回重开/跨模式/结算，13 项）
 - `hot_update.test.js`：热更新 manifest/zip 缓存/并发下载（5 项）
+- `backup.test.js`：云端 team_scores 滚动备份（去重/保留数/自动保存）+ 本地备份脚本（2 项）
 
 ### server/team_scores_server.py —— 云端服务端（Python，仅标准库）
 - 队伍分数/BP 记录：`GET /health`、`GET /team_scores.csv`、`POST /api/team_scores`（合并 + 删除墓碑）、`GET/POST /bp_records.json`、`POST /api/team_blacklist`

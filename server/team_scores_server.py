@@ -11,6 +11,12 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 DATA_DIR = os.environ.get('BP_DATA_DIR', '/opt/your_app/data')  # 生产部署请通过环境变量指定
 CSV_PATH = os.path.join(DATA_DIR, 'team_scores.csv')
+# 人工队分数滚动备份目录：每次内容变化留一份时间戳快照，保留最近 N 份（默认 200，可用环境变量调整）
+TEAM_SCORES_BACKUP_DIR = os.path.join(DATA_DIR, 'backups', 'team_scores')
+try:
+    TEAM_SCORES_BACKUP_KEEP = max(1, int(os.environ.get('BP_TEAM_SCORES_BACKUP_KEEP', '200') or '200'))
+except Exception:
+    TEAM_SCORES_BACKUP_KEEP = 200
 RECORDS_PATH = os.path.join(DATA_DIR, 'bp_records.json')
 BLACKLIST_PATH = os.path.join(DATA_DIR, 'team_blacklist.json')
 ZIP_PATH = os.path.join(os.path.dirname(DATA_DIR), 'bp.zip')
@@ -1041,6 +1047,57 @@ def load_rows():
                 pass
     return rows
 
+def _backup_team_scores_bytes(raw):
+    """把一份 team_scores.csv 原始字节写入滚动备份目录；与最新备份内容相同时跳过。返回备份路径或 None。"""
+    try:
+        if not raw:
+            return None
+        os.makedirs(TEAM_SCORES_BACKUP_DIR, exist_ok=True)
+        files = sorted(f for f in os.listdir(TEAM_SCORES_BACKUP_DIR)
+                       if f.startswith('team_scores_') and f.endswith('.csv'))
+        if files:
+            latest = os.path.join(TEAM_SCORES_BACKUP_DIR, files[-1])
+            try:
+                with open(latest, 'rb') as f:
+                    if f.read() == raw:
+                        return latest
+            except Exception:
+                pass
+        now = time.time()
+        stamp = time.strftime('%Y%m%d_%H%M%S', time.localtime(now)) + '_%03d' % int((now % 1) * 1000)
+        path = os.path.join(TEAM_SCORES_BACKUP_DIR, 'team_scores_' + stamp + '.csv')
+        n = 1
+        while os.path.exists(path):
+            path = os.path.join(TEAM_SCORES_BACKUP_DIR, 'team_scores_' + stamp + '_' + str(n) + '.csv')
+            n += 1
+        tmp = path + '.tmp'
+        with open(tmp, 'wb') as f:
+            f.write(raw)
+        os.replace(tmp, path)
+        files = sorted(f for f in os.listdir(TEAM_SCORES_BACKUP_DIR)
+                       if f.startswith('team_scores_') and f.endswith('.csv'))
+        for old in files[:max(0, len(files) - TEAM_SCORES_BACKUP_KEEP)]:
+            try:
+                os.remove(os.path.join(TEAM_SCORES_BACKUP_DIR, old))
+            except OSError:
+                pass
+        return path
+    except Exception as e:
+        print('[backup] team_scores backup failed: %s' % e, flush=True)
+        return None
+
+
+def backup_team_scores_now():
+    """把当前 team_scores.csv 立即备份一份（启动时/手动调用）；不抛异常。"""
+    try:
+        if os.path.exists(CSV_PATH):
+            with open(CSV_PATH, 'rb') as f:
+                return _backup_team_scores_bytes(f.read())
+    except Exception as e:
+        print('[backup] team_scores startup backup failed: %s' % e, flush=True)
+    return None
+
+
 def save_rows(rows):
     os.makedirs(DATA_DIR, exist_ok=True)
     tmp = CSV_PATH + '.tmp'
@@ -1049,6 +1106,11 @@ def save_rows(rows):
         w.writeheader()
         for k in sorted(rows): w.writerow(rows[k])
     os.replace(tmp, CSV_PATH)
+    try:
+        with open(CSV_PATH, 'rb') as f:
+            _backup_team_scores_bytes(f.read())
+    except Exception as e:
+        print('[backup] team_scores backup after save failed: %s' % e, flush=True)
 
 def load_records():
     with DATA_LOCK:
@@ -1510,6 +1572,7 @@ class H(BaseHTTPRequestHandler):
 
 if __name__ == '__main__':
     os.makedirs(DATA_DIR, exist_ok=True)
+    backup_team_scores_now()
 
     def _cleanup_loop():
         while True:

@@ -42,6 +42,7 @@ team_scores_server.py    服务端程序
 bp.zip                   热更新包（与仓库里的 猫娘bp.zip 一致）
 version.json             最新版本号（格式 {"version":"0.20"}）
 data/team_scores.csv     队伍实测分数
+data/backups/team_scores/ 人工队分数滚动备份（每次内容变化生成 team_scores_YYYYMMDD_HHMMSS_mmm.csv，默认保留最近 200 份，可用 BP_TEAM_SCORES_BACKUP_KEEP 调整）
 data/bp_records.json     BP 记录
 data/team_blacklist.json 队伍黑名单
 data/users.json          线上对战昵称/头像/胜负
