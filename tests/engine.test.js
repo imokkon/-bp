@@ -308,5 +308,54 @@ test('Model：setOverrides 只改选人优先度与缓存失效，不改写拉�
   assert.strictEqual(model.pickPriority([], '景燃'), prio0);
 });
 
+test('Model：任意 3 人队伍上传覆盖后按实测分生效（未收录队伍也可上传）', () => {
+  const model = ModelNS.create();
+  const freeTeam = ['安可', '散华', '锁暝'];
+  const freeKey = freeTeam.slice().sort().join('|');
+  const invalidDps = 2500 / (10000 * model.k * 0.000834 * 120);
+  assert.strictEqual(model.validTeams.has(freeKey), false);
+  assert.strictEqual(model.teamPower(freeTeam).source, 'invalid');
+  assert.ok(Math.abs(model.teamPower(freeTeam).dps - invalidDps) < 0.001);
+
+  model.setTeamOverrides({ [freeKey]: { dps: 9.1, score: 5191, source: '人工录入' } });
+  const info = model.teamPower(freeTeam);
+  assert.strictEqual(info.valid, true);
+  assert.strictEqual(info.weak, false);
+  assert.strictEqual(info.source, '手动上传分数 · 人工录入');
+  assert.ok(Math.abs(info.dps - 9.1) < 1e-9, 'uploaded dps should apply to unlisted team: ' + info.dps);
+  assert.ok(model.validTeams.has(freeKey));
+  const eff = model.teamWaveDps(info, model.waves[0]);
+  assert.ok(isFinite(eff) && eff > 0, 'unlisted uploaded team should have finite wave dps');
+  const relay = model.simulateRelay([info]);
+  assert.ok(relay.totalScore > 1000, 'unlisted uploaded team should score by uploaded dps, got ' + relay.totalScore);
+
+  // 非法/未知成员覆盖与异常 dps 安全忽略，不让模型崩溃
+  model.setTeamOverrides({
+    [freeKey]: { dps: 9.1, score: 5191, source: '人工录入' },
+    '安可|不存在角色|锁暝': { dps: 9.1, score: 5191, source: '人工录入' },
+    '安可|散华|锁暝|多余': { dps: 9.1, score: 5191, source: '人工录入' },
+    '安可|锁暝|守岸人': { dps: -5, score: 0, source: '异常' }
+  });
+  assert.strictEqual(model.teamPower(freeTeam).source, '手动上传分数 · 人工录入');
+  assert.strictEqual(model.teamPower(['安可', '锁暝', '守岸人']).source, 'invalid');
+
+  // 被举报「队伍不可能」拉黑的队伍始终排除（黑名单优先于上传分数）
+  model.setTeamBlacklist({ [freeKey]: { reason: 'impossible' } });
+  assert.strictEqual(model.teamPower(freeTeam).valid, false);
+  assert.strictEqual(model.teamPower(freeTeam).source, 'blacklisted');
+  model.setTeamOverrides({});
+  assert.strictEqual(model.teamPower(freeTeam).valid, false);
+  model.setTeamBlacklist({});
+  model.setTeamOverrides({ [freeKey]: { dps: 9.1, score: 5191, source: '人工录入' } });
+  assert.strictEqual(model.teamPower(freeTeam).valid, true);
+  assert.strictEqual(model.teamPower(freeTeam).source, '手动上传分数 · 人工录入');
+
+  // 清除覆盖与黑名单后恢复未收录默认 2500
+  model.setTeamOverrides({});
+  model.setTeamBlacklist({});
+  assert.strictEqual(model.teamPower(freeTeam).source, 'invalid');
+  assert.ok(Math.abs(model.teamPower(freeTeam).dps - invalidDps) < 0.001);
+});
+
 console.log('\n核心逻辑测试通过：' + passed + ' 项');
 if (process.exitCode) process.exit(process.exitCode);

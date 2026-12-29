@@ -19,18 +19,86 @@ const ROOT = path.join(__dirname, '..');
 const DATA_PATH = path.join(ROOT, 'js', 'data.js');
 
 function parseArgs(argv) {
-  const out = { apply: false, lambda: 1, wDefault: 0.2, wHigh: 1.5, folds: 5 };
+  const out = { apply: false, lambda: 1, wDefault: 0.2, wHigh: 1.5, folds: 5, teamScores: null };
   argv.forEach(function (a) {
     if (a === '--apply') out.apply = true;
     else if (a.indexOf('--lambda=') === 0) out.lambda = parseFloat(a.slice(9));
     else if (a.indexOf('--w-default=') === 0) out.wDefault = parseFloat(a.slice(12));
     else if (a.indexOf('--w-high=') === 0) out.wHigh = parseFloat(a.slice(9));
     else if (a.indexOf('--folds=') === 0) out.folds = Math.max(2, parseInt(a.slice(8), 10) || 5);
+    else if (a.indexOf('--team-scores=') === 0) out.teamScores = a.slice(14);
   });
   if (!isFinite(out.lambda) || out.lambda < 0) out.lambda = 1;
   if (!isFinite(out.wDefault) || out.wDefault < 0) out.wDefault = 0.2;
   if (!isFinite(out.wHigh) || out.wHigh < 0) out.wHigh = 1.5;
   return out;
+}
+
+function guessMain(raw, members) {
+  const hyb = { '尤诺': true, '布兰特': true };
+  const canMain = function (n) {
+    const w = raw.weights[n] || {};
+    if (w.is_2vigor) return false;
+    if (w.is_healer && !hyb[n]) return false;
+    return true;
+  };
+  let pool = members.filter(canMain);
+  if (!pool.length) pool = members.filter(function (n) { return !(raw.weights[n] || {}).is_2vigor; });
+  if (!pool.length) pool = members.slice();
+  const rosterMain = new Set((raw.roster || []).filter(function (c) { return c && c.is_main; }).map(function (c) { return c.name; }));
+  const tags = {};
+  (raw.roster || []).forEach(function (c) { if (c && c.name) tags[c.name] = c.role_tags || ''; });
+  let best = pool[0], bestS = -Infinity;
+  pool.forEach(function (n) {
+    const w = raw.weights[n] || {};
+    let s = (w.base || 4) * (w.is_main ? 1.35 : 0.65) + (w.is_main ? 1.5 : 0);
+    if (w.is_main) s += 50;
+    if (rosterMain.has(n)) s += 20;
+    if ((tags[n] || '').indexOf('主力输出') !== -1) s += 30;
+    if (s > bestS) { bestS = s; best = n; }
+  });
+  return best;
+}
+
+// 合并云端/本地上传的队伍分数覆盖（Cloud.parseCloudCsv 的返回对象）：已有队伍更新 dps，未收录队伍新增样本
+function mergeTeamScoreOverrides(raw, overrides) {
+  const out = JSON.parse(JSON.stringify(raw));
+  const list = Array.isArray(out.valid_teams) ? out.valid_teams : (out.valid_teams = []);
+  const byKey = new Map();
+  list.forEach(function (t) { if (t && Array.isArray(t.members) && t.members.length === 3) byKey.set(t.members.slice().sort().join('|'), t); });
+  const names = Object.keys(overrides || {});
+  let updated = 0, added = 0, skipped = 0;
+  names.forEach(function (key) {
+    const o = overrides[key];
+    if (!o || typeof o.dps !== 'number' || !isFinite(o.dps) || o.dps <= 0) { skipped++; return; }
+    const members = key.split('|').map(function (s) { return s.trim(); }).filter(Boolean);
+    if (members.length !== 3 || new Set(members).size !== 3) { skipped++; return; }
+    const weightsMap = out.weights || {};
+    if (members.some(function (n) { return !Object.prototype.hasOwnProperty.call(weightsMap, n); })) { skipped++; return; }
+    const normKey = members.slice().sort().join('|');
+    const dps = Math.round(Math.max(0.5, Math.min(40, o.dps)) * 1000) / 1000;
+    const existing = byKey.get(normKey);
+    if (existing) {
+      existing.dps = dps;
+      existing.conf = 'high';
+      existing.weak = false;
+      existing.source = '实测上传' + (o.source ? (' · ' + o.source) : '');
+      updated++;
+    } else {
+      const t = {
+        members: members.slice(),
+        dps: dps,
+        main: guessMain(out, members),
+        source: '实测上传' + (o.source ? (' · ' + o.source) : ''),
+        conf: 'high',
+        weak: false
+      };
+      list.push(t);
+      byKey.set(normKey, t);
+      added++;
+    }
+  });
+  return { raw: out, updated: updated, added: added, skipped: skipped, total: names.length };
 }
 
 function solveLinear(A, b) {
@@ -251,6 +319,8 @@ module.exports = {
   mapToBase: mapToBase,
   mainIdentificationAccuracy: mainIdentificationAccuracy,
   applyBasesToDataFile: applyBasesToDataFile,
+  guessMain: guessMain,
+  mergeTeamScoreOverrides: mergeTeamScoreOverrides,
   train: train,
   formatReport: formatReport
 };
@@ -258,7 +328,17 @@ module.exports = {
 if (require.main === module) {
   const opts = parseArgs(process.argv.slice(2));
   const Data = require(DATA_PATH);
-  const raw = Data.RAW || Data;
+  let raw = Data.RAW || Data;
+  let mergeInfo = null;
+  if (opts.teamScores) {
+    const Cloud = require(path.join(ROOT, 'js', 'cloud.js'));
+    const text = fs.readFileSync(opts.teamScores, 'utf8');
+    const overrides = Cloud.parseCloudCsv(text);
+    const merged = mergeTeamScoreOverrides(raw, overrides);
+    raw = merged.raw;
+    mergeInfo = merged;
+    console.log('已合并实测上传队伍：已有更新 ' + merged.updated + ' 支，新增 ' + merged.added + ' 支，跳过 ' + merged.skipped + ' 支（' + opts.teamScores + '）');
+  }
   const result = train(raw, opts);
   console.log(formatReport(result, opts));
   if (opts.apply) {

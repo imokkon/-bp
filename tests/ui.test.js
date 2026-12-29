@@ -304,7 +304,7 @@ test('初始化：默认界面、4 种模式、6 个标签页、共享文档/人
   assertNoErrors(ctx);
   // 版本文件与前端版本一致
   const versionFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
-  assert.strictEqual(versionFile.version, '0.20');
+  assert.strictEqual(versionFile.version, '0.21');
   // 启动时的自动云拉取/版本检测走离线 mock，被拦截且不影响界面
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/team_scores.csv') !== -1; }), 'cloud pull should be attempted at init');
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/version.json') !== -1; }), 'update check should be attempted at init');
@@ -1174,23 +1174,40 @@ test('单队自由上传 submitManualTeam：槽位选人、校验、分数/DPS �
   assert.ok(Math.abs(ov2[key1].dps - 9.5) < 1e-9);
   assert.strictEqual(ov2[key1].score, Math.round(9.5 * k));
   assert.ok(/已上传 爱弥斯 \/ 琳奈 \/ 莫宁 → 5419 分/.test(doc.getElementById('manual-add-status').textContent), doc.getElementById('manual-add-status').textContent);
-  // 不合法/未收录队伍不能上传正常分数，只能按默认 2500 分弱队
-  const badRes = App.uploadSingleTeamScore('卜灵|爱弥斯|莫特斐', '99999');
-  assert.strictEqual(badRes, null, 'invalid team upload should be rejected');
-  assert.ok(/默认 2500 分/.test(doc.getElementById('team-scores-status').textContent), doc.getElementById('team-scores-status').textContent);
-  assert.ok(!App.storage.loadTeamScoreOverrides()['卜灵|爱弥斯|莫特斐']);
-  // 云端遗留的不合法分数：列表只显示 2500 分（上传分已忽略），不参与模型
-  const badOv = App.storage.loadTeamScoreOverrides();
-  badOv['卜灵|爱弥斯|莫特斐'] = { dps: 175.297, score: 99999, source: '人工录入', updatedAt: '2026-12-23T06:39:37.241Z' };
-  App.storage.saveTeamScoreOverrides(badOv);
-  App.model.setTeamOverrides(badOv);
+  // 任意 3 人队伍（包括未收录的安可/锁暝组合）都可以上传并生效
+  const freeKey = '安可|散华|锁暝';
+  const freeMembers = ['安可', '散华', '锁暝'];
+  assert.ok(!App.model.validTeams.has(freeKey), 'sample free team should not be in preset database');
+  const freeInfoBefore = App.model.teamPower(freeMembers);
+  assert.strictEqual(freeInfoBefore.source, 'invalid');
+  assert.ok(Math.abs(freeInfoBefore.dps - 2500 / k) < 0.001);
+  const freeRes = App.uploadSingleTeamScore(freeKey, '5200');
+  assert.ok(freeRes && freeRes.score === 5200, 'unlisted team upload should succeed');
+  const freeDps = Math.round((5200 / k) * 1000) / 1000;
+  const freeOv = App.storage.loadTeamScoreOverrides();
+  assert.ok(freeOv[freeKey], 'free team override should be saved');
+  assert.ok(Math.abs(freeOv[freeKey].dps - freeDps) < 1e-9);
+  assert.strictEqual(freeOv[freeKey].source, '人工录入');
+  const freeInfo = App.model.teamPower(freeMembers);
+  assert.strictEqual(freeInfo.valid, true);
+  assert.strictEqual(freeInfo.source, '手动上传分数 · 人工录入');
+  assert.ok(Math.abs(freeInfo.dps - freeDps) < 1e-9, 'model should use uploaded dps for unlisted team');
+  assert.ok(isFinite(App.model.teamWaveDps(freeInfo, App.model.waves[0])));
   App.renderScores();
-  const badRow = doc.querySelector('#team-manual-list .manual-row[data-key="卜灵|爱弥斯|莫特斐"]');
-  assert.ok(badRow, 'legacy invalid override row should still be visible for deletion');
-  assert.ok(/2500 分/.test(badRow.textContent), badRow.textContent);
-  assert.ok(/上传分已忽略/.test(badRow.textContent), badRow.textContent);
-  assert.ok(Math.abs(App.model.teamPower(['卜灵', '爱弥斯', '莫特斐']).dps - 2500 / k) < 0.001);
+  const freeRow = doc.querySelector('#team-manual-list .manual-row[data-key="' + freeKey + '"]');
+  assert.ok(freeRow, 'unlisted uploaded team row should render');
+  assert.ok(/5200 分/.test(freeRow.textContent), freeRow.textContent);
+  assert.ok(!/上传分已忽略/.test(freeRow.textContent), freeRow.textContent);
+  // 记录/结算页上传也允许任意队伍（_recordTeamScoresForUpload 不再跳过未收录队伍）
+  const freePack = App._recordTeamScoresForUpload({
+    assignmentA: { orderedTeams: [freeMembers, ['爱弥斯', '琳奈', '莫宁'], ['景燃', '尤诺', '守岸人']] },
+    teamManualScores: { A: [4500, null, null] }
+  });
+  assert.ok(freePack.entries.some(function (e) { return e.key === freeKey && e.score === 4500; }), 'record upload should include unlisted team');
+  assert.ok(!freePack.skipped.some(function (s) { return s.indexOf('不合法') !== -1; }));
+  // 清理自由上传覆盖，后续仍能验证未上传的未收录队伍默认 2500
   const cleanedOv = App.storage.loadTeamScoreOverrides();
+  delete cleanedOv[freeKey];
   delete cleanedOv['卜灵|爱弥斯|莫特斐'];
   App.storage.saveTeamScoreOverrides(cleanedOv);
   App.model.setTeamOverrides(cleanedOv);

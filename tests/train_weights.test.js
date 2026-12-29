@@ -14,17 +14,43 @@ let passed = 0;
 const tests = [];
 function test(name, fn) { tests.push({ name: name, fn: fn }); }
 
-test('parseArgs：默认预览模式，--apply/--lambda 可解析', () => {
+test('parseArgs：默认预览模式，--apply/--lambda/--team-scores 可解析', () => {
   const a = tw.parseArgs([]);
   assert.strictEqual(a.apply, false);
   assert.strictEqual(a.lambda, 1);
   assert.strictEqual(a.folds, 5);
-  const b = tw.parseArgs(['--apply', '--lambda=2.5', '--w-default=0.1', '--w-high=2', '--folds=3']);
+  assert.strictEqual(a.teamScores, null);
+  const b = tw.parseArgs(['--apply', '--lambda=2.5', '--w-default=0.1', '--w-high=2', '--folds=3', '--team-scores=foo.csv']);
   assert.strictEqual(b.apply, true);
   assert.strictEqual(b.lambda, 2.5);
   assert.strictEqual(b.wDefault, 0.1);
   assert.strictEqual(b.wHigh, 2);
   assert.strictEqual(b.folds, 3);
+  assert.strictEqual(b.teamScores, 'foo.csv');
+});
+
+test('mergeTeamScoreOverrides：已有队伍更新 dps、未收录队伍新增、非法跳过', () => {
+  const raw = Data.RAW || Data;
+  const beforeLen = raw.valid_teams.length;
+  const merged = tw.mergeTeamScoreOverrides(raw, {
+    '守岸人|尤诺|景燃': { dps: 9.992, score: 5700, source: '人工录入' },
+    '安可|散华|锁暝': { dps: 9.1, score: 5191, source: '人工录入' },
+    '安可|不存在|锁暝': { dps: 9.1, score: 5191, source: '异常' },
+    '安可|锁暝|守岸人': { dps: -1, score: 0, source: '删除' }
+  });
+  assert.strictEqual(merged.total, 4);
+  assert.strictEqual(merged.updated, 1);
+  assert.strictEqual(merged.added, 1);
+  assert.strictEqual(merged.skipped, 2);
+  assert.strictEqual(merged.raw.valid_teams.length, beforeLen + 1);
+  assert.strictEqual(raw.valid_teams.length, beforeLen, 'should not mutate input raw');
+  const t = merged.raw.valid_teams.filter(function (x) { return x.members.slice().sort().join('|') === '守岸人|尤诺|景燃'; })[0];
+  assert.strictEqual(t.dps, 9.992);
+  assert.strictEqual(t.conf, 'high');
+  const n = merged.raw.valid_teams.filter(function (x) { return x.members.slice().sort().join('|') === '安可|散华|锁暝'; })[0];
+  assert.ok(n && n.dps === 9.1 && n.members.length === 3, 'unlisted uploaded team should be added');
+  const ds = tw.buildDataset(merged.raw);
+  assert.strictEqual(ds.teams.length, beforeLen + 1);
 });
 
 test('solveLinear：能正确求解小型线性方程组', () => {

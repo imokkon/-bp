@@ -79,20 +79,34 @@
   };
   ScoreModel.prototype.getBuff = function () { return this.currentBuff; };
 
-  // 合法配队数据库：只有数据中查到的/配队偏好里的组合才允许作为有效队伍
+  // 合法配队数据库 + 人工上传覆盖：内置合法队伍优先查表；任意 3 人组合被人工上传分数后也作为有效队伍加入
   ScoreModel.prototype._buildValidTeams = function (teamOverrides) {
     if (teamOverrides === undefined) teamOverrides = this.currentTeamOverrides || {};
+    if (!teamOverrides || typeof teamOverrides !== 'object') teamOverrides = {};
     this.validTeams = new Map();
     this.validTeamsByChar = new Map();
     this.charBestDpsCache = new Map();
     const minScore = (typeof this.raw.min_team_score === 'number') ? this.raw.min_team_score : 3500;
     const self = this;
     function dpsToScore(dps) { return dps * 10000 * self.k * 0.000834 * 120; }
+    function hasValidDps(o) { return !!(o && typeof o.dps === 'number' && isFinite(o.dps) && o.dps > 0); }
+    function addEntry(entry) {
+      const key = sortedKey(entry.members);
+      self.validTeams.set(key, entry);
+      for (let j = 0; j < 3; j++) {
+        const n = entry.members[j];
+        if (!self.validTeamsByChar.has(n)) self.validTeamsByChar.set(n, []);
+        self.validTeamsByChar.get(n).push(entry);
+      }
+    }
     const list = this.raw.valid_teams || [];
     for (let i = 0; i < list.length; i++) {
       const t = list[i];
       if (!t || !Array.isArray(t.members) || t.members.length !== 3) continue;
       const key = sortedKey(t.members);
+      const o = Object.prototype.hasOwnProperty.call(teamOverrides, key) ? teamOverrides[key] : null;
+      const hasOverride = hasValidDps(o);
+      // 被举报「队伍不可能」拉黑的队伍始终不参与模型（黑名单优先于上传分数）
       if (this.teamBlacklist && this.teamBlacklist.has(key)) continue;
       const entry = {
         members: t.members.slice(),
@@ -103,14 +117,11 @@
         weak: !!t.weak,
         valid: true
       };
-      if (teamOverrides && Object.prototype.hasOwnProperty.call(teamOverrides, key)) {
-        const o = teamOverrides[key];
-        if (o && typeof o.dps === 'number' && isFinite(o.dps) && o.dps > 0) {
-          entry.dps = Math.round(Math.max(0.5, Math.min(40, o.dps)) * 1000) / 1000;
-          entry.source = '手动上传分数' + (o.source ? (' · ' + o.source) : '');
-          entry.conf = 'manual';
-          entry.weak = dpsToScore(entry.dps) < minScore - 1e-6;
-        }
+      if (hasOverride) {
+        entry.dps = Math.round(Math.max(0.5, Math.min(40, o.dps)) * 1000) / 1000;
+        entry.source = '手动上传分数' + (o.source ? (' · ' + o.source) : '');
+        entry.conf = 'manual';
+        entry.weak = dpsToScore(entry.dps) < minScore - 1e-6;
       }
       entry._dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
       entry._profile = this.teamEnvProfiles.get(key) || null;
@@ -118,13 +129,35 @@
       entry._roleBuff = (entry.conf === 'default') ? 1 : ((entry._profile && entry._profile.length >= 7) ? entry._profile[6] : 1);
       entry._pickDps = entry._dpsEff;
       entry._midx = [this._nameIdx.get(t.members[0]), this._nameIdx.get(t.members[1]), this._nameIdx.get(t.members[2])];
-      this.validTeams.set(key, entry);
-      for (let j = 0; j < 3; j++) {
-        const n = t.members[j];
-        if (!this.validTeamsByChar.has(n)) this.validTeamsByChar.set(n, []);
-        this.validTeamsByChar.get(n).push(entry);
-      }
+      addEntry(entry);
     }
+    // 未收录/任意 3 人组合的人工上传覆盖：动态创建有效队伍（只接受 3 名已知且互不重复的角色）
+    Object.keys(teamOverrides).forEach(function (key) {
+      if (self.validTeams.has(key)) return;
+      if (self.teamBlacklist && self.teamBlacklist.has(key)) return;
+      const o = teamOverrides[key];
+      if (!hasValidDps(o)) return;
+      const members = String(key).split('|').map(function (s) { return s.trim(); }).filter(Boolean);
+      if (members.length !== 3 || new Set(members).size !== 3) return;
+      if (members.some(function (n) { return !self._nameIdx.has(n) || !self.weights[n]; })) return;
+      const dps = Math.round(Math.max(0.5, Math.min(40, o.dps)) * 1000) / 1000;
+      const main = self.chooseMain(members);
+      const entry = {
+        members: members,
+        dps: dps,
+        main: main,
+        source: '手动上传分数' + (o.source ? (' · ' + o.source) : ''),
+        conf: 'manual',
+        weak: dpsToScore(dps) < minScore - 1e-6,
+        valid: true
+      };
+      entry._dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
+      entry._profile = self.teamEnvProfiles.get(key) || null;
+      entry._roleBuff = (entry._profile && entry._profile.length >= 7) ? entry._profile[6] : 1;
+      entry._pickDps = entry._dpsEff;
+      entry._midx = members.map(function (n) { return self._nameIdx.get(n); });
+      addEntry(entry);
+    });
     // 预计算每名角色参与的最高队伍 DPS（角色池排序/提示高频调用）
     const bestMap = this.charBestDpsCache;
     this.validTeamsByChar.forEach(function (arr, n) {

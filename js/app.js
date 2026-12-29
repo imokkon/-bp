@@ -8,7 +8,7 @@
   const DEFAULT_CLOUD = (W.Cloud && W.Cloud.DEFAULT_BASE) || '';
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.20';
+  const APP_VERSION = '0.21';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -2782,8 +2782,6 @@
         for (let i = 0; i < 3; i++) {
           const team = st.teams[i];
           if (!team || team.length !== 3) continue;
-          const info = self.model.teamPower(team);
-          if (!info || info.valid === false || info.source === 'invalid') { skipped.push(team.join('/') + '（不合法队伍）'); continue; }
           const score = Math.round(mr.teamScores[i].score);
           const dps = Math.round((score / k) * 1000) / 1000;
           if (!(dps > 0) || !(score > 0)) { skipped.push(team.join('/') + '（分数无效）'); continue; }
@@ -2895,8 +2893,6 @@
           const raw = manual[i];
           const score = (typeof raw === 'number' && isFinite(raw) && raw > 0) ? raw : null;
           if (score == null) { missing.push(side + ' T' + (i + 1) + ' ' + team.join('/')); continue; }
-          const info = App.model.teamPower(team);
-          if (!info || info.valid === false || info.source === 'invalid') { skipped.push(team.join('/') + '（不合法/已拉黑队伍）'); continue; }
           const dps = Math.round((score / k) * 1000) / 1000;
           if (!(dps > 0)) { skipped.push(team.join('/') + '（分数无效）'); continue; }
           entries.push({
@@ -3099,9 +3095,9 @@
       const val = parseFloat(rawVal);
       if (!isFinite(val) || val <= 0) { if (status) status.textContent = '请输入有效的分数（结算分≥100，或 0+1 万 DPS<100）。'; return null; }
       const members = this._teamMembersForKey(key);
-      if (!members || members.length !== 3) { if (status) status.textContent = '队伍成员信息异常，无法上传。'; return null; }
-      if (!this.model.validTeams.has(key)) {
-        if (status) status.textContent = '该队伍不合法或未收录，按规则默认 2500 分弱队计算，不能上传正常分数。';
+      if (!members || members.length !== 3 || new Set(members).size !== 3) { if (status) status.textContent = '队伍成员信息异常，无法上传。'; return null; }
+      if (!members.every(function (n) { return Object.prototype.hasOwnProperty.call(this.model.weights, n); }, this)) {
+        if (status) status.textContent = '请选择 3 名游戏内存在的不同角色后再上传。';
         return null;
       }
       const k = 10000 * this.model.k * 0.000834 * 120;
@@ -3401,8 +3397,9 @@
           const partners = members.filter(function (n) { return n !== main; });
           let chips = '';
           partners.forEach(function (n) { chips += memberChip(n); });
-          const score = it.invalid ? 2500 : ((typeof o.score === 'number' && isFinite(o.score)) ? o.score : Math.round(o.dps * k));
-          const metaTxt = it.invalid ? '不合法/未收录 · 默认2500分（上传分已忽略）' : (r1(o.dps) + '万 · ' + (o.source || '人工录入'));
+          const score = (typeof o.score === 'number' && isFinite(o.score)) ? o.score : Math.round(o.dps * k);
+          const isBlacklisted = !!(self.storage.loadTeamBlacklist && self.storage.loadTeamBlacklist()[key]);
+          const metaTxt = it.invalid ? (isBlacklisted ? ('已被拉黑 · 不参与模型（' + r1(o.dps) + '万）') : ('成员信息异常 · 无法应用（' + r1(o.dps) + '万）')) : (r1(o.dps) + '万 · ' + (o.source || '人工录入'));
           html += '<div class="team-row manual-row" data-key="' + esc(key) + '">' +
             '<span class="tr-name">' + chips + '</span>' +
             '<span class="tr-score">' + score + ' 分</span>' +

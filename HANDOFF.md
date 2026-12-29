@@ -5,9 +5,9 @@
 > 交接文件：记录项目**当前状态、没做完的事、已知问题、下次从哪继续**。
 > 技术细节看 `ARCHITECTURE.md`，用法看 `README.md`，服务器/git 地址在本文件末尾。
 
-## 1. 当前状态（截至 2026-12-25）
+## 1. 当前状态（截至 2026-12-29）
 
-- **版本**：`0.20`（0.01/0.02 递进制）。产品名「猫娘BP 模拟器」，仓库 `https://github.com/imokkon/-bp`（main 分支）。
+- **版本**：`0.21`（0.01/0.02 递进制）。产品名「猫娘BP 模拟器」，仓库 `https://github.com/imokkon/-bp`（main 分支）。
   - 0.10（另一台设备）修复热更新时安装目录被改名/移动导致 `NotFoundError`：自动清除失效目录句柄并提示重新选目录。
   - 0.11 线上匹配后先手/后手自选 + 掷骰子；0.12 仓库排布清理 + 指引通俗化 + 应用内帮助页更新。
   - 0.13（另一台设备合并）version.json 加 `note` 公告字段 + 更新横幅手动下载 `bp.zip` 按钮 + `/bp.zip` 下载响应头。
@@ -17,11 +17,12 @@
   - 0.17 模式入口重整为 PVE / 练习模式 / PVP / PVP（计时版），EVE（原 AI vs AI）从 UI/代码/存储/文档清理；新增完全独立的限时 PVP（`/api/timed/*` + 前端 `timedpvp` 状态机），与旧 `/api/match/*` 隔离：每步 60 秒、轮到即计时、操作/无效点击/轮询不重置、同一方连续步各自独立 60 秒、到 0 后有 1 秒网络宽限（只接受归零前发出的手动请求）后随机自动落子（auto/timeout 标记、日志显示超时自动）、掉线 TTL 180 秒且自动落子不刷新心跳；撤回/重开成功重置完整 60 秒，当前过 deadline 或撤回范围含自动落子/出现过自动落子后重开会被拒绝；倒计时用服务器 remainingMs + 本地 100ms 递减 + 320ms 轮询校正，旧同 seq 迟到响应不会复活计时；客户端 move 带 stepIndex 防同侧迟到误落；跨模式切换统一关闭另一套房间/轮询；连续第二局保存按钮/输入复位；timedpvp 记录保留 auto/timeout 标记。本地隔离测试版：`猫娘bp-限时PVP测试版.zip`（output/isolated_timed_pvp，本地 18190/18191/18192，15 项里程碑全过）。
   - 0.18 限时倒计时从顶部状态卡移到「角色池」标题右侧（选角色处）；修复默认 4000/3500 占位队被本期角色强化放大导致的 AI 优先级虚高：`conf='default'` 的队伍不叠加角色增益倍率，`_pickDps` 乘 0.85 置信折扣、候选计数按 0.2 计（忌炎 base 仍为 4.521，不再进 AI 前五/候选前 14）。老版本统一归档到工作目录 `老版本/`（v0.15 副本、0.18 解压副本、旧隔离测试版、v0.07 旧包；已 gitignore）；根目录只保留当前 `猫娘bp.zip` 与 `本地双开特供版/`。
   - 0.19 AI 胜率前五选去重：前几步连续 BAN 时贪心补完会让多个高优先角色胜率完全相同（都会在后续 BAN 被禁完）；rankMoves 在候选里存在 ≥N 个不同胜率时优先展示不同胜率代表，1ban/2ban 前五不再五个一样。
-  - 0.20（本次）不合法/未收录兜底队默认分从 3000 改为 2500（`valid:true, weak:true, source:'invalid'`，不吃环境乘数、不能上传正常分）；举报「队伍很猎奇」仍按 3000 分处理，两者区分不变。
+  - 0.20 不合法/未收录兜底队默认分从 3000 改为 2500（`valid:true, weak:true, source:'invalid'`，不吃环境乘数）；举报「队伍很猎奇」仍按 3000 分处理，两者区分不变。
+  - 0.21（本次）修复自由上传队伍分数限制：任意 3 名不同角色组合（包括未收录的安可/锁暝等）都可以在「队伍分数上传」上传实测分，上传后模型动态创建 `conf:'manual'` 队伍并按上传分参与评分；手动单队上传、本局结算分数上传、BP 记录逐队分数上传全部放开；被举报「队伍不可能」拉黑的队伍仍排除（黑名单优先）；内置角色基础权重用 363 支内置队伍 + 云端实测上传覆盖（目前 `守岸人|尤诺|景燃` 9.992/5700 分）经 `scripts/train_ai_weights.js --team-scores=... --apply` 重训并写回 `js/data.js`（景燃 6.88→6.9、尤诺 5.602→5.612、守岸人 4.928→4.935 等小幅变化，CV R² 0.521）；修复列表对未收录上传行显示「上传分已忽略」的问题。
 - **规则**：各禁 4 选 9（26 步蛇形），2 体力通奶（白芷/维里奈/守岸人/卜灵/莫宁/穗穗）可进两队。蛇形顺序（A/B 为游戏最终 side）：
   `1A禁 2B禁 3A禁 4B禁 5A选 6B选 7B选 8A选 9A选 10B选 11B选 12A选 13A选 14B选 15B禁 16A禁 17A禁 18B禁 19B选 20A选 21A选 22B选 23B选 24A选 25A选 26B选`。
 - **矩阵**：S3P1（第10期），BOSS 无常凶鹭/海维夏/飞廉之猩/天演溯心/矩阵奇藏，胜率斜率 k=4。
-- **队伍库**：合法队伍 + 应用黑名单；不合法/未收录组合默认 2500 分弱队（`valid:true, weak:true, source:'invalid'`），只有被举报「不可能」拉黑才 `valid:false`。
+- **队伍库**：合法队伍 + 应用黑名单；不合法/未收录组合默认 2500 分弱队（`valid:true, weak:true, source:'invalid'`），只有被举报「不可能」拉黑才 `valid:false`；任意 3 人组合上传实测分后动态加入有效队伍并按上传分计算（黑名单仍优先）。
 - **线上双人 BP（0.11 新增先手/后手自选）**：
   - 房间 phase：`waiting`（等对手）→ `picking`（双方选边）→ `playing`（26 步禁选）→ `finished`。
   - 座位 A（先来）/ B（后来）与游戏 side 解耦：`prefA/prefB`（first/second）+ `diceA/diceB` + `sideOfA/sideOfB`。
@@ -34,9 +35,9 @@
 - **热更新**：`/version.json` 检测，`/update/manifest.json` + `/update/*` 12 路并发下载覆盖（File System Access API + IndexedDB 目录句柄）；目录改名/移动导致句柄失效时自动清句柄并提示重新选择；服务端 zip 缓存按 (mtime_ns,size,ino) 失效，manifest 带 files/sizes/sha256/version。
 - **性能优化**：model.js 预计算/缓存 teamWaveDps、`_relayTotalFast`、picks 3D 缓存、quickPoolScore 记忆化、pickPriorityBatch、charBestDps；ai.js 规划式选人 `_planFor`/`_planLegalTargets`、rankMoves 局面缓存；app.js `_orderedRoster` 缓存、renderPool 原地更新、按需渲染 tab、estimateCurrentProbA 缓存，保留异步 `_renderTop5` 与听牌高亮。
 - **测试**（全部使用本地临时端口/临时数据目录，不碰生产）：
-  - `node tests/engine.test.js` 9/9
+  - `node tests/engine.test.js` 10/10
   - `node tests/train_manual.test.js` 7/7
-  - `node tests/train_weights.test.js` 5/5
+  - `node tests/train_weights.test.js` 6/6
   - `node tests/ui.test.js` 20/20
   - `node tests/online_flow.test.js` 30/30
   - `node tests/online_cancel.test.js` 6/6
@@ -44,13 +45,14 @@
   - `node tests/timed_server.test.js` 8/8（限时服务端计时/宽限/自动随机/撤回重开/TTL/迟到请求/隔离）
   - `node tests/timed_pvp.test.js` 13/13（限时客户端匹配/选边/倒计时/超时/撤回重开/跨模式/结算/重连）
   - `node tests/hot_update.test.js` 5/5
+  - 0.21 全套共 113 项通过。
 
 ## 2. 待办
 
-1. **实测分上传/分数推测流程（设计已想好，待实现）**：上传时区分「实测结算分 / 0+1 DPS」与场景（单队120s/三队接力/整局），记录赛季/期数/BOSS/Buff/R1-R3/顺序/备注等环境元数据；原始观测与标准化强度分开存；按「实测 > 高可信拉表 > 推测 > 默认4000/3500 > 未收录2500」优先级；推测层用同主C换辅助/奶妈的带先验收缩模型；环境层统一投影（不二次乘算）；积累 30～50 支实测后拿先验+实测做加权回归重训并留验证集；界面显示实测/推测/拉表/默认来源与置信度；保存记录只上传手动填写分数，禁止自动上传模拟分（当前 `uploadCurrentScores` 仍有该问题，待按新 schema 重做）。
+1. **实测分上传/分数推测流程（0.21 已放开任意队伍上传，完整 schema 待做）**：上传时区分「实测结算分 / 0+1 DPS」与场景（单队120s/三队接力/整局），记录赛季/期数/BOSS/Buff/R1-R3/顺序/备注等环境元数据；原始观测与标准化强度分开存；按「实测 > 高可信拉表 > 推测 > 默认4000/3500 > 未收录2500」优先级；推测层用同主C换辅助/奶妈的先验收缩模型；环境层统一投影（不二次乘算）；积累 30～50 支实测后拿先验+实测做加权回归重训并留验证集；界面显示实测/推测/拉表/默认来源与置信度；保存记录目前仍可能在手动填分时自动调用 `uploadCurrentScores`，后续按新 schema 重做。
 2. **环境模型后续数据缺口**：R2/R3（nt20 200–209）未建模；恒谐·偏移当前无角色可触发；无常/海维夏/飞廉部分机制文本待实机复核；天演溯心 nanoka base_stats 字段异常；安娜无角色资料；元素级精确伤害占比缺失（team_env 为映射近似）；13 条角色增益会放大默认 4000 占位队，等实测分替换；丽贝卡额外疲劳未进入 BP 次数。
 3. **2 体力奶妈手动拖拽复用**：手动 `moveChar` 是移动不是复制，奶妈进队后缺「复制到另一队」按钮（池子给两个头像可复用，进队后没有第二个头像）。
-4. **权重二次训练（等人工分）**：0.14 已用内置 363 支队伍分数表完成第一轮 base 权重重训；`applyTrustedRecords` 仍在，等人工实测分够后按新流程再拟合校正。`f2/f3` 未参与模型计算。
+4. **权重二次训练（持续）**：0.14 已用内置 363 支队伍分数表完成第一轮 base 权重重训；0.21 已支持 `scripts/train_ai_weights.js --team-scores=<云端CSV> --apply` 把云端实测上传覆盖纳入岭回归并写回 `js/data.js`（当前仅 1 支实测覆盖，变化较小）；等人工实测分够后重复跑并留验证集。`f2/f3` 未参与模型计算。
 5. **文档/版本同步**：任何改动后更新本文件、ENVIRONMENT.md；发版改 `app.js` 的 `APP_VERSION` + `version.json` 两处。
 6. **限时 PVP 已知边界**：掉线清理 TTL 180 秒（保证先按步自动落子）；旧 `/api/match/*` 与 timed 接口都不校验调用者身份（只按 side，属旧设计遗留）；第三方 GET 带 side 可刷新心跳；服务端公开状态锁内读 users.json 有优化空间；`server/README.md` / `ARCHITECTURE.md` 已同步 timed 接口。
 7. **可选后续**：`猫娘bp.zip` 长期可考虑改走 GitHub Release；`HANDOFF.md`/`ARCHITECTURE.md` 偏内部文档；`assets/avatars` 有 7 个已下架角色头像仍被 data.js 引用（发布包已自动排除）。
@@ -65,7 +67,7 @@
 
 ## 4. 关键决策记录
 
-- **不合法队伍默认 2500 分**：未收录/定位不合规的组合是 2500 分弱队（`valid:true, weak:true`）；只有举报「队伍不可能」拉黑才 `valid:false`。手动上传分数跳过 `source:'invalid'` 和 `'blacklisted'` 的队伍。
+- **不合法队伍默认 2500 分 + 任意队伍可上传（0.21 变更）**：未收录/定位不合规的组合未上传时是 2500 分弱队（`valid:true, weak:true`）；任意 3 名不同角色上传实测分后动态创建 `source:'手动上传分数…', conf:'manual'` 的有效队伍并按上传分计算；被举报「队伍不可能」拉黑的队伍仍排除（黑名单优先）。
 - **重连已移除**：`_tryReconnectOnline` 不再自动调用；服务器 clientId 回查保留（防同 clientId 占两房）。
 - **掉线判据 60 秒 + 后台清理线程**，轮询带 clientId/side 即心跳。
 - **乐观更新**：`onlineMove` 先本地 apply 再 POST；轮询遇到在途请求不覆盖本地，失败回滚重建。
