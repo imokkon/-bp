@@ -304,7 +304,7 @@ test('初始化：默认界面、4 种模式、6 个标签页、共享文档/人
   assertNoErrors(ctx);
   // 版本文件与前端版本一致
   const versionFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
-  assert.strictEqual(versionFile.version, '0.22');
+  assert.strictEqual(versionFile.version, '0.23');
   // 启动时的自动云拉取/版本检测走离线 mock，被拦截且不影响界面
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/team_scores.csv') !== -1; }), 'cloud pull should be attempted at init');
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/version.json') !== -1; }), 'update check should be attempted at init');
@@ -1093,6 +1093,94 @@ test('双人 BP 模式：双方都由人选、无 AI 自动行动、可记录实
   assert.deepStrictEqual(JSON.parse(JSON.stringify(rec2.manualScores)), { A: 5123, B: 4877 });
   assertNoErrors(ctx);
   assertNoErrors(ctx2);
+});
+
+test('BP 记录点开查看选好的阵容：展开/收起、BAN/PICK、三队分数、旧记录兼容与交互不误触', async () => {
+  const ctx = createApp();
+  const App = ctx.App, doc = ctx.document;
+  playPlannedPvp(ctx);
+  setTeamScore(ctx, 'A', 0, 5555);
+  doc.getElementById('record-note').value = '阵容详情测试';
+  doc.getElementById('btn-save-record').click();
+  const saved = App.storage.loadRecords()[0];
+  doc.querySelector('#main-tabs .tab-btn[data-tab="records"]').click();
+  let item = doc.querySelector('#records-list .record-item[data-record="' + saved.id + '"]');
+  assert.ok(item, 'saved record should render');
+  let detail = item.querySelector('.record-detail');
+  assert.ok(detail, 'record detail container should exist');
+  assert.strictEqual(detail.hidden, true, 'record detail should start collapsed');
+  assert.strictEqual(item.querySelector('[data-toggle-record]').textContent, '展开阵容');
+  assert.strictEqual(item.querySelector('.record-head').getAttribute('aria-expanded'), 'false');
+  // 点击记录标题/卡片可展开
+  item.querySelector('.record-head').click();
+  assert.strictEqual(detail.hidden, false, 'clicking record head should expand detail');
+  assert.strictEqual(item.classList.contains('expanded'), true);
+  assert.strictEqual(item.querySelector('[data-toggle-record]').textContent, '收起阵容');
+  assert.strictEqual(item.querySelector('.record-head').getAttribute('aria-expanded'), 'true');
+  // BAN：双方各 4 个头像徽章，共 8 个
+  assert.strictEqual(item.querySelectorAll('.record-detail-bans .result-ban-chip').length, 8, '8 ban chips');
+  // 选好的阵容：双方 3 队 × 3 人 = 18 个角色块，6 行队伍
+  assert.strictEqual(item.querySelectorAll('.record-detail .record-detail-side').length, 2);
+  assert.strictEqual(item.querySelectorAll('.record-detail .record-team-row').length, 6, '3 teams per side');
+  assert.strictEqual(item.querySelectorAll('.record-detail .record-team-member').length, 18, '18 picked members shown');
+  assert.strictEqual(item.querySelectorAll('.record-detail .record-team-avatar').length, 18, 'avatars shown');
+  saved.picks.A.concat(saved.picks.B).forEach(function (n) { assert.ok(detail.textContent.indexOf(n) !== -1, 'pick missing in detail: ' + n); });
+  saved.bans.A.concat(saved.bans.B).forEach(function (n) { assert.ok(detail.textContent.indexOf(n) !== -1, 'ban missing in detail: ' + n); });
+  // 手动队伍分数与备注展示
+  assert.ok(/实测 5555/.test(detail.textContent), 'manual team score should show: ' + detail.textContent.slice(0, 300));
+  assert.ok(/5555 分/.test(detail.textContent), 'manual score should show in team score column');
+  assert.ok(detail.textContent.indexOf('阵容详情测试') !== -1, 'note should show in detail meta');
+  assert.ok(/score|A \d|B \d/.test(item.textContent) || item.textContent.indexOf('A胜率') !== -1);
+  // 勾选靠谱等交互不应误触展开/收起
+  const cb = item.querySelector('.rec-trusted');
+  cb.checked = true;
+  cb.dispatchEvent(new ctx.window.Event('change', { bubbles: true }));
+  assert.strictEqual(item.querySelector('.record-detail').hidden, false, 'checkbox interaction must not collapse detail');
+  // 重新渲染记录列表后展开状态保持
+  App.renderRecords();
+  item = doc.querySelector('#records-list .record-item[data-record="' + saved.id + '"]');
+  assert.strictEqual(item.querySelector('.record-detail').hidden, false, 'expanded state should persist across render');
+  // 点击记录正文可收起
+  item.querySelector('.record-body').click();
+  assert.strictEqual(item.querySelector('.record-detail').hidden, true, 'clicking record body should collapse');
+  // 展开按钮可再次展开；上传按钮不应误触收起
+  item.querySelector('[data-toggle-record]').click();
+  assert.strictEqual(item.querySelector('.record-detail').hidden, false);
+  const uploadBtn = item.querySelector('[data-upload-record]');
+  uploadBtn.click();
+  item = doc.querySelector('#records-list .record-item[data-record="' + saved.id + '"]');
+  assert.strictEqual(item.querySelector('.record-detail').hidden, false, 'upload button must not toggle detail');
+  assert.ok(/已上传/.test(doc.getElementById('record-upload-status').textContent));
+  // 键盘 Enter 切换
+  const head = item.querySelector('.record-head');
+  head.dispatchEvent(new ctx.window.KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+  assert.strictEqual(item.querySelector('.record-detail').hidden, true, 'keyboard Enter should toggle detail');
+  // 旧记录没有 assignmentA/B 时也能点开（自动回退当前模型/选人分组）
+  const legacy = JSON.parse(JSON.stringify(saved));
+  legacy.id = 'rec_legacy_no_assign';
+  legacy.note = '旧记录无 assignment';
+  legacy.teamManualScores = null;
+  legacy.manualScores = null;
+  delete legacy.assignmentA;
+  delete legacy.assignmentB;
+  legacy.history = [];
+  legacy.mode = 'human';
+  legacy.humanSide = 'A';
+  legacy.aiSide = 'B';
+  legacy.playerA = undefined;
+  legacy.playerB = undefined;
+  legacy.scoreUploadedAt = null;
+  legacy.uploadedTeamCount = null;
+  App.storage.addRecord(legacy);
+  App.renderRecords();
+  const legacyItem = doc.querySelector('#records-list .record-item[data-record="rec_legacy_no_assign"]');
+  assert.ok(legacyItem, 'legacy record should render');
+  legacyItem.querySelector('.record-head').click();
+  const legacyDetail = legacyItem.querySelector('.record-detail');
+  assert.strictEqual(legacyDetail.hidden, false);
+  assert.strictEqual(legacyDetail.querySelectorAll('.record-team-row').length, 6, 'legacy fallback shows 6 teams');
+  assert.strictEqual(legacyDetail.querySelectorAll('.record-team-member').length, 18, 'legacy fallback shows 18 members');
+  assertNoErrors(ctx);
 });
 
 test('共享文档/人工队分数列表与预测分数表：分组折叠、搜索筛选、下载 CSV、上传后人工录入展示', async () => {

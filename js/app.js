@@ -8,7 +8,7 @@
   const DEFAULT_CLOUD = (W.Cloud && W.Cloud.DEFAULT_BASE) || '';
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.22';
+  const APP_VERSION = '0.23';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -119,6 +119,7 @@
     currentTop5: [],
     top5Log: [],
     poolSearch: '',
+    expandedRecords: {},    // BP 记录展开状态：id -> true
     teamSearch: '',
     teamFilter: 'all',
     builders: null,
@@ -698,12 +699,23 @@
         }
       });
       $('records-list').addEventListener('click', function (ev) {
+        const toggleBtn = ev.target.closest ? ev.target.closest('[data-toggle-record]') : null;
+        if (toggleBtn) { self.toggleRecordDetail(toggleBtn.getAttribute('data-toggle-record')); return; }
+        if (!ev.target.closest || !ev.target.closest('button, input, label, a, select, textarea')) {
+          const hit = ev.target.closest('.record-head, .record-body');
+          if (hit) {
+            const item = hit.closest('.record-item');
+            if (item) { self.toggleRecordDetail(item.getAttribute('data-record')); return; }
+          }
+        }
         const upBtn = ev.target.closest ? ev.target.closest('[data-upload-record]') : null;
         if (upBtn) { self.uploadRecordScores(upBtn.getAttribute('data-upload-record')); return; }
         const btn = ev.target.closest ? ev.target.closest('[data-del]') : null;
         if (!btn) return;
         if (btn.getAttribute('data-confirm') === '1') {
-          self.storage.deleteRecord(btn.getAttribute('data-del'));
+          const delId = btn.getAttribute('data-del');
+          self.storage.deleteRecord(delId);
+          if (self.expandedRecords) delete self.expandedRecords[delId];
           self.renderRecords();
           self.renderWeights();
           self.pushRecordsCloud();
@@ -711,6 +723,14 @@
           btn.setAttribute('data-confirm', '1');
           btn.textContent = '再点一次确认删除';
         }
+      });
+      $('records-list').addEventListener('keydown', function (ev) {
+        if (ev.key !== 'Enter' && ev.key !== ' ') return;
+        const head = ev.target.closest ? ev.target.closest('.record-head') : null;
+        if (!head || (ev.target.closest && ev.target.closest('button, input, label, a'))) return;
+        ev.preventDefault();
+        const item = head.closest('.record-item');
+        if (item) self.toggleRecordDetail(item.getAttribute('data-record'));
       });
     },
 
@@ -3052,6 +3072,125 @@
       return { uploaded: uploaded, overwritten: overwritten, skipped: skipped, missing: pack.missing };
     },
 
+    _recordSideLabel: function (rec, side) {
+      if (rec.mode === 'pvp') return '玩家' + side;
+      if (rec.mode === 'online' || rec.mode === 'timedpvp') return side === 'A' ? (rec.playerA || '玩家A') : (rec.playerB || '玩家B');
+      if (rec.humanSide) return rec.humanSide === side ? '你' : 'AI';
+      return side;
+    },
+
+    _recordAssignmentForDisplay: function (rec, side) {
+      const saved = rec['assignment' + side];
+      if (saved && Array.isArray(saved.orderedTeams) && saved.orderedTeams.length === 3) return saved;
+      const picks = (rec.picks && Array.isArray(rec.picks[side])) ? rec.picks[side] : [];
+      if (picks.length === 9) {
+        try {
+          const ev = this.model.evaluateAssignment(picks);
+          return {
+            orderedTeams: ev.orderedTeams.map(function (t) { return t.slice(); }),
+            teamScores: ev.teamScores.map(function (ts) {
+              return {
+                members: ts.team.members.slice(), main: ts.team.main, dps: r1(ts.team.dps), score: r1(ts.score),
+                valid: ts.team.valid !== false, weak: !!ts.team.weak, source: ts.team.source || ''
+              };
+            }),
+            totalScore: r1(ev.totalScore), wavesCleared: ev.wavesCleared, finalWavePct: Math.round(ev.finalWavePct * 10) / 10
+          };
+        } catch (e) { /* fall back to chunked picks */ }
+      }
+      const teams = [[], [], []];
+      picks.forEach(function (n, i) { if (i < 9) teams[Math.floor(i / 3)].push(n); });
+      return {
+        orderedTeams: teams,
+        teamScores: teams.map(function (t) { return { members: t, score: null, dps: null, main: null, valid: true, weak: false, source: '' }; }),
+        totalScore: (rec.scores && rec.scores[side] != null) ? rec.scores[side] : null,
+        wavesCleared: null, finalWavePct: null
+      };
+    },
+
+    _renderRecordDetail: function (rec) {
+      const self = this;
+      const bansA = (rec.bans && rec.bans.A) || [];
+      const bansB = (rec.bans && rec.bans.B) || [];
+      const banChip = function (n) {
+        return '<span class="result-ban-chip">' + avatarImg(n, 'result-ban-avatar') + '<span class="result-ban-name">' + esc(n) + '</span></span>';
+      };
+      const renderBans = function (side, list) {
+        const inner = list.length ? list.map(banChip).join('') : '<span class="muted">—</span>';
+        return '<div class="result-ban-side side-' + side + '"><strong>' + side + ' 禁用（' + list.length + '/4）：</strong><div class="result-ban-chips">' + inner + '</div></div>';
+      };
+      const renderSide = function (side) {
+        const asg = self._recordAssignmentForDisplay(rec, side);
+        const teams = Array.isArray(asg.orderedTeams) ? asg.orderedTeams : [];
+        const tScores = Array.isArray(asg.teamScores) ? asg.teamScores : [];
+        const manualArr = (rec.teamManualScores && Array.isArray(rec.teamManualScores[side])) ? rec.teamManualScores[side] : [];
+        const total = (rec.scores && rec.scores[side] != null) ? rec.scores[side] : (asg.totalScore != null ? asg.totalScore : null);
+        const isWinner = rec.winnerSide === side;
+        let teamHtml = '';
+        for (let i = 0; i < 3; i++) {
+          const info = tScores[i] || {};
+          const members = (Array.isArray(teams[i]) && teams[i].length) ? teams[i] : ((info.members && info.members.length) ? info.members : []);
+          const manualVal = manualArr[i];
+          const hasManual = typeof manualVal === 'number' && isFinite(manualVal) && manualVal > 0;
+          const score = (info.score != null && isFinite(info.score)) ? info.score : (hasManual ? manualVal : null);
+          const chips = members.map(function (n) {
+            return '<span class="record-team-member">' + avatarImg(n, 'record-team-avatar') + '<span class="nm">' + esc(n) + '</span></span>';
+          }).join('');
+          let sub = '';
+          if (hasManual) sub = '实测 ' + esc(manualVal);
+          else if (info.dps != null && isFinite(info.dps)) sub = 'DPS ' + r1(info.dps) + '万';
+          if (info.source) sub += (sub ? ' · ' : '') + esc(info.source);
+          teamHtml += '<div class="record-team-row tier-' + (i + 1) + '">' +
+            '<div class="record-team-tier"><strong>T' + (i + 1) + '</strong></div>' +
+            '<div class="record-team-members">' + (chips || '<span class="muted">无记录</span>') + '</div>' +
+            '<div class="record-team-score">' + (score != null ? (r1(score) + ' 分') : '未记录分数') + (sub ? '<small>' + sub + '</small>' : '') + '</div>' +
+            '</div>';
+        }
+        const extra = [];
+        if (asg.wavesCleared != null) extra.push('清完轮次：' + asg.wavesCleared + ' 波');
+        if (asg.finalWavePct != null) extra.push('末波剩余：' + Number(asg.finalWavePct).toFixed(1) + '%');
+        return '<div class="record-detail-side' + (isWinner ? ' winner' : '') + '">' +
+          '<div class="record-detail-head"><div><strong>' + esc(side + ' · ' + self._recordSideLabel(rec, side)) + '</strong>' +
+          (isWinner ? ' <span class="tag tag-' + side.toLowerCase() + '">胜</span>' : '') + '</div>' +
+          '<span class="record-detail-total">' + (total != null ? r1(total) + ' 分' : '—') + '</span></div>' +
+          '<div class="record-detail-teams">' + teamHtml + '</div>' +
+          (extra.length ? '<div class="record-detail-meta">' + esc(extra.join(' · ')) + '</div>' : '') +
+          '</div>';
+      };
+      const meta = [];
+      if (rec.note) meta.push('备注：' + rec.note);
+      if (rec.scoreUploadedAt) meta.push('实测分数已上传' + (rec.uploadedTeamCount ? (' ' + rec.uploadedTeamCount + ' 支') : '') + ' · 权重学习率×3');
+      if (rec.trusted) meta.push('已标记靠谱');
+      const open = !!(this.expandedRecords && this.expandedRecords[rec.id]);
+      return '<div class="record-detail"' + (open ? '' : ' hidden') + '>' +
+        '<div class="record-detail-bans"><div class="result-bans-inner">' + renderBans('A', bansA) + renderBans('B', bansB) + '</div></div>' +
+        '<div class="record-detail-grid">' + renderSide('A') + renderSide('B') + '</div>' +
+        (meta.length ? '<div class="record-detail-meta">' + esc(meta.join(' · ')) + '</div>' : '') +
+        '</div>';
+    },
+
+    toggleRecordDetail: function (id) {
+      if (!this.expandedRecords) this.expandedRecords = {};
+      const open = !this.expandedRecords[id];
+      if (open) this.expandedRecords[id] = true; else delete this.expandedRecords[id];
+      const items = document.querySelectorAll('#records-list .record-item');
+      for (let i = 0; i < items.length; i++) {
+        if (items[i].getAttribute('data-record') !== String(id)) continue;
+        items[i].classList.toggle('expanded', open);
+        const detail = items[i].querySelector('.record-detail');
+        if (detail) detail.hidden = !open;
+        const btn = items[i].querySelector('[data-toggle-record]');
+        if (btn) { btn.setAttribute('aria-expanded', open ? 'true' : 'false'); btn.textContent = open ? '收起阵容' : '展开阵容'; }
+        const head = items[i].querySelector('.record-head');
+        if (head) {
+          head.setAttribute('aria-expanded', open ? 'true' : 'false');
+          const hint = head.querySelector('.record-expand-hint');
+          if (hint) hint.textContent = open ? '▴' : '▾';
+        }
+      }
+      return open;
+    },
+
     renderRecords: function () {
       const records = this.storage.loadRecords();
       const list = $('records-list');
@@ -3059,6 +3198,7 @@
         list.innerHTML = '<div class="empty-tip">还没有保存的 BP 记录，先完成一局 BP 并点击「保存 BP 记录」。</div>';
         return;
       }
+      const self = this;
       const html = records.map(function (rec) {
         const date = new Date(rec.createdAt);
         const dateStr = isNaN(date.getTime()) ? rec.createdAt : date.toLocaleString('zh-CN');
@@ -3083,16 +3223,19 @@
         const uploadTxt = rec.scoreUploadedAt
           ? ('<span class="tag-uploaded">实测分数已上传' + (rec.uploadedTeamCount ? (' ' + rec.uploadedTeamCount + ' 支') : '') + ' · 权重学习率×3</span>')
           : '';
-        return '<div class="record-item ' + (rec.trusted ? 'trusted' : '') + '" data-record="' + esc(rec.id) + '">' +
-          '<div class="record-head">' +
-          '<span class="record-title">' + esc(dateStr) + ' · ' + ownerTxt + ' · ' + winTxt + '</span>' +
+        const open = !!(self.expandedRecords && self.expandedRecords[rec.id]);
+        return '<div class="record-item' + (rec.trusted ? ' trusted' : '') + (open ? ' expanded' : '') + '" data-record="' + esc(rec.id) + '">' +
+          '<div class="record-head" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '" title="点击展开/收起选好的阵容">' +
+          '<span class="record-title">' + esc(dateStr) + ' · ' + ownerTxt + ' · ' + winTxt + ' <span class="record-expand-hint">' + (open ? '▴' : '▾') + '</span></span>' +
           '<span class="record-meta">A ' + rec.scores.A + ' : ' + rec.scores.B + ' B · A胜率 ' + (rec.winProbA * 100).toFixed(1) + '%' + esc(ms) + uploadTxt + '</span>' +
           '</div>' +
           '<div class="record-body">' +
           '<div>A 禁：' + esc(bansA) + '<br/>A 选：' + esc(picksA) + '</div>' +
           '<div>B 禁：' + esc(bansB) + '<br/>B 选：' + esc(picksB) + '</div>' +
           '</div>' +
+          self._renderRecordDetail(rec) +
           '<div class="record-actions">' +
+          '<button type="button" class="btn record-toggle" data-toggle-record="' + esc(rec.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? '收起阵容' : '展开阵容') + '</button>' +
           '<label><input type="checkbox" class="rec-trusted" data-id="' + esc(rec.id) + '"' + (rec.trusted ? ' checked' : '') + ' /> 靠谱</label>' +
           '<button type="button" class="btn btn-upload-record-scores" data-upload-record="' + esc(rec.id) + '" title="把该记录中各队实战分数上传到服务器队伍分数 CSV">' + (rec.scoreUploadedAt ? '重新上传分数' : '上传分数') + '</button>' +
           '<input type="text" class="record-note-input rec-note" data-id="' + esc(rec.id) + '" placeholder="备注" value="' + esc(rec.note || '') + '" />' +
