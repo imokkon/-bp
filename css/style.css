@@ -238,6 +238,27 @@ p { margin: .4rem 0; }
 .record-team-score { text-align: right; font-weight: 800; font-size: .96rem; color: #a9c6ff; line-height: 1.25; }
 .record-team-score small { display: block; font-weight: 400; color: var(--muted); font-size: .68rem; margin-top: .15rem; }
 .record-detail-meta { margin-top: .55rem; color: var(--muted); font-size: .8rem; display: flex; gap: .6rem; flex-wrap: wrap; }
+.record-section-title { display: flex; align-items: baseline; gap: .5rem; flex-wrap: wrap; margin: .65rem 0 .3rem; }
+.record-bp-boards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .7rem; }
+.record-bp-board { padding: .65rem; background: var(--card-2); }
+.record-bp-board .board-head h3 { margin: 0; font-size: .95rem; display: flex; align-items: center; gap: .2rem; flex-wrap: wrap; }
+.record-bp-board .record-slot-row:not(.picks-row) { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .45rem; }
+.record-order-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: .35rem; }
+.record-order-step { display: flex; align-items: center; gap: .3rem; padding: .25rem .4rem; border: 1px solid var(--border); border-radius: 8px; background: var(--card-2); font-size: .78rem; min-width: 0; }
+.record-order-step.ban { border-left: 3px solid var(--danger); }
+.record-order-step.pick { border-left: 3px solid var(--ok); }
+.record-order-no { color: var(--muted); font-variant-numeric: tabular-nums; min-width: 1.6em; text-align: right; }
+.record-order-side { font-weight: 800; }
+.record-order-side.side-A { color: #a9c6ff; }
+.record-order-side.side-B { color: #ffc1b1; }
+.record-order-act { font-size: .68rem; padding: .05rem .3rem; border-radius: 4px; flex: 0 0 auto; }
+.record-order-act.ban { background: rgba(229,83,75,.18); color: #ffb4ae; }
+.record-order-act.pick { background: rgba(63,185,80,.18); color: #8ee89a; }
+.record-order-avatar { width: 24px; height: 24px; border-radius: 50%; object-fit: cover; background: #0f141d; flex: 0 0 auto; }
+.record-order-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.record-order-auto { color: #ffb4ae; font-size: .68rem; flex: 0 0 auto; }
+.record-teams-details { margin-top: .65rem; border-top: 1px dashed var(--border); padding-top: .55rem; }
+.record-teams-details > summary { cursor: pointer; color: var(--accent); font-weight: 600; margin-bottom: .5rem; }
 .empty-tip { color: var(--muted); padding: .8rem 0; }
 
 /* weights */
@@ -586,4 +607,4 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .timed-timer.expired { animation: bpBanPulse 1s ease-in-out infinite; }
 .log-timeout { color: #ffb4ae; font-weight: 700; }
 
-@media (max-width: 720px) { .record-detail-grid { grid-template-columns: 1fr; } }
+@media (max-width: 720px) { .record-detail-grid, .record-bp-boards { grid-template-columns: 1fr; } }

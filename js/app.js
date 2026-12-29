@@ -8,7 +8,7 @@
   const DEFAULT_CLOUD = (W.Cloud && W.Cloud.DEFAULT_BASE) || '';
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.23';
+  const APP_VERSION = '0.24';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -3108,17 +3108,76 @@
       };
     },
 
+    _recordOrderSteps: function (rec) {
+      let hist = Array.isArray(rec.history) ? rec.history.filter(function (h) {
+        return h && h.name && (h.side === 'A' || h.side === 'B') && (h.action === 'ban' || h.action === 'pick');
+      }) : [];
+      if (hist.length) {
+        hist = hist.slice();
+        if (hist.every(function (h) { return typeof h.actionIndex === 'number'; })) {
+          hist.sort(function (a, b) { return a.actionIndex - b.actionIndex; });
+        }
+        return hist;
+      }
+      // 旧记录没有 history：按当前 26 步规则顺序 + 双方 bans/picks 数组回退重建
+      const actions = (Rules && Array.isArray(Rules.DRAFT_ACTIONS)) ? Rules.DRAFT_ACTIONS : [];
+      const cursor = { A: { ban: 0, pick: 0 }, B: { ban: 0, pick: 0 } };
+      const out = [];
+      actions.forEach(function (a) {
+        const arr = a.action === 'ban' ? ((rec.bans && rec.bans[a.side]) || []) : ((rec.picks && rec.picks[a.side]) || []);
+        const idx = cursor[a.side][a.action]++;
+        if (arr[idx]) out.push({ actionIndex: a.actionIndex, stepNo: a.stepNo, side: a.side, action: a.action, name: arr[idx] });
+      });
+      return out;
+    },
+
     _renderRecordDetail: function (rec) {
       const self = this;
       const bansA = (rec.bans && rec.bans.A) || [];
       const bansB = (rec.bans && rec.bans.B) || [];
-      const banChip = function (n) {
-        return '<span class="result-ban-chip">' + avatarImg(n, 'result-ban-avatar') + '<span class="result-ban-name">' + esc(n) + '</span></span>';
+      const picksA = (rec.picks && rec.picks.A) || [];
+      const picksB = (rec.picks && rec.picks.B) || [];
+      const renderBoard = function (side, bans, picks) {
+        const isWinner = rec.winnerSide === side;
+        const total = (rec.scores && rec.scores[side] != null) ? rec.scores[side] : null;
+        let banHtml = '';
+        for (let i = 0; i < BAN_SLOTS; i++) {
+          const n = bans[i];
+          banHtml += n
+            ? ('<span class="slot ban-slot filled ban-filled" title="禁用：' + esc(n) + '">' + avatarImg(n, 'slot-avatar ban-avatar') + '<span class="slot-name">' + esc(n) + '</span><span class="ban-x">✕</span></span>')
+            : '<span class="slot ban-slot" title="禁用位 ' + (i + 1) + '">—</span>';
+        }
+        let pickHtml = '';
+        for (let i = 0; i < PICK_SLOTS; i++) {
+          const n = picks[i];
+          pickHtml += n
+            ? ('<span class="slot pick-slot filled" title="选择：' + esc(n) + '">' + avatarImg(n, 'slot-avatar pick-avatar') + '<span class="slot-name">' + esc(n) + '</span></span>')
+            : '<span class="slot pick-slot" title="选择位 ' + (i + 1) + '">—</span>';
+        }
+        return '<div class="card side-board record-bp-board" data-side="' + side + '">' +
+          '<div class="board-head"><h3>' + esc(side + ' · ' + self._recordSideLabel(rec, side)) +
+          (side === 'A' ? ' <span class="tag tag-a">先手</span>' : ' <span class="tag tag-b">后手</span>') +
+          (isWinner ? ' <span class="tag tag-' + side.toLowerCase() + '">胜</span>' : '') + '</h3>' +
+          '<span class="record-detail-total">' + (total != null ? r1(total) + ' 分' : '—') + '</span></div>' +
+          '<div class="slot-row-label">BAN（' + BAN_SLOTS + '）</div>' +
+          '<div class="slot-row record-slot-row">' + banHtml + '</div>' +
+          '<div class="slot-row-label">PICK（' + PICK_SLOTS + '）</div>' +
+          '<div class="slot-row picks-row record-slot-row">' + pickHtml + '</div>' +
+          '</div>';
       };
-      const renderBans = function (side, list) {
-        const inner = list.length ? list.map(banChip).join('') : '<span class="muted">—</span>';
-        return '<div class="result-ban-side side-' + side + '"><strong>' + side + ' 禁用（' + list.length + '/4）：</strong><div class="result-ban-chips">' + inner + '</div></div>';
-      };
+      const steps = this._recordOrderSteps(rec);
+      const orderHtml = steps.length ? steps.map(function (st, idx) {
+        const actCls = st.action === 'ban' ? 'ban' : 'pick';
+        const actLabel = st.action === 'ban' ? '禁' : '选';
+        const auto = (st.auto || st.timeout) ? '<span class="record-order-auto">自动</span>' : '';
+        return '<div class="record-order-step ' + actCls + '" title="第' + (idx + 1) + '步 ' + st.side + ' ' + actLabel + ' ' + esc(st.name) + '">' +
+          '<span class="record-order-no">' + (idx + 1) + '</span>' +
+          '<span class="record-order-side side-' + st.side + '">' + st.side + '</span>' +
+          '<span class="record-order-act ' + actCls + '">' + actLabel + '</span>' +
+          avatarImg(st.name, 'record-order-avatar') +
+          '<span class="record-order-name">' + esc(st.name) + '</span>' + auto +
+          '</div>';
+      }).join('') : '<span class="muted">该记录没有禁选顺序数据</span>';
       const renderSide = function (side) {
         const asg = self._recordAssignmentForDisplay(rec, side);
         const teams = Array.isArray(asg.orderedTeams) ? asg.orderedTeams : [];
@@ -3148,7 +3207,7 @@
         }
         const extra = [];
         if (asg.wavesCleared != null) extra.push('清完轮次：' + asg.wavesCleared + ' 波');
-        if (asg.finalWavePct != null) extra.push('末波剩余：' + Number(asg.finalWavePct).toFixed(1) + '%');
+        if (asg.finalWavePct != null && isFinite(Number(asg.finalWavePct))) extra.push('末波剩余：' + Number(asg.finalWavePct).toFixed(1) + '%');
         return '<div class="record-detail-side' + (isWinner ? ' winner' : '') + '">' +
           '<div class="record-detail-head"><div><strong>' + esc(side + ' · ' + self._recordSideLabel(rec, side)) + '</strong>' +
           (isWinner ? ' <span class="tag tag-' + side.toLowerCase() + '">胜</span>' : '') + '</div>' +
@@ -3163,8 +3222,12 @@
       if (rec.trusted) meta.push('已标记靠谱');
       const open = !!(this.expandedRecords && this.expandedRecords[rec.id]);
       return '<div class="record-detail"' + (open ? '' : ' hidden') + '>' +
-        '<div class="record-detail-bans"><div class="result-bans-inner">' + renderBans('A', bansA) + renderBans('B', bansB) + '</div></div>' +
-        '<div class="record-detail-grid">' + renderSide('A') + renderSide('B') + '</div>' +
+        '<div class="record-section-title"><strong>BP 界面</strong><span class="muted">双方 BAN / PICK 按各自选取顺序排列</span></div>' +
+        '<div class="boards record-bp-boards">' + renderBoard('A', bansA, picksA) + renderBoard('B', bansB, picksB) + '</div>' +
+        '<div class="record-section-title"><strong>禁选顺序（' + steps.length + ' 步）</strong><span class="muted">按实际 BP 时间顺序 1 → ' + steps.length + '</span></div>' +
+        '<div class="record-order-grid">' + orderHtml + '</div>' +
+        '<details class="record-teams-details"><summary>三队阵容与分数</summary>' +
+        '<div class="record-detail-grid">' + renderSide('A') + renderSide('B') + '</div></details>' +
         (meta.length ? '<div class="record-detail-meta">' + esc(meta.join(' · ')) + '</div>' : '') +
         '</div>';
     },

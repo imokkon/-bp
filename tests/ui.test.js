@@ -304,7 +304,7 @@ test('初始化：默认界面、4 种模式、6 个标签页、共享文档/人
   assertNoErrors(ctx);
   // 版本文件与前端版本一致
   const versionFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
-  assert.strictEqual(versionFile.version, '0.23');
+  assert.strictEqual(versionFile.version, '0.24');
   // 启动时的自动云拉取/版本检测走离线 mock，被拦截且不影响界面
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/team_scores.csv') !== -1; }), 'cloud pull should be attempted at init');
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/version.json') !== -1; }), 'update check should be attempted at init');
@@ -1095,7 +1095,7 @@ test('双人 BP 模式：双方都由人选、无 AI 自动行动、可记录实
   assertNoErrors(ctx2);
 });
 
-test('BP 记录点开查看选好的阵容：展开/收起、BAN/PICK、三队分数、旧记录兼容与交互不误触', async () => {
+test('BP 记录点开查看 BP 界面与禁选顺序：A/B 面板、26 步顺序、三队分数、旧记录兼容与交互不误触', async () => {
   const ctx = createApp();
   const App = ctx.App, doc = ctx.document;
   playPlannedPvp(ctx);
@@ -1117,13 +1117,32 @@ test('BP 记录点开查看选好的阵容：展开/收起、BAN/PICK、三队�
   assert.strictEqual(item.classList.contains('expanded'), true);
   assert.strictEqual(item.querySelector('[data-toggle-record]').textContent, '收起阵容');
   assert.strictEqual(item.querySelector('.record-head').getAttribute('aria-expanded'), 'true');
-  // BAN：双方各 4 个头像徽章，共 8 个
-  assert.strictEqual(item.querySelectorAll('.record-detail-bans .result-ban-chip').length, 8, '8 ban chips');
-  // 选好的阵容：双方 3 队 × 3 人 = 18 个角色块，6 行队伍
+  // BP 界面展开：A/B 两个 side-board，各 4 个 BAN 槽 + 9 个 PICK 槽，复用主 BP 棋盘样式
+  assert.strictEqual(item.querySelectorAll('.record-detail .record-bp-board').length, 2, 'A/B BP boards');
+  assert.strictEqual(item.querySelectorAll('.record-detail .record-bp-board .slot.ban-slot.filled.ban-filled').length, 8, '8 filled BAN slots');
+  assert.strictEqual(item.querySelectorAll('.record-detail .record-bp-board .slot.pick-slot.filled').length, 18, '18 filled PICK slots');
+  assert.strictEqual(item.querySelectorAll('.record-detail .record-bp-board[data-side="A"] .slot.pick-slot.filled').length, 9);
+  assert.strictEqual(item.querySelectorAll('.record-detail .record-bp-board[data-side="B"] .slot.pick-slot.filled').length, 9);
+  // 按时间顺序的 26 步禁选顺序（方便看跨边选取先后）
+  const orderSteps = item.querySelectorAll('.record-detail .record-order-grid .record-order-step');
+  assert.strictEqual(orderSteps.length, 26, '26 chronological steps');
+  assert.strictEqual(orderSteps.length, saved.history.length);
+  saved.history.forEach(function (h, idx) {
+    const txt = orderSteps[idx].textContent;
+    assert.ok(txt.indexOf(String(idx + 1)) === 0 || txt[0] === String(idx + 1), 'step number ' + (idx + 1) + ': ' + txt);
+    assert.ok(txt.indexOf(h.side) !== -1, 'side ' + h.side + ' at step ' + (idx + 1) + ': ' + txt);
+    assert.ok(txt.indexOf(h.action === 'ban' ? '禁' : '选') !== -1, 'action at step ' + (idx + 1) + ': ' + txt);
+    assert.ok(txt.indexOf(h.name) !== -1, 'name ' + h.name + ' at step ' + (idx + 1) + ': ' + txt);
+    assert.strictEqual(orderSteps[idx].classList.contains(h.action), true);
+  });
+  assert.ok(orderSteps[0].textContent.indexOf(saved.history[0].name) !== -1, 'step1 name');
+  assert.ok(orderSteps[25].textContent.indexOf(saved.history[25].name) !== -1, 'step26 name');
+  // 选好的阵容（放在可展开的三队阵容区）：双方 3 队 × 3 人 = 18 个角色块，6 行队伍
   assert.strictEqual(item.querySelectorAll('.record-detail .record-detail-side').length, 2);
   assert.strictEqual(item.querySelectorAll('.record-detail .record-team-row').length, 6, '3 teams per side');
   assert.strictEqual(item.querySelectorAll('.record-detail .record-team-member').length, 18, '18 picked members shown');
   assert.strictEqual(item.querySelectorAll('.record-detail .record-team-avatar').length, 18, 'avatars shown');
+  assert.ok(item.querySelector('.record-teams-details'), 'team details collapsible section exists');
   saved.picks.A.concat(saved.picks.B).forEach(function (n) { assert.ok(detail.textContent.indexOf(n) !== -1, 'pick missing in detail: ' + n); });
   saved.bans.A.concat(saved.bans.B).forEach(function (n) { assert.ok(detail.textContent.indexOf(n) !== -1, 'ban missing in detail: ' + n); });
   // 手动队伍分数与备注展示
@@ -1180,6 +1199,8 @@ test('BP 记录点开查看选好的阵容：展开/收起、BAN/PICK、三队�
   assert.strictEqual(legacyDetail.hidden, false);
   assert.strictEqual(legacyDetail.querySelectorAll('.record-team-row').length, 6, 'legacy fallback shows 6 teams');
   assert.strictEqual(legacyDetail.querySelectorAll('.record-team-member').length, 18, 'legacy fallback shows 18 members');
+  assert.strictEqual(legacyDetail.querySelectorAll('.record-bp-board .slot.pick-slot.filled').length, 18, 'legacy fallback BP boards filled');
+  assert.strictEqual(legacyDetail.querySelectorAll('.record-order-step').length, 26, 'legacy history rebuilt as 26 ordered steps');
   assertNoErrors(ctx);
 });
 

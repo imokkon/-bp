@@ -236,7 +236,7 @@
             <label class="btn file-btn">导入 JSON<input type="file" id="file-import-records" accept="application/json" hidden /></label>
           </div>
         </div>
-        <p class="muted">点击任意记录标题/正文或「展开阵容」可查看选好的界面（双方 BAN + 三队头像与分数）；勾选「靠谱」的记录可在「权重录入」中用来微调 AI 的角色权重；每条记录都可点击「上传分数」把该局填写的逐队实测分数上传到服务器 CSV 队伍分数表（上传后自动标记靠谱，并在权重学习中按 ×3 学习率加权）。</p>
+        <p class="muted">点击任意记录标题/正文或「展开阵容」可展开成 BP 界面：A/B 双方 BAN/PICK 棋盘（按各自选取顺序）＋按时间顺序排列的 26 步禁选顺序，以及可折叠的三队阵容与分数；勾选「靠谱」的记录可在「权重录入」中用来微调 AI 的角色权重；每条记录都可点击「上传分数」把该局填写的逐队实测分数上传到服务器 CSV 队伍分数表（上传后自动标记靠谱，并在权重学习中按 ×3 学习率加权）。</p>
         <p class="muted" id="records-sync-status">记录同步：打开页面自动拉取云端 BP 记录，新增/修改/删除/导入后自动上传到服务器。</p>
         <p class="muted" id="record-upload-status"></p>
         <div id="records-list" class="records-list"></div>
