@@ -554,6 +554,10 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .timed-timer[hidden] { display: none; }
 .timed-timer-label { font-size: .72rem; font-weight: 600; color: #a9c6ff; }
 .timed-timer.warn, .timed-timer.danger { border-color: var(--danger); background: rgba(229,83,75,.2); color: #ffb4ae; box-shadow: 0 0 14px rgba(229,83,75,.28); }
+.timed-timer.pve-timer:not(.warn):not(.danger):not(.expired) { border-color: rgba(63,185,120,.55); background: rgba(63,185,120,.12); color: #d9ffe9; }
+.timed-timer.pve-timer:not(.warn):not(.danger):not(.expired) .timed-timer-label { color: #9fe8bf; }
+.timed-timer.pve-timer.expired { border-color: var(--danger); background: rgba(229,83,75,.2); color: #ffb4ae; box-shadow: 0 0 14px rgba(229,83,75,.28); }
+.timed-timer.pve-timer.expired .timed-timer-label { color: #ffb4ae; }
 .timed-timer.warn .timed-timer-label, .timed-timer.danger .timed-timer-label { color: #ffb4ae; }
 .timed-timer.expired { animation: bpBanPulse 1s ease-in-out infinite; }
 .log-timeout { color: #ffb4ae; font-weight: 700; }

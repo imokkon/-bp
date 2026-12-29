@@ -8,7 +8,7 @@
   const DEFAULT_CLOUD = (W.Cloud && W.Cloud.DEFAULT_BASE) || '';
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.21';
+  const APP_VERSION = '0.22';
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -26,6 +26,8 @@
   const BAN_SLOTS = (Data.DRAFT_STEPS || []).filter(function (s) { return s.action === 'ban' && s.side === 'A'; }).reduce(function (n, s) { return n + (s.count || 1); }, 0);
   const PICK_SLOTS = (Data.DRAFT_STEPS || []).filter(function (s) { return s.action === 'pick' && s.side === 'A'; }).reduce(function (n, s) { return n + (s.count || 1); }, 0);
   const TOTAL_STEPS = (Data.DRAFT_STEPS || []).length;
+  // PVE 训练计时：每步 60 秒倒计时，超时只显示已超时时间，不做任何处罚/自动落子
+  const PVE_TURN_MS = 60000;
   function avatarImg(name, cls) {
     const src = AVATAR_BY_NAME[name];
     if (!src) return '';
@@ -151,6 +153,9 @@
     _timedResyncToken: 0,
     _timedSessionKey: '',
     _timedMoveFlags: null,  // 结算清理后仍保留 moves 的 auto/timeout 标记用于日志展示
+    // ---- PVE 训练计时（仅人机模式，纯计时无处罚） ----
+    pveTimer: null,         // 本地计时渲染 interval id
+    pveClock: null,         // { actionIndex, durationMs, startedAt }
 
     _initialized: false,
 
@@ -436,6 +441,7 @@
           if (val !== 'timedpvp' && (self.timedMatch || self._timedJoining || self.timedTimer || self.timedClock)) {
             self.cancelTimedMatchmaking();
           }
+          if (val !== 'human') self._clearPveClock();
           self._syncModeUI(val);
         });
       });
@@ -446,6 +452,7 @@
           self._renderTimedTimer();
           self._pollTimedMatch();
         }
+        if (self.pveClock) self._renderPveTimer();
       });
       $('pool-search').addEventListener('input', function (ev) {
         self.poolSearch = (ev.target.value || '').trim();
@@ -778,6 +785,7 @@
     },
 
     showSetup: function () {
+      this._clearPveClock();
       this._resetOnlineState('');
       this._resetTimedState('');
       this._resetSaveUi();
@@ -793,6 +801,7 @@
     },
 
     startGame: function (humanSide, mode) {
+      this._clearPveClock();
       // 跨模式开启本地对局前，先完整收尾旧 PVP / 旧限时会话（含 playing 房间关闭）
       if (this.onlineMatch || this.onlineTimer) this.cancelMatchmaking();
       if (this.timedMatch || this._timedJoining || this.timedTimer || this.timedClock) this.cancelTimedMatchmaking();
@@ -999,6 +1008,7 @@
     },
 
     joinOnlineMatch: function () {
+      this._clearPveClock();
       const self = this;
       const status = $('online-status');
       const btn = $('btn-start');
@@ -1424,6 +1434,7 @@
 
     // 入口：选中 timedpvp 点「开始限时 PVP」→ /api/timed/join（同 clientId 重连由服务端判定）
     startTimedPvp: function () {
+      this._clearPveClock();
       const self = this;
       const status = $('timed-status');
       const btn = $('btn-start');
@@ -1691,6 +1702,89 @@
         clock.expired = true;
         this._onTimedExpired();
       }
+    },
+
+    // ================= PVE 训练计时（每步 60 秒倒计时，仅计时，超时不处罚） =================
+    _pveNow: function () {
+      return (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+    },
+
+    _pveRemainingMs: function () {
+      const c = this.pveClock;
+      if (!c) return 0;
+      return c.durationMs - (this._pveNow() - c.startedAt);
+    },
+
+    _ensurePveTick: function () {
+      const self = this;
+      if (this.pveTimer) return;
+      this.pveTimer = setInterval(function () { self._renderPveTimer(); }, 100);
+    },
+
+    _stopPveTick: function () {
+      if (this.pveTimer) { clearInterval(this.pveTimer); this.pveTimer = null; }
+    },
+
+    _startPveClock: function (actionIndex) {
+      this._stopPveTick();
+      this.pveClock = { actionIndex: actionIndex, durationMs: PVE_TURN_MS, startedAt: this._pveNow() };
+      this._ensurePveTick();
+      this._renderPveTimer();
+    },
+
+    _clearPveClock: function () {
+      this._stopPveTick();
+      this.pveClock = null;
+      this._renderPveTimer();
+    },
+
+    // 每次渲染只对齐当前人类行动步：同一 actionIndex 不重置计时；新人类回合才开始新 60 秒
+    _syncPveTimer: function (act) {
+      if (this.mode !== 'human' || !this.draft || this.draft.finished || !act || act.side !== this.humanSide) {
+        if (this.pveClock || this.pveTimer) this._clearPveClock();
+        else this._renderPveTimer();
+        return;
+      }
+      if (!this.pveClock || this.pveClock.actionIndex !== act.actionIndex) {
+        this._startPveClock(act.actionIndex);
+      } else {
+        this._renderPveTimer();
+      }
+    },
+
+    _renderPveTimer: function () {
+      const el = $('pve-timer');
+      if (!el) return;
+      const clock = this.pveClock;
+      const act = (this.draft && !this.draft.finished) ? this.draft.getNextAction() : null;
+      const show = this.mode === 'human' && !!clock && !!act && act.side === this.humanSide && clock.actionIndex === act.actionIndex;
+      if (!show) {
+        if (!el.hidden) el.hidden = true;
+        el.classList.remove('warn', 'danger', 'expired');
+        el.removeAttribute('data-remaining-ms');
+        el.removeAttribute('data-overtime-ms');
+        el.removeAttribute('data-step-index');
+        el.removeAttribute('data-urgent');
+        return;
+      }
+      const remaining = this._pveRemainingMs();
+      const overtime = remaining <= 0;
+      const urgent = !overtime && remaining <= 5000;
+      const txt = overtime
+        ? ('超时 +' + Math.floor(-remaining / 1000) + ' 秒（仅计时）')
+        : ('剩余 ' + Math.ceil(remaining / 1000) + ' 秒');
+      const textEl = $('pve-timer-text');
+      if (textEl) { if (textEl.textContent !== txt) textEl.textContent = txt; }
+      else if (el.textContent !== txt) el.textContent = txt;
+      el.hidden = false;
+      el.classList.toggle('warn', urgent);
+      el.classList.toggle('danger', urgent);
+      el.classList.toggle('expired', overtime);
+      el.setAttribute('data-remaining-ms', String(Math.round(Math.max(0, remaining))));
+      el.setAttribute('data-overtime-ms', String(Math.round(Math.max(0, -remaining))));
+      el.setAttribute('data-step-index', String(clock.actionIndex));
+      if (urgent) el.setAttribute('data-urgent', '1'); else el.removeAttribute('data-urgent');
+      // 超时只改显示，不禁用角色池、不自动选人、不判负
     },
 
     _timedCanAct: function () {
@@ -2153,6 +2247,7 @@
     },
 
     finishGame: function () {
+      this._clearPveClock();
       this.result = this.model.evaluateMatch(this.draft.picks.A, this.draft.picks.B);
       // 线上模式：上报胜负，累计胜场/负场
       const wasOnline = this.mode === 'online';
@@ -2319,6 +2414,7 @@
       this._renderLog();
       this._updateDraftSideButtons();
       this._renderTimedTimer();
+      this._syncPveTimer(act);
       // AI 前五排名耗时大（同步会卡 ~0.5-1s），延后异步渲染，让棋盘/角色池先即时更新
       const selfR = this;
       setTimeout(function () { try { selfR._renderTop5(act); } catch (e) {} }, 0);

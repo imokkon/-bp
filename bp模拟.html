@@ -63,7 +63,7 @@
         <div class="mode-choice" id="mode-choice">
           <label class="radio-card">
             <input type="radio" name="play-mode" value="human" checked />
-            <span><strong>PVE</strong><small>你和 AI 各执一方</small></span>
+            <span><strong>PVE</strong><small>你和 AI 各执一方（带训练计时，不处罚）</small></span>
           </label>
           <label class="radio-card">
             <input type="radio" name="play-mode" value="pvp" />
@@ -153,6 +153,10 @@
           <div class="pool-head">
             <h3>角色池 <span class="phase-chip" id="pool-phase-chip">BAN 阶段</span> <span class="muted" id="pool-hint"></span></h3>
             <div class="pool-head-right">
+              <div class="timed-timer pve-timer" id="pve-timer" hidden title="每步 60 秒训练计时；超时只显示用时，不会自动选人或处罚">
+                <span class="timed-timer-label">训练计时</span>
+                <span class="timed-timer-text" id="pve-timer-text">剩余 60 秒</span>
+              </div>
               <div class="timed-timer" id="timed-timer" hidden title="每步限时 60 秒，超时系统自动随机落子">
                 <span class="timed-timer-label">本步倒计时</span>
                 <span class="timed-timer-text" id="timed-timer-text">剩余 60 秒</span>
@@ -399,6 +403,7 @@
           <li>计分：按三队接力打第 1 轮 5 个 BOSS 模拟，每队 2 分钟，自动枚举三队全部 6 种出场顺序取最高；伤害 × BOSS 倍率得到分数，击败矩阵奇藏额外 +1000 分。每支队伍自动选最优增幅回路，并计入保守加权抗性、BOSS 特性与角色增益；完整公式、材料出处与已知未建模项见根目录 ENVIRONMENT.md。</li>
           <li>胜率：P(A) = 1 / (1 + exp(-4 × (A 分 - B 分) / (A 分 + B 分)))，结果限制在 1%~99%；分差越大，胜率越极端。只比较双方模拟总分，不额外加角色权重。</li>
           <li>分数和胜率只是粗估，用来比较不同选法；你可以在「权重录入」里按靠谱记录或手动调整 AI 的选人偏好（权重有上下限，不会把某个角色清零），也可以在「举报矫正」里纠正错误分数或不可能队伍。</li>
+          <li>PVE 人机对战带每步 60 秒训练计时（显示在角色池右上角）：超时只显示「超时 +X 秒（仅计时）」，不会自动选人、不会禁用角色池、不会判负，主要用于训练选手。</li>
           <li>结果页和 BP 记录会显示双方各 4 个 BAN 位；每一步都会给出胜率前五选。</li>
         </ul>
       </div>

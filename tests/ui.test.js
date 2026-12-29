@@ -304,7 +304,7 @@ test('初始化：默认界面、4 种模式、6 个标签页、共享文档/人
   assertNoErrors(ctx);
   // 版本文件与前端版本一致
   const versionFile = JSON.parse(fs.readFileSync(path.join(ROOT, 'version.json'), 'utf8'));
-  assert.strictEqual(versionFile.version, '0.21');
+  assert.strictEqual(versionFile.version, '0.22');
   // 启动时的自动云拉取/版本检测走离线 mock，被拦截且不影响界面
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/team_scores.csv') !== -1; }), 'cloud pull should be attempted at init');
   assert.ok(ctx.networkCalls.some(function (u) { return u.indexOf('/version.json') !== -1; }), 'update check should be attempted at init');
@@ -844,6 +844,75 @@ test('模式入口：PVE / 练习模式 / PVP / PVP（计时版）切换文案�
   assert.strictEqual(doc.getElementById('side-choice').style.display, '');
   assert.strictEqual(doc.getElementById('online-choice').hidden, true);
   assert.strictEqual(doc.getElementById('timed-choice').hidden, true);
+  assertNoErrors(ctx);
+});
+
+test('PVE 训练计时器：每步 60 秒倒计时，超时仅显示不处罚且不自动落子', async () => {
+  const ctx = createApp();
+  const App = ctx.App, doc = ctx.document;
+  assert.strictEqual(doc.getElementById('pve-timer').hidden, true, 'PVE timer hidden before game');
+  assert.strictEqual(App.pveClock, null);
+  // 我方先手：开局进入我方 BAN，训练计时启动
+  startHuman(ctx, 'A');
+  assert.strictEqual(App.mode, 'human');
+  assert.ok(App.pveClock && App.pveClock.actionIndex === 0, 'PVE clock should start at actionIndex 0');
+  assert.strictEqual(App.pveClock.durationMs, 60000);
+  assert.strictEqual(doc.getElementById('pve-timer').hidden, false);
+  assert.strictEqual(doc.getElementById('pve-timer').getAttribute('data-step-index'), '0');
+  assert.ok(/剩余 (60|59|58) 秒/.test(doc.getElementById('pve-timer-text').textContent), doc.getElementById('pve-timer-text').textContent);
+  // 同一局面重复渲染不重置当前步计时
+  const started0 = App.pveClock.startedAt;
+  App.renderDraft();
+  assert.strictEqual(App.pveClock.startedAt, started0, 're-render same step must not reset timer');
+  // 最后 5 秒进入提醒态
+  App.pveClock.startedAt = App._pveNow() - 56000;
+  App._renderPveTimer();
+  assert.strictEqual(doc.getElementById('pve-timer').classList.contains('warn'), true);
+  // 模拟超时 65 秒：只显示超时，不自动落子、不锁池、不判负
+  const histBefore = App.draft.history.length;
+  App.pveClock.startedAt = App._pveNow() - 65000;
+  App._renderPveTimer();
+  const timerEl = doc.getElementById('pve-timer');
+  assert.strictEqual(timerEl.classList.contains('expired'), true);
+  assert.ok(/超时 \+5 秒（仅计时）/.test(doc.getElementById('pve-timer-text').textContent), doc.getElementById('pve-timer-text').textContent);
+  assert.ok(/仅计时|不处罚/.test(timerEl.getAttribute('title') || '') || /仅计时/.test(doc.getElementById('pve-timer-text').textContent));
+  assert.strictEqual(App.draft.history.length, histBefore, 'overtime must not auto move');
+  assert.strictEqual(App._isHumanTurn(), true);
+  assert.ok(doc.querySelectorAll('#pool .char-btn:not([disabled])').length > 0, 'pool must stay enabled after overtime');
+  // 超时后仍可正常选人；进入下一步人类回合时重新获得 60 秒
+  clickHumanAvailable(ctx, 0);
+  assert.ok(App.draft.history.length > histBefore, 'human move should work after overtime');
+  if (!App.draft.finished) {
+    const nextAct = App.draft.getNextAction();
+    assert.strictEqual(App.mode, 'human');
+    if (nextAct.side === App.humanSide) {
+      assert.strictEqual(App.pveClock.actionIndex, nextAct.actionIndex, 'new human action gets new clock');
+      assert.ok(App._pveRemainingMs() > 55000, 'new human turn resets ~60s: ' + App._pveRemainingMs());
+    }
+  }
+  // 切到练习模式：不显示训练计时
+  App.showSetup();
+  assert.strictEqual(App.pveClock, null);
+  assert.strictEqual(doc.getElementById('pve-timer').hidden, true);
+  setMode(ctx, 'pvp');
+  doc.getElementById('btn-start').click();
+  assert.strictEqual(doc.getElementById('pve-timer').hidden, true);
+  assert.strictEqual(App.pveClock, null);
+  // 我方后手：AI 先手结束后才在 B 回合启动计时
+  App.showSetup();
+  setMode(ctx, 'human');
+  startHuman(ctx, 'B');
+  assert.strictEqual(App.draft.getNextAction().side, 'B');
+  assert.ok(App.pveClock && App.pveClock.actionIndex === App.draft.getNextAction().actionIndex, 'clock starts on first human turn as B');
+  // 重开重置为完整 60 秒
+  App.pveClock.startedAt = App._pveNow() - 40000;
+  App.restartDraft();
+  assert.ok(App.pveClock && App._pveRemainingMs() > 55000, 'restart resets clock');
+  // 打完清空并隐藏计时
+  playHumanToEnd(ctx, 1);
+  assert.strictEqual(App.draft.finished, true);
+  assert.strictEqual(App.pveClock, null);
+  assert.strictEqual(doc.getElementById('pve-timer').hidden, true);
   assertNoErrors(ctx);
 });
 
