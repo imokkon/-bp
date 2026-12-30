@@ -8,7 +8,7 @@
   const DEFAULT_CLOUD = (W.Cloud && W.Cloud.DEFAULT_BASE) || '';
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.26';
+  const APP_VERSION = '0.27';
   const INTERNAL_TEST_BUILD = false; // 正式版：开启更新检查
 
   function $(id) { return document.getElementById(id); }
@@ -715,6 +715,20 @@
         } else if (t.classList.contains('rec-note')) {
           self.storage.updateRecord(t.dataset.id, { note: t.value });
           self.pushRecordsCloud();
+        } else if (t.classList.contains('rec-name')) {
+          const v = String(t.value || '').trim();
+          t.value = v;
+          self.storage.updateRecord(t.dataset.id, { name: v });
+          const item = t.closest ? t.closest('.record-item') : null;
+          const nameEl = item ? item.querySelector('.record-title-name') : null;
+          let fallback = t.dataset.fallback || '';
+          if (!v) {
+            fallback = self._fallbackRecordName(t.dataset.id);
+            t.dataset.fallback = fallback;
+            t.placeholder = fallback;
+          }
+          if (nameEl) nameEl.textContent = v || fallback;
+          self.pushRecordsCloud();
         }
       });
       $('records-list').addEventListener('click', function (ev) {
@@ -821,6 +835,7 @@
       if ($('manual-score-a')) $('manual-score-a').value = '';
       if ($('manual-score-b')) $('manual-score-b').value = '';
       if ($('record-note')) $('record-note').value = '';
+      if ($('record-name')) $('record-name').value = '';
     },
 
     showSetup: function () {
@@ -862,6 +877,7 @@
       $('draft-panel').hidden = false;
       $('result-panel').hidden = true;
       $('record-note').value = '';
+      if ($('record-name')) $('record-name').value = '';
       if ($('manual-score-a')) $('manual-score-a').value = '';
       if ($('manual-score-b')) $('manual-score-b').value = '';
       $('save-status').textContent = '';
@@ -2345,19 +2361,38 @@
       };
       // 记录双方昵称（线上对战用；本地模式用「玩家A/B」或「你/AI」）
       if (wasOnline && om) {
-        this.pendingRecord.playerA = (om.profileA && om.profileA.name) || '玩家A';
-        this.pendingRecord.playerB = (om.profileB && om.profileB.name) || '玩家B';
+        const sideAIsSeatA = (om.sideOfA !== 'B');
+        const profA = sideAIsSeatA ? om.profileA : om.profileB;
+        const profB = sideAIsSeatA ? om.profileB : om.profileA;
+        this.pendingRecord.playerA = (profA && profA.name) || '玩家A';
+        this.pendingRecord.playerB = (profB && profB.name) || '玩家B';
         this._resetOnlineState('');
         this.onlineSide = myOnlineSide; // 结果页显示“你执掌 X 方”；点再来一局时由 showSetup 清掉
       }
       if (wasTimed && tm) {
         const timedMovesForLog = Array.isArray(tm.moves) ? tm.moves.slice() : null;
-        this.pendingRecord.playerA = (tm.profileA && tm.profileA.name) || '玩家A';
-        this.pendingRecord.playerB = (tm.profileB && tm.profileB.name) || '玩家B';
+        const sideAIsSeatA = (tm.sideOfA !== 'B');
+        const profA = sideAIsSeatA ? tm.profileA : tm.profileB;
+        const profB = sideAIsSeatA ? tm.profileB : tm.profileA;
+        this.pendingRecord.playerA = (profA && profA.name) || '玩家A';
+        this.pendingRecord.playerB = (profB && profB.name) || '玩家B';
         this._resetTimedState('');
         this.timedSide = myTimedSide; // 结果页显示“你执掌 X 方”；点再来一局时由 showSetup 清掉
         this._timedMoveFlags = timedMovesForLog; // 结算后日志仍能看出哪些步是超时自动
       }
+      if (!wasOnline && !wasTimed) {
+        const profName = this._profile().name || '你';
+        if (this.mode === 'human') {
+          this.pendingRecord.playerA = this.humanSide === 'A' ? profName : 'AI';
+          this.pendingRecord.playerB = this.humanSide === 'B' ? profName : 'AI';
+        } else if (this.mode === 'pvp') {
+          this.pendingRecord.playerA = '玩家A';
+          this.pendingRecord.playerB = '玩家B';
+        }
+      }
+      this._autoNameAtFinish = this._autoRecordName(this.pendingRecord, false);
+      this.pendingRecord.name = this._autoNameAtFinish;
+      if ($('record-name')) $('record-name').value = this._autoNameAtFinish;
       this._renderLog();
       $('draft-panel').hidden = true;
       $('result-panel').hidden = false;
@@ -2919,6 +2954,7 @@
       this.renderResultSummary();
       this.renderBuilders();
       $('record-note').value = rec.note || '';
+      if ($('record-name') && !$('record-name').value) $('record-name').value = this._autoRecordName(rec, false);
       const top5El = $('result-top5-list');
       if (top5El) {
         const logs = rec.aiTop5Log || [];
@@ -2970,6 +3006,73 @@
       return { uploaded: uploaded, overwritten: overwritten, skipped: skipped };
     },
 
+    _recordPlayerNames: function (rec) {
+      if (rec.mode === 'online' || rec.mode === 'timedpvp') return [rec.playerA || '玩家A', rec.playerB || '玩家B'];
+      if (rec.mode === 'human') {
+        const prof = (this._profile && this._profile().name) || '你';
+        if (rec.playerA || rec.playerB) return [rec.playerA || (rec.humanSide === 'B' ? 'AI' : prof), rec.playerB || (rec.humanSide === 'A' ? 'AI' : prof)];
+        return rec.humanSide === 'B' ? ['AI', prof] : [prof, 'AI'];
+      }
+      if (rec.mode === 'pvp') return [rec.playerA || '玩家A', rec.playerB || '玩家B'];
+      return [rec.playerA || '玩家A', rec.playerB || '玩家B'];
+    },
+
+    _recordNumberState: function () {
+      const records = this.storage.loadRecords();
+      let maxNameNum = 0;
+      records.forEach(function (r) {
+        const m = String((r && r.name) || '').match(/^\s*(\d+)\s*·\s*/);
+        if (m) maxNameNum = Math.max(maxNameNum, parseInt(m[1], 10) || 0);
+      });
+      let seq = 0;
+      try { seq = parseInt(localStorage.getItem('wuwa_bp_record_seq_v1') || '0', 10) || 0; } catch (e) { seq = 0; }
+      return { maxNameNum: maxNameNum, seq: seq, count: records.length };
+    },
+
+    _nextRecordNumber: function () {
+      const st = this._recordNumberState();
+      return Math.max(st.seq, st.maxNameNum, st.count) + 1;
+    },
+
+    _allocRecordNumber: function () {
+      const num = this._nextRecordNumber();
+      try { localStorage.setItem('wuwa_bp_record_seq_v1', String(num)); } catch (e) {}
+      return num;
+    },
+
+    _recordAutoName: function (rec, num) {
+      const names = this._recordPlayerNames(rec);
+      return (num != null ? num : this._nextRecordNumber()) + ' · ' + names[0] + ' vs ' + names[1];
+    },
+
+    _autoRecordName: function (rec, allocate) {
+      if (allocate) return this._recordAutoName(rec, this._allocRecordNumber());
+      return this._recordAutoName(rec);
+    },
+
+    _fallbackRecordName: function (recId) {
+      const records = this.storage.loadRecords();
+      const target = records.find(function (r) { return r.id === recId; });
+      if (!target) return '';
+      if (target.name) return target.name;
+      const usedNos = new Set();
+      records.forEach(function (r) { const m = String((r && r.name) || '').match(/^\s*(\d+)\s*·\s*/); if (m) usedNos.add(parseInt(m[1], 10)); });
+      const asc = records.slice().sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); });
+      let nextFree = 1;
+      for (let i = 0; i < asc.length; i++) {
+        const r = asc[i];
+        if (r.name) continue;
+        while (usedNos.has(nextFree)) nextFree++;
+        if (r.id === recId) {
+          const nm = this._recordPlayerNames(r);
+          return nextFree + ' · ' + nm[0] + ' vs ' + nm[1];
+        }
+        usedNos.add(nextFree); nextFree++;
+      }
+      const nm2 = this._recordPlayerNames(target);
+      return (asc.length + 1) + ' · ' + nm2[0] + ' vs ' + nm2[1];
+    },
+
     saveCurrentRecord: function () {
       if (!this.pendingRecord) return null;
       if (this.savedRecordId) return this.savedRecordId;
@@ -2979,16 +3082,22 @@
         return null;
       }
       const noteEl = $('record-note');
+      const nameEl = $('record-name');
       this.pendingRecord.note = noteEl ? noteEl.value.trim() : '';
+      const typedName = nameEl ? nameEl.value.trim() : '';
+      const allocNo = this._allocRecordNumber();
+      const isAuto = (!typedName || typedName === this._autoNameAtFinish || typedName === this.pendingRecord.name);
+      this.pendingRecord.name = isAuto ? this._recordAutoName(this.pendingRecord, allocNo) : typedName;
       const msa = $('manual-score-a') ? parseFloat($('manual-score-a').value) : NaN;
       const msb = $('manual-score-b') ? parseFloat($('manual-score-b').value) : NaN;
       this.pendingRecord.manualScores = { A: isFinite(msa) ? msa : null, B: isFinite(msb) ? msb : null };
       const saved = this.storage.addRecord(this.pendingRecord);
       this.savedRecordId = saved.id;
+      if ($('record-name')) $('record-name').value = saved.name;
       const btn = $('btn-save-record');
       btn.disabled = true;
       btn.textContent = '已保存';
-      $('save-status').textContent = '已保存到 BP 记录（ID: ' + saved.id + '）';
+      $('save-status').textContent = '已保存到 BP 记录「' + saved.name + '」（ID: ' + saved.id + '）';
       this.renderRecords();
       this.renderWeights();
       this.pushRecordsCloud();
@@ -3036,7 +3145,9 @@
       return this.cloud.pushRecords(records, deleted).then(function (remote) {
         if (!self._alive()) return 0;
         const res = self.storage.mergeRecords(remote.records, remote.deleted);
-        self.renderRecords();
+        const ae = (typeof document !== 'undefined') ? document.activeElement : null;
+        const editing = !!(ae && ae.closest && ae.closest('#records-list input'));
+        if (!editing || res.added || res.updated || res.deleted) self.renderRecords();
         self.renderWeights();
         self._setRecordsSyncStatus('记录同步：已同步 ' + records.length + ' 条本地记录到服务器（服务器返回 ' + remote.records.length + ' 条）' + (new Date().toLocaleTimeString('zh-CN')));
         return records.length;
@@ -3312,6 +3423,21 @@
         return;
       }
       const self = this;
+      const asc = records.slice().sort(function (a, b) { return String(a.createdAt || '').localeCompare(String(b.createdAt || '')); });
+      const usedNos = new Set();
+      records.forEach(function (r) { const m = String((r && r.name) || '').match(/^\s*(\d+)\s*·\s*/); if (m) usedNos.add(parseInt(m[1], 10)); });
+      const fallbackNo = {};
+      let nextFree = 1;
+      asc.forEach(function (r) {
+        if (r.name) return;
+        while (usedNos.has(nextFree)) nextFree++;
+        fallbackNo[r.id] = nextFree; usedNos.add(nextFree); nextFree++;
+      });
+      function displayName(rec) {
+        if (rec.name) return rec.name;
+        const nm = self._recordPlayerNames(rec);
+        return (fallbackNo[rec.id] || 1) + ' · ' + nm[0] + ' vs ' + nm[1];
+      }
       const html = records.map(function (rec) {
         const date = new Date(rec.createdAt);
         const dateStr = isNaN(date.getTime()) ? rec.createdAt : date.toLocaleString('zh-CN');
@@ -3339,7 +3465,7 @@
         const open = !!(self.expandedRecords && self.expandedRecords[rec.id]);
         return '<div class="record-item' + (rec.trusted ? ' trusted' : '') + (open ? ' expanded' : '') + '" data-record="' + esc(rec.id) + '">' +
           '<div class="record-head" role="button" tabindex="0" aria-expanded="' + (open ? 'true' : 'false') + '" title="点击展开/收起选好的阵容">' +
-          '<span class="record-title">' + esc(dateStr) + ' · ' + ownerTxt + ' · ' + winTxt + ' <span class="record-expand-hint">' + (open ? '▴' : '▾') + '</span></span>' +
+          '<span class="record-title"><span class="record-title-name">' + esc(displayName(rec)) + '</span> · ' + esc(dateStr) + ' · ' + ownerTxt + ' · ' + winTxt + ' <span class="record-expand-hint">' + (open ? '▴' : '▾') + '</span></span>' +
           '<span class="record-meta">A ' + rec.scores.A + ' : ' + rec.scores.B + ' B · A胜率 ' + (rec.winProbA * 100).toFixed(1) + '%' + esc(ms) + uploadTxt + '</span>' +
           '</div>' +
           '<div class="record-body">' +
@@ -3351,6 +3477,7 @@
           '<button type="button" class="btn record-toggle" data-toggle-record="' + esc(rec.id) + '" aria-expanded="' + (open ? 'true' : 'false') + '">' + (open ? '收起阵容' : '展开阵容') + '</button>' +
           '<label><input type="checkbox" class="rec-trusted" data-id="' + esc(rec.id) + '"' + (rec.trusted ? ' checked' : '') + ' /> 靠谱</label>' +
           '<button type="button" class="btn btn-upload-record-scores" data-upload-record="' + esc(rec.id) + '" title="把该记录中各队实战分数上传到服务器队伍分数 CSV">' + (rec.scoreUploadedAt ? '重新上传分数' : '上传分数') + '</button>' +
+          '<input type="text" class="record-note-input rec-name" data-id="' + esc(rec.id) + '" placeholder="' + esc(displayName(rec)) + '" title="编辑记录名称（留空显示默认名）" data-fallback="' + esc(displayName(rec)) + '" value="' + esc(rec.name || '') + '" />' +
           '<input type="text" class="record-note-input rec-note" data-id="' + esc(rec.id) + '" placeholder="备注" value="' + esc(rec.note || '') + '" />' +
           '<button type="button" class="btn danger" data-del="' + esc(rec.id) + '">删除</button>' +
           '</div></div>';

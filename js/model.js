@@ -328,32 +328,6 @@
       entry.source = (entry.source || '') + ' · 模型预测分';
       this.defaultPrediction.filled++;
     }, this);
-    // 选手经验软先验（参考，不覆盖实测分/兜底）：
-    // 1) 仇远队若不是「西格莉卡+仇远」也不是「嘉贝莉娜+仇远+弗洛洛」，预测最终分封顶约 4500（选手经验：降档严重）；
-    // 2) 「琳奈+莫宁」双人组在未实测队伍上给 ~8% 软加成（选手经验：能组很多高分队伍）。
-    this.validTeams.forEach(function (entry) {
-      if (!entry._rawBuiltin || entry._hasOverride || entry.measured) return;
-      const envAvg = (entry._envAvg != null) ? entry._envAvg : envAvgForEntry(entry);
-      entry._envAvg = envAvg;
-      let finalScore = entry.dps * K_SCORE * envAvg;
-      const has = function (n) { return entry.members.indexOf(n) !== -1; };
-      let factor = 1;
-      const tags = [];
-      if (has('仇远') && !has('西格莉卡') && !(has('嘉贝莉娜') && has('弗洛洛'))) {
-        if (finalScore > 4500) { factor *= 4500 / finalScore; tags.push('仇远降档'); }
-      }
-      if (has('琳奈') && has('莫宁')) { factor *= 1.08; tags.push('琳奈莫宁×1.08'); }
-      if (factor !== 1) {
-        entry._compositionFactor = factor;
-        entry.dps = Math.round(entry.dps * factor * 1000) / 1000;
-        if (entry._predictedDefault && entry._predictedScore != null) {
-          entry._predictedScore = Math.max(3500, Math.min(6500, Math.round(entry._predictedScore * factor)));
-        }
-        entry.weak = entry._predictedDefault ? ((entry._predictedScore != null ? entry._predictedScore : 9999) < minScore - 1e-6) : ((entry.dps * K_SCORE) < minScore - 1e-6);
-        entry._dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
-        entry.source = (entry.source || '') + ' · 经验修正' + (tags.length ? '(' + tags.join('，') + ')' : '');
-      }
-    });
     // 预计算每名角色参与的最高队伍 DPS（角色池排序/提示高频调用）
     const bestMap = this.charBestDpsCache;
     this.validTeamsByChar.forEach(function (arr, n) {

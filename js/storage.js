@@ -76,6 +76,7 @@
       assignmentA: isPlainObject(r.assignmentA) ? r.assignmentA : null,
       assignmentB: isPlainObject(r.assignmentB) ? r.assignmentB : null,
       trusted: !!r.trusted,
+      name: typeof r.name === 'string' ? r.name.trim() : '',
       note: typeof r.note === 'string' ? r.note : '',
       manualScores: (isPlainObject(r.manualScores) && (typeof r.manualScores.A === 'number' || typeof r.manualScores.B === 'number'))
         ? { A: (typeof r.manualScores.A === 'number' && isFinite(r.manualScores.A)) ? r.manualScores.A : null,

@@ -92,29 +92,7 @@
       if (net) probs = predict(state).probs;
       else probs = new Array(legal.length).fill(1 / legal.length);
       let items = legal.map(function (name, i) { return { name: name, prior: probs[i] || 0, order: i }; });
-      // 选手经验软先验（只作为搜索先验，不覆盖精确叶子评分）：
-      // - 后手（B）ban 阶段优先考虑 ban 爱弥斯（先手 A 不特殊处理）
-      // - 选人阶段对「西格莉卡+仇远」「嘉贝莉娜+仇远+弗洛洛」「琳奈+莫宁」给搭档软加成
-      try {
-        const _act = state.getNextAction();
-        if (_act) {
-          const _side = _act.side;
-          const _picks = state.picks[_side] || [];
-          const _has = function (n) { return _picks.indexOf(n) !== -1; };
-          for (let _i = 0; _i < items.length; _i++) {
-            const _nm = items[_i].name;
-            if (_act.action === 'ban' && _side === 'B' && _nm === '爱弥斯') {
-              items[_i].prior = Math.max(items[_i].prior, 0.5);
-            } else if (_act.action === 'pick') {
-              if (_nm === '西格莉卡' && _has('仇远') && !_has('西格莉卡')) items[_i].prior *= 2.0;
-              else if (_nm === '仇远' && _has('西格莉卡') && !_has('仇远')) items[_i].prior *= 2.0;
-              else if (_nm === '弗洛洛' && _has('嘉贝莉娜') && _has('仇远') && !_has('弗洛洛')) items[_i].prior *= 2.0;
-              else if (_nm === '莫宁' && _has('琳奈') && !_has('莫宁')) items[_i].prior *= 1.5;
-              else if (_nm === '琳奈' && _has('莫宁') && !_has('琳奈')) items[_i].prior *= 1.5;
-            }
-          }
-        }
-      } catch (_e) {}
+      
       if (topKExpand > 0 && items.length > topKExpand) {
         items.sort(function (a, b) { return (b.prior - a.prior) || (a.order - b.order); });
         items = items.slice(0, topKExpand);
