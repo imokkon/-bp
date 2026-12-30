@@ -147,3 +147,6 @@
 - 模型：`js/model.js`（`resMultiplier`、`traitMultiplier`、`teamCoreShares`、`teamProfileStats`、`buffMultiplier`、`synergyMultiplier`、`_ensureWaveDps`、`_buildValidTeams`、`chooseMain`、`_pickScore`）。
 - 数据：`js/data.js` 的 `RAW.waves`、`RAW.res_rules`、`RAW.team_env`、`RAW.next_only_supports`、`RAW.weights`。
 - 测试：`node tests/engine.test.js`（含高抗0.75、自身/全队减抗、双C加权、Buff43≥1.20、奶妈不当主C、非法队固定2500、角色增益、拐冲突等断言）。
+
+
+0.26 更新：漂泊者拆为四形态（共享1体力）；奶妈不能当主C；未收录/不合法队兜底3000分（实测队按最终分直接生效）；252支default占位队由Ridge模型填预测分；最新27支实测同步；新AI为从零神经网络+PUCT求解器（128迭代，失败回退旧AI）；正式版环境对旧AI胜率90.0%。

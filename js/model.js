@@ -15,7 +15,40 @@
   function deepCopy(obj) { return JSON.parse(JSON.stringify(obj)); }
   function clamp(v, lo, hi) { return Math.max(lo, Math.min(hi, v)); }
   function sortedKey(arr) { return arr.slice().sort().join('|'); }
+  // 小型正则化线性方程求解（Gaussian elimination with partial pivoting），用于实测分数校准
+  function solveLinearSystem(A, b) {
+    const n = b.length;
+    const M = A.map(function (row, i) { return row.slice().concat([b[i]]); });
+    for (let col = 0; col < n; col++) {
+      let piv = col;
+      for (let r = col + 1; r < n; r++) if (Math.abs(M[r][col]) > Math.abs(M[piv][col])) piv = r;
+      if (piv !== col) { const tmp = M[piv]; M[piv] = M[col]; M[col] = tmp; }
+      const div = Math.abs(M[col][col]) < 1e-12 ? (M[col][col] < 0 ? -1e-12 : 1e-12) : M[col][col];
+      for (let j = col; j <= n; j++) M[col][j] /= div;
+      for (let r = 0; r < n; r++) {
+        if (r === col) continue;
+        const f = M[r][col];
+        if (!f) continue;
+        for (let j = col; j <= n; j++) M[r][j] -= f * M[col][j];
+      }
+    }
+    return M.map(function (row) { return row[n]; });
+  }
   const DEFAULT_WEIGHT = Object.freeze({ base: 4.0, f2: 1.0, f3: 1.0, element: '多属性' });
+  // 内测版校准：人工实测上传的队伍，score 已经是最终分，不再二次乘环境；
+  // 仅对非占位、无 13 条角色专属强化(roleBuff=1)、未实测的已收录高/普通置信队应用 0.75 暂定校准。
+  const INTERNAL_SCORE_SCALE = 0.75;
+  // 分数预测空白填补模型（来自 ai_lab/v2/score_fill 的 Ridge 预测器，2026-12-30，训练数据 117 支有标签队伍 + 当前 25 支实测）
+  // 只用于未实测的 default 占位队（原 4000 占位），输出为最终分口径 score = exp(logScore)
+  const DEFAULT_SCORE_PREDICTOR = {"name":"score_fill_ridge_char_role_struct_v1","intercept":8.380281980171207,"char_effect_all_members":{"散华":0.0002625018677625433,"白芷":-0.08254940917422603,"折枝":0,"珂莱塔":0.0004420204347468221,"绯雪":0.05998628617294373,"洛瑟菈":-0.0095538846715546,"穗穗":0.04052482103128884,"安可":0,"莫特斐":0.0021938233793135455,"长离":-0.04684343211218535,"布兰特":-0.008253160644193973,"露帕":0.006988189174858568,"嘉贝莉娜":-0.0238736554847859,"莫宁":0.03333298507736274,"爱弥斯":0.011228066818070682,"达妮娅":0.026910697463718256,"景燃":0.04596919827985949,"卡卡罗":0,"吟霖":0,"今汐":-0.09076332401972965,"相里要":-0.06962556879176691,"奥古斯塔":-0.005054807322975468,"卜灵":0.02762628807955795,"丽贝卡":-0.014741274683909025,"漂泊者·导电":-0.030973967652075305,"漂泊者·气动":-0.003092263981890683,"漂泊者·衍射":-0.000046466999038479594,"漂泊者·湮灭":0,"心":0.004153948739749133,"锁暝":0.11012423972002162,"秧秧":0,"忌炎":0,"夏空":-0.04987764882916393,"卡提希娅":0.011389661159572956,"尤诺":0.02357543686530531,"仇远":0.013455857144480873,"西格莉卡":0.06322532356709568,"清宵":0.0430246879227463,"维里奈":-0.06806610090750578,"灯灯":0.001853902322276397,"守岸人":-0.022077313527193942,"菲比":-0.02289896701541953,"赞妮":-0.02289896701541952,"千咲":0.022870322003182463,"琳奈":0.004141086046723628,"陆·赫斯":0.0008073369829641338,"露西":0.04508822668452208,"莉莉":0.026702520037929715,"桃祈":-0.04900251877018541,"椿":0,"洛可可":-0.028613797001672863,"坎特蕾拉":-0.03550788536733743,"弗洛洛":-0.05298574896444535,"秧秧·玄翎":0.0024932142730432665,"安娜":0.1089295216875795},"main_bonus":{"散华":0,"白芷":0,"折枝":0,"珂莱塔":0.0004420204347468201,"绯雪":0.059986286172943624,"洛瑟菈":0,"穗穗":0,"安可":0,"莫特斐":-0.008057912795457575,"长离":-0.04948756466865276,"布兰特":0,"露帕":-0.00033581282766528337,"嘉贝莉娜":-0.023873655484785903,"莫宁":0,"爱弥斯":0.011228066818070682,"达妮娅":0,"景燃":0.0459691982798595,"卡卡罗":0,"吟霖":0,"今汐":0,"相里要":-0.06962556879176686,"奥古斯塔":-0.005054807322975463,"卜灵":0,"丽贝卡":0,"漂泊者·导电":0,"漂泊者·气动":0,"漂泊者·衍射":0,"漂泊者·湮灭":0,"心":0.004153948739749126,"锁暝":-0.020088799245103237,"秧秧":0,"忌炎":0,"夏空":-0.061267309988736786,"卡提希娅":0.011389661159572977,"尤诺":0,"仇远":0,"西格莉卡":0.06322532356709572,"清宵":0.043024687922746316,"维里奈":0,"灯灯":0,"守岸人":0,"菲比":0,"赞妮":-0.02289896701541953,"千咲":0,"琳奈":-0.009137825946214614,"陆·赫斯":0.0008073369829641337,"露西":0.04508822668452209,"莉莉":0,"桃祈":0,"椿":0,"洛可可":0,"坎特蕾拉":0,"弗洛洛":-0.052985748964445405,"秧秧·玄翎":0.002493214273043259,"安娜":0.03500600201590931},"structural_coefs":{"struct_n_healer":-0.0939162792779066,"struct_n_5star":0.0996154122955023,"struct_n_unique_el":-0.011240216681415538,"struct_n_main_tags":-0.038294408194279365,"struct_main_res_ignore":-0.00033581282766528066}};
+  function isMeasuredOverride(o) {
+    if (!o) return false;
+    if (o.measured === true) return true;
+    if (o.measured === false) return false;
+    const s = String(o.source || '');
+    if (s.indexOf('举报矫正') !== -1) return false;
+    return s.indexOf('人工录入') !== -1 || s.indexOf('BP实测记录') !== -1 || s.indexOf('实测') !== -1;
+  }
   // 三角色顺序：1/2/3 队的所有排列（避免每次调用重新分配）
   const ORDER_PERMS = [
     [[0]],
@@ -29,7 +62,8 @@
   // 减抗/无视抗性的作用范围（按角色材料拆分）：team=全队减抗/无视；self=只对自身伤害生效
   const TEAM_RES_IGNORE = { '洛瑟菈': '冷凝', '露帕': '热熔', '菲比': '衍射' };
   const SELF_RES_IGNORE = { '穗穗': '湮灭', '千咲': '湮灭', '达妮娅': '热熔' };
-  const HYBRID_MAIN_HEALERS = { '尤诺': true, '布兰特': true };
+  // 规则：所有治疗/生存类角色一律不能当主C（包括尤诺/布兰特；不再保留混合主C例外）
+  const HYBRID_MAIN_HEALERS = {};
 
   function ScoreModel(rawData) {
     this.raw = rawData || RAW;
@@ -54,6 +88,9 @@
     this.nextOnlySet = new Set(this.raw.next_only_supports || []);
     this.coreHealerSet = new Set();
     Object.keys(this.weights).forEach(function (n) { if (this.weights[n] && this.weights[n].is_2vigor) this.coreHealerSet.add(n); }, this);
+    // 主角四形态共享 1 点体力：同一选手的三支队伍里合计最多只能上场 1 个漂泊者形态
+    this.roverSet = new Set();
+    Object.keys(this.weights).forEach(function (n) { if (this.weights[n] && this.weights[n].is_rover) this.roverSet.add(n); }, this);
     this.teamCache = new Map();
     this.quickCache = new Map();
     this.assignCache = new Map();
@@ -83,6 +120,14 @@
   ScoreModel.prototype._buildValidTeams = function (teamOverrides) {
     if (teamOverrides === undefined) teamOverrides = this.currentTeamOverrides || {};
     if (!teamOverrides || typeof teamOverrides !== 'object') teamOverrides = {};
+    // 统一把 override key 规范成按成员名排序的 '|' 形式，避免未排序 key 绕过内置队伍查找或重复建队
+    const normOverrides = {};
+    Object.keys(teamOverrides).forEach(function (k) {
+      const parts = String(k).split('|').map(function (x) { return x.trim(); }).filter(Boolean);
+      const nk = parts.length === 3 ? sortedKey(parts) : k;
+      if (!Object.prototype.hasOwnProperty.call(normOverrides, nk)) normOverrides[nk] = teamOverrides[k];
+    });
+    teamOverrides = normOverrides;
     this.validTeams = new Map();
     this.validTeamsByChar = new Map();
     this.charBestDpsCache = new Map();
@@ -99,6 +144,7 @@
         self.validTeamsByChar.get(n).push(entry);
       }
     }
+    const measuredSamples = [];
     const list = this.raw.valid_teams || [];
     for (let i = 0; i < list.length; i++) {
       const t = list[i];
@@ -108,16 +154,45 @@
       const hasOverride = hasValidDps(o);
       // 被举报「队伍不可能」拉黑的队伍始终不参与模型（黑名单优先于上传分数）
       if (this.teamBlacklist && this.teamBlacklist.has(key)) continue;
+      const entryMain = (t.main && self._canMainName(t.main)) ? t.main : self.chooseMain(t.members);
+      if (!entryMain) continue; // 全奶妈队伍没有主C，不进入有效队伍表
       const entry = {
         members: t.members.slice(),
         dps: t.dps,
-        main: t.main || t.members[0],
+        main: entryMain,
         source: t.source || '',
         conf: t.conf || 'normal',
         weak: !!t.weak,
-        valid: true
+        valid: true,
+        _rawBuiltin: true,
+        _hasOverride: hasOverride
       };
       if (hasOverride) {
+        if (isMeasuredOverride(o) && dpsToScore(o.dps) > 0) {
+          // 记录该实测队在“未覆盖时的模型预测”与实测分的残差，供下面拟合校准模型
+          const prof0 = self.teamEnvProfiles.get(key) || null;
+          const conf0 = t.conf || 'normal';
+          const roleBuff0 = (conf0 === 'default') ? 1 : ((prof0 && prof0.length >= 7) ? prof0[6] : 1);
+          const scale0 = (conf0 !== 'default' && (conf0 === 'high' || conf0 === 'normal') && Math.abs((roleBuff0 || 1) - 1) < 1e-9) ? INTERNAL_SCORE_SCALE : 1;
+          const baseInfo = {
+            members: t.members.slice(), dps: t.dps, main: entryMain,
+            source: t.source || '', conf: conf0, weak: !!t.weak, valid: true, measured: false,
+            _profile: prof0, _roleBuff: roleBuff0, _scoreScale: scale0
+          };
+          let predDps = null;
+          try {
+            const effs = self._ensureWaveDps(baseInfo);
+            const denom = t.dps * 10000 * self.k;
+            if (denom > 0 && effs && effs.length) {
+              let sum = 0;
+              for (let ei = 0; ei < effs.length; ei++) sum += effs[ei] / denom;
+              predDps = t.dps * (sum / effs.length);
+            }
+          } catch (e) { predDps = null; }
+          if (predDps && isFinite(predDps) && predDps > 0) {
+            measuredSamples.push({ members: t.members.slice(), actualDps: Math.max(0.5, Math.min(40, o.dps)), predDps: predDps, isDefault: conf0 === 'default' });
+          }
+        }
         entry.dps = Math.round(Math.max(0.5, Math.min(40, o.dps)) * 1000) / 1000;
         entry.source = '手动上传分数' + (o.source ? (' · ' + o.source) : '');
         entry.conf = 'manual';
@@ -127,6 +202,8 @@
       entry._profile = this.teamEnvProfiles.get(key) || null;
       // 默认 4000/3500 占位队不叠加本期角色强化（否则占位分被放大、明显超过拉表队）；只有非占位样本吃角色增益
       entry._roleBuff = (entry.conf === 'default') ? 1 : ((entry._profile && entry._profile.length >= 7) ? entry._profile[6] : 1);
+      entry.measured = hasOverride && isMeasuredOverride(o);
+      entry._scoreScale = (!entry.measured && entry.conf !== 'default' && (entry.conf === 'high' || entry.conf === 'normal') && Math.abs((entry._roleBuff || 1) - 1) < 1e-9) ? INTERNAL_SCORE_SCALE : 1;
       entry._pickDps = entry._dpsEff;
       entry._midx = [this._nameIdx.get(t.members[0]), this._nameIdx.get(t.members[1]), this._nameIdx.get(t.members[2])];
       addEntry(entry);
@@ -140,8 +217,10 @@
       const members = String(key).split('|').map(function (s) { return s.trim(); }).filter(Boolean);
       if (members.length !== 3 || new Set(members).size !== 3) return;
       if (members.some(function (n) { return !self._nameIdx.has(n) || !self.weights[n]; })) return;
+      if (members.filter(function (n) { return self.isRover(n); }).length > 1) return; // 非法：同队两个主角形态不能进入有效队伍表
       const dps = Math.round(Math.max(0.5, Math.min(40, o.dps)) * 1000) / 1000;
       const main = self.chooseMain(members);
+      if (!main) return; // 全奶妈上传队伍没有主C，忽略
       const entry = {
         members: members,
         dps: dps,
@@ -149,14 +228,131 @@
         source: '手动上传分数' + (o.source ? (' · ' + o.source) : ''),
         conf: 'manual',
         weak: dpsToScore(dps) < minScore - 1e-6,
-        valid: true
+        valid: true,
+        _rawBuiltin: false,
+        _hasOverride: true
       };
       entry._dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
       entry._profile = self.teamEnvProfiles.get(key) || null;
       entry._roleBuff = (entry._profile && entry._profile.length >= 7) ? entry._profile[6] : 1;
+      entry.measured = isMeasuredOverride(o);
+      entry._scoreScale = 1;
       entry._pickDps = entry._dpsEff;
       entry._midx = members.map(function (n) { return self._nameIdx.get(n); });
       addEntry(entry);
+    });
+    // ---------- default 占位队预测分填补（Ridge 模型，输出最终分口径；只在未实测的 default 占位队上生效）----------
+    // 实测覆盖队保持精确分；high/normal 保留拉表值；未收录兜底 3000 不参与；黑名单/全奶妈/双主角无效队不参与。
+    this.defaultPrediction = { model: DEFAULT_SCORE_PREDICTOR.name, filled: 0 };
+    const K_SCORE = 10000 * this.k * 0.000834 * 120;
+    const rosterMeta = new Map();
+    this.raw.roster.forEach(function (c) {
+      if (c && c.name) rosterMeta.set(c.name, c);
+    });
+    function predictDefaultFinalScore(entry) {
+      const P = DEFAULT_SCORE_PREDICTOR;
+      let logScore = P.intercept;
+      let nHealer = 0, n5 = 0, nMainTag = 0;
+      const els = new Set();
+      for (let mi = 0; mi < entry.members.length; mi++) {
+        const n = entry.members[mi];
+        logScore += (P.char_effect_all_members[n] || 0);
+        const meta = rosterMeta.get(n) || {};
+        const w = self.getWeight(n) || {};
+        if (w.is_healer || meta.is_healer) nHealer++;
+        if ((meta.rarity || 0) >= 5) n5++;
+        const el = w.element || meta.element || '';
+        if (el) els.add(el);
+        if (meta.is_main || String(meta.role_tags || '').indexOf('主力输出') !== -1) nMainTag++;
+      }
+      logScore += (P.main_bonus[entry.main] || 0);
+      const sc = P.structural_coefs || {};
+      logScore += (sc.struct_n_healer || 0) * nHealer;
+      logScore += (sc.struct_n_5star || 0) * n5;
+      logScore += (sc.struct_n_unique_el || 0) * els.size;
+      logScore += (sc.struct_n_main_tags || 0) * nMainTag;
+      const mainW = self.getWeight(entry.main) || {};
+      logScore += (sc.struct_main_res_ignore || 0) * (mainW.res_element ? 1 : 0);
+      let score = Math.exp(logScore);
+      if (!isFinite(score) || score <= 0) return null;
+      return Math.max(3500, Math.min(6500, score));
+    }
+    function envAvgForEntry(entry) {
+      try {
+        const tmp = {
+          members: entry.members.slice(), dps: entry.dps, main: entry.main,
+          source: entry.source || '', conf: entry.conf || 'normal', weak: !!entry.weak,
+          valid: true, measured: false,
+          _profile: entry._profile || null,
+          _roleBuff: entry._roleBuff || 1,
+          _scoreScale: entry._scoreScale || 1
+        };
+        const effs = self._ensureWaveDps(tmp);
+        const denom = tmp.dps * 10000 * self.k;
+        if (!effs || !effs.length || !(denom > 0)) return 1;
+        let sum = 0;
+        for (let ei = 0; ei < effs.length; ei++) sum += effs[ei] / denom;
+        const avg = sum / effs.length;
+        return (isFinite(avg) && avg > 0) ? avg : 1;
+      } catch (e) { return 1; }
+    }
+    this.validTeams.forEach(function (entry) {
+      if (!entry._rawBuiltin || entry._hasOverride || entry.measured) return;
+      if (entry.conf !== 'default') return;
+      const predScore = predictDefaultFinalScore(entry);
+      if (predScore == null) return;
+      // default 占位规则下（roleBuff=1, scoreScale=1）的五波平均环境乘数
+      const tmp = {
+        members: entry.members.slice(), dps: 7.012, main: entry.main,
+        source: entry.source || '', conf: 'default', weak: false, valid: true, measured: false,
+        _profile: entry._profile || null, _roleBuff: 1, _scoreScale: 1
+      };
+      let envAvg = 1;
+      try {
+        const effs = self._ensureWaveDps(tmp);
+        const denom = tmp.dps * 10000 * self.k;
+        if (effs && effs.length && denom > 0) {
+          let sum = 0;
+          for (let ei = 0; ei < effs.length; ei++) sum += effs[ei] / denom;
+          envAvg = sum / effs.length || 1;
+        }
+      } catch (e) { envAvg = 1; }
+      // 写回 base dps：dps * K_SCORE * envAvg ≈ predScore（避免被环境乘数二次放大）；UI 显示用 _predictedScore
+      const baseDps = Math.round((predScore / envAvg / K_SCORE) * 1000) / 1000;
+      entry.dps = baseDps;
+      entry._predictedDefault = true;
+      entry._predictedScore = Math.round(predScore);
+      entry._envAvg = envAvg;
+      entry.weak = false; // 预测最终分已 clamp 到 [3500, 6500]
+      entry._dpsEff = entry.dps;
+      entry.source = (entry.source || '') + ' · 模型预测分';
+      this.defaultPrediction.filled++;
+    }, this);
+    // 选手经验软先验（参考，不覆盖实测分/兜底）：
+    // 1) 仇远队若不是「西格莉卡+仇远」也不是「嘉贝莉娜+仇远+弗洛洛」，预测最终分封顶约 4500（选手经验：降档严重）；
+    // 2) 「琳奈+莫宁」双人组在未实测队伍上给 ~8% 软加成（选手经验：能组很多高分队伍）。
+    this.validTeams.forEach(function (entry) {
+      if (!entry._rawBuiltin || entry._hasOverride || entry.measured) return;
+      const envAvg = (entry._envAvg != null) ? entry._envAvg : envAvgForEntry(entry);
+      entry._envAvg = envAvg;
+      let finalScore = entry.dps * K_SCORE * envAvg;
+      const has = function (n) { return entry.members.indexOf(n) !== -1; };
+      let factor = 1;
+      const tags = [];
+      if (has('仇远') && !has('西格莉卡') && !(has('嘉贝莉娜') && has('弗洛洛'))) {
+        if (finalScore > 4500) { factor *= 4500 / finalScore; tags.push('仇远降档'); }
+      }
+      if (has('琳奈') && has('莫宁')) { factor *= 1.08; tags.push('琳奈莫宁×1.08'); }
+      if (factor !== 1) {
+        entry._compositionFactor = factor;
+        entry.dps = Math.round(entry.dps * factor * 1000) / 1000;
+        if (entry._predictedDefault && entry._predictedScore != null) {
+          entry._predictedScore = Math.max(3500, Math.min(6500, Math.round(entry._predictedScore * factor)));
+        }
+        entry.weak = entry._predictedDefault ? ((entry._predictedScore != null ? entry._predictedScore : 9999) < minScore - 1e-6) : ((entry.dps * K_SCORE) < minScore - 1e-6);
+        entry._dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
+        entry.source = (entry.source || '') + ' · 经验修正' + (tags.length ? '(' + tags.join('，') + ')' : '');
+      }
     });
     // 预计算每名角色参与的最高队伍 DPS（角色池排序/提示高频调用）
     const bestMap = this.charBestDpsCache;
@@ -216,6 +412,10 @@
     return this.weights[name] || DEFAULT_WEIGHT;
   };
 
+  ScoreModel.prototype.isRover = function (name) {
+    return this.roverSet.has(name) || !!(this.weights[name] && this.weights[name].is_rover);
+  };
+
   // 角色强度 = 该角色参与的最高队伍 DPS（用于「按强度排序」；0 表示已无任何合法队伍）
   ScoreModel.prototype.charBestDps = function (name) {
     const best = this.charBestDpsCache.get(name);
@@ -233,12 +433,49 @@
         if (typeof o.f3 === 'number' && isFinite(o.f3)) this.weights[name].f3 = clamp(o.f3, 0.80, 1.45);
       }
     }
+    this._buildValidTeams();
     this.clearCache();
   };
 
   ScoreModel.prototype.resetWeights = function () {
     this.weights = deepCopy(this.raw.weights);
+    this._buildValidTeams();
     this.clearCache();
+  };
+
+  // AI 专用评分副本：不改用户界面/3000 兜底分，仅让搜索对未收录兜底队(以及可选 default)施加额外权重惩罚
+  ScoreModel.prototype.createPenaltyClone = function (opts) {
+    const o = opts || {};
+    const invalidScale = (typeof o.invalidScale === 'number') ? o.invalidScale : 0.5;
+    const defaultScale = (typeof o.defaultScale === 'number') ? o.defaultScale : 1;
+    const M = new ScoreModel(this.raw);
+    M.weights = deepCopy(this.weights);
+    M.currentBuff = this.currentBuff;
+    M.currentTeamOverrides = this.currentTeamOverrides || {};
+    M.teamBlacklist = new Set(this.teamBlacklist || []);
+    M._buildIgnoreMap();
+    M._buildValidTeams(M.currentTeamOverrides);
+    M.clearCache();
+    const orig = M.teamPower.bind(M);
+    const cache = new Map();
+    M.teamPower = function (team) {
+      if (!Array.isArray(team) || team.length !== 3) return orig(team);
+      const key = sortedKey(team);
+      let hit = cache.get(key);
+      if (hit) return hit;
+      const base = orig(team);
+      let factor = 1;
+      if (base && base.valid !== false) {
+        if (base.source === 'invalid') factor = invalidScale;
+        else if (base.conf === 'default') factor = defaultScale;
+      }
+      if (factor === 1) { cache.set(key, base); return base; }
+      const adj = Object.assign({}, base, { dps: base.dps * factor, _penaltyScale: factor });
+      adj._waveDps = undefined; adj._waveEpoch = undefined; adj._cores = undefined; adj._profileStats = undefined;
+      cache.set(key, adj);
+      return adj;
+    };
+    return M;
   };
 
   ScoreModel.prototype.clearCache = function () {
@@ -250,6 +487,7 @@
   };
 
   ScoreModel.prototype.mainScore = function (name) {
+    if (!name) return 0;
     const w = this.getWeight(name);
     return w.base * (w.is_main ? 1.35 : 0.65) + (w.is_main ? 1.5 : 0);
   };
@@ -261,6 +499,25 @@
     if (this.teamCache.has(key)) return this.teamCache.get(key);
     const entry = this.validTeams.get(key);
     if (entry) {
+      let entryRovers = 0;
+      for (let ei = 0; ei < entry.members.length; ei++) if (this.isRover(entry.members[ei])) entryRovers++;
+      if (entryRovers > 1 || !this._canMainName(entry.main)) {
+        const bad = {
+          dps: 0,
+          main: this._canMainName(entry.main) ? entry.main : null,
+          mainElement: this._canMainName(entry.main) ? this.getWeight(entry.main).element : '',
+          members: entry.members.slice(),
+          mainScore: this._canMainName(entry.main) ? this.mainScore(entry.main) : 0,
+          valid: false,
+          weak: false,
+          source: entryRovers > 1 ? 'rover-limit' : 'no-main',
+          conf: 'none',
+          _profile: null,
+          _roleBuff: 1
+        };
+        this.teamCache.set(key, bad);
+        return bad;
+      }
       const wm = this.getWeight(entry.main);
       const info = {
         dps: entry.dps,
@@ -272,14 +529,33 @@
         weak: !!entry.weak,
         source: entry.source,
         conf: entry.conf,
+        measured: !!entry.measured,
         _profile: entry._profile || null,
-        _roleBuff: entry._roleBuff || 1
+        _roleBuff: entry._roleBuff || 1,
+        _scoreScale: entry._scoreScale || 1
       };
       this.teamCache.set(key, info);
       return info;
     }
-    // 主 C 判定：排除通用奶妈（2体力通奶等核心奶妈），优先 is_main/主力输出标签
+    // 主 C 判定：所有治疗/生存角色一律不能当主C（含尤诺/布兰特/气动漂泊者/全奶妈队）
     const main = this.chooseMain(team);
+    if (!main) {
+      const info = {
+        dps: 0,
+        main: null,
+        mainElement: '',
+        members: team.slice(),
+        mainScore: 0,
+        valid: false,
+        weak: false,
+        source: 'no-main',
+        conf: 'none',
+        _profile: null,
+        _roleBuff: 1
+      };
+      this.teamCache.set(key, info);
+      return info;
+    }
     // 被举报拉黑（队伍不可能）的队伍：仍然排除，不算可用队伍
     if (this.teamBlacklist && this.teamBlacklist.has(key)) {
       const info = {
@@ -298,8 +574,28 @@
       this.teamCache.set(key, info);
       return info;
     }
-    // 不在合法配队库里的组合：默认记 2500 分（弱队，AI 极端情况仍可选用）
-    const defaultDps = 2500 / (10000 * this.k * 0.000834 * 120);
+    // 同一队伍里也不能出现两个主角形态（主角四形态共享 1 点体力）
+    let roverMembers = 0;
+    for (let ri = 0; ri < team.length; ri++) if (this.isRover(team[ri])) roverMembers++;
+    if (roverMembers > 1) {
+      const info = {
+        dps: 0,
+        main: main,
+        mainElement: this.getWeight(main).element,
+        members: team.slice(),
+        mainScore: this.mainScore(main),
+        valid: false,
+        weak: false,
+        source: 'rover-limit',
+        conf: 'none',
+        _profile: null,
+        _roleBuff: 1
+      };
+      this.teamCache.set(key, info);
+      return info;
+    }
+    // 不在合法配队库里的组合：内测版兜底记 3000 分（保留弱队标记，AI 极端情况仍可选用）
+    const defaultDps = 3000 / (10000 * this.k * 0.000834 * 120);
     const info = {
       dps: defaultDps,
       main: main,
@@ -317,18 +613,17 @@
     return info;
   };
 
-  // 未收录/兜底主C：排除核心奶妈（2体力通奶）与纯治疗，只保留可主C角色
+  // 未收录/兜底主C：排除所有治疗/生存角色（coreHealer 与 is_healer 一律不能当主C）；全奶妈队返回 null
   ScoreModel.prototype.chooseMain = function (team) {
     const self = this;
     const canMain = function (n) {
       const w = self.getWeight(n);
       if (self.coreHealerSet.has(n)) return false;
-      if (w.is_healer && !HYBRID_MAIN_HEALERS[n]) return false;
+      if (w.is_healer) return false;
       return true;
     };
-    let pool = team.filter(canMain);
-    if (!pool.length) pool = team.filter(function (n) { return !self.coreHealerSet.has(n); });
-    if (!pool.length) pool = team.slice();
+    const pool = team.filter(canMain);
+    if (!pool.length) return null;
     let main = pool[0], bestMs = -Infinity;
     for (let i = 0; i < pool.length; i++) {
       const n = pool[i], w = this.getWeight(n);
@@ -352,7 +647,7 @@
       for (let i = 0; i < 3; i++) {
         const n = members[i], w = this.getWeight(n), sh = Number(prof[i]) || 0;
         if (this.coreHealerSet.has(n)) continue;
-        if (w.is_healer && !HYBRID_MAIN_HEALERS[n] && sh < 0.30) continue;
+        if (w.is_healer) continue; // 奶妈/治疗角色不进入输出核（不再用 30% 占比例外）
         eligible.push({ name: n, share: sh, element: w.element || '' });
       }
       eligible.sort(function (a, b) { return b.share - a.share; });
@@ -366,6 +661,7 @@
     }
     if (!cores.length) {
       const main = (teamInfo.main && this._canMainName(teamInfo.main)) ? teamInfo.main : this.chooseMain(members);
+      if (!main) { teamInfo._cores = []; return []; }
       cores = [{ name: main, share: 1, element: this.getWeight(main).element || '' }];
     }
     const total = cores.reduce(function (a, c) { return a + (c.share || 0); }, 0) || 1;
@@ -375,9 +671,10 @@
   };
 
   ScoreModel.prototype._canMainName = function (n) {
+    if (!n) return false;
     const w = this.getWeight(n);
     if (this.coreHealerSet.has(n)) return false;
-    if (w.is_healer && !HYBRID_MAIN_HEALERS[n]) return false;
+    if (w.is_healer) return false;
     return true;
   };
 
@@ -400,6 +697,7 @@
       if (un >= 2) return 1 / (1 - this.resNormal);
     }
     const cores = this.teamCoreShares(teamInfo);
+    if (!cores || !cores.length) return 1.0;
     const highMult = (1 - this.resHigh) / (1 - this.resNormal);
     let total = 0;
     for (let ci = 0; ci < cores.length; ci++) {
@@ -466,7 +764,8 @@
     if (name.indexOf('无冠者') !== -1) {
       let unison = 0;
       for (let i = 0; i < members.length; i++) unison += (this.getWeight(members[i]).unison ? 1 : 0);
-      if (this.getWeight(teamInfo.main).unison) return 1.30;
+      const mainName = (teamInfo.main && this._canMainName(teamInfo.main)) ? teamInfo.main : this.chooseMain(members);
+      if (mainName && this.getWeight(mainName).unison) return 1.30;
       if (unison > 0) return 1.15;
       return 1.0;
     }
@@ -504,18 +803,22 @@
       sPyro = Number(prof[5]) || 0;
     } else if (members.length) {
       const main = (teamInfo.main && this._canMainName(teamInfo.main)) ? teamInfo.main : this.chooseMain(members);
-      shares = members.map(function (n) {
-        const w = this.getWeight(n);
-        if (n === main) return 0.75;
-        return w.is_healer ? 0.05 : 0.15;
-      }, this);
-      const sum = shares.reduce(function (a, b) { return a + b; }, 0) || 1;
-      shares = shares.map(function (x) { return x / sum; });
-      const mainTags = this.roleTagsByName[main] || '';
-      const allTags = this.teamRoleTags(teamInfo);
-      sSkill = mainTags.indexOf('共鸣技能') !== -1 ? 0.55 : (allTags.indexOf('共鸣技能') !== -1 ? 0.10 : 0.05);
-      sEcho = (mainTags.indexOf('声骸技能') !== -1 || this.getWeight(main).echo) ? 0.80 : (allTags.indexOf('声骸') !== -1 ? 0.15 : 0.02);
-      sPyro = allTags.indexOf('聚爆') !== -1 ? 0.30 : 0;
+      if (!main) {
+        shares = members.map(function () { return 1 / members.length; });
+      } else {
+        shares = members.map(function (n) {
+          const w = this.getWeight(n);
+          if (n === main) return 0.75;
+          return w.is_healer ? 0.05 : 0.15;
+        }, this);
+        const sum = shares.reduce(function (a, b) { return a + b; }, 0) || 1;
+        shares = shares.map(function (x) { return x / sum; });
+        const mainTags = this.roleTagsByName[main] || '';
+        const allTags = this.teamRoleTags(teamInfo);
+        sSkill = mainTags.indexOf('共鸣技能') !== -1 ? 0.55 : (allTags.indexOf('共鸣技能') !== -1 ? 0.10 : 0.05);
+        sEcho = (mainTags.indexOf('声骸技能') !== -1 || this.getWeight(main).echo) ? 0.80 : (allTags.indexOf('声骸') !== -1 ? 0.15 : 0.02);
+        sPyro = allTags.indexOf('聚爆') !== -1 ? 0.30 : 0;
+      }
     }
     let sUni = 0, sShield = 0;
     for (let i = 0; i < members.length; i++) {
@@ -564,6 +867,7 @@
     const members = teamInfo.members || [];
     let main = teamInfo.main;
     if (!main || !this._canMainName(main)) main = this.chooseMain(members);
+    if (!main) return 1.0;
     let nextOnly = 0;
     for (let i = 0; i < members.length; i++) {
       const n = members[i];
@@ -594,13 +898,15 @@
     const cached = teamInfo._waveDps;
     if (cached && teamInfo._waveEpoch === this._cacheEpoch && cached.length === n) return cached;
     const arr = new Array(n);
-    // 不合法/未收录兜底队（source:'invalid'）固定按 2500 分基准，不吃 Buff/抗性/特性乘数
+    // 未收录兜底队固定按内测版 3000 分基准；人工实测上传队按最终实测分直接使用（不再乘环境）
     const invalidDefault = teamInfo.source === 'invalid';
-    const extra = invalidDefault ? 1 : (this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo));
-    const base = teamInfo.dps * 10000 * this.k * extra;
+    const measuredFinal = teamInfo.measured === true;
+    const finalOnly = invalidDefault || measuredFinal;
+    const extra = finalOnly ? 1 : (this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo));
+    const base = teamInfo.dps * 10000 * this.k * extra * (teamInfo._scoreScale || 1);
     for (let i = 0; i < n; i++) {
       const w = waves[i];
-      arr[i] = invalidDefault ? base : base * this.resMultiplier(teamInfo, w) * this.traitMultiplier(teamInfo, w);
+      arr[i] = finalOnly ? base : base * this.resMultiplier(teamInfo, w) * this.traitMultiplier(teamInfo, w);
     }
     teamInfo._waveDps = arr;
     teamInfo._waveEpoch = this._cacheEpoch;
@@ -610,8 +916,8 @@
   ScoreModel.prototype.teamWaveDps = function (teamInfo, wave) {
     const idx = this.waves.indexOf(wave);
     if (idx !== -1) return this._ensureWaveDps(teamInfo)[idx];
-    if (teamInfo.source === 'invalid') return teamInfo.dps * 10000 * this.k;
-    return teamInfo.dps * 10000 * this.k * this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo) * this.resMultiplier(teamInfo, wave) * this.traitMultiplier(teamInfo, wave);
+    if (teamInfo.source === 'invalid' || teamInfo.measured === true) return teamInfo.dps * 10000 * this.k;
+    return teamInfo.dps * 10000 * this.k * (teamInfo._scoreScale || 1) * this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo) * this.resMultiplier(teamInfo, wave) * this.traitMultiplier(teamInfo, wave);
   };
 
   // 仅计算接力总分（不构造 teamScores/末波信息，供搜索/枚举热路径使用；与 simulateRelay 数值完全一致）
@@ -740,9 +1046,16 @@
       return inf;
     }
 
+    const roverPick = picks.map(function (n) { return self.isRover(n); });
+    function roverCountIdx(t1, t2, t3) {
+      let c = 0;
+      for (let i = 0; i < 3; i++) { if (roverPick[t1[i]]) c++; if (roverPick[t2[i]]) c++; if (roverPick[t3[i]]) c++; }
+      return c;
+    }
     const uniqueNames = new Set(picks).size === 9;
     if (uniqueNames) {
       function considerIdx(t1, t2, t3, bench) {
+        if (roverCountIdx(t1, t2, t3) > 1) return; // 主角四形态共享 1 点体力
         const base = [infoOf(t1[0], t1[1], t1[2]), infoOf(t2[0], t2[1], t2[2]), infoOf(t3[0], t3[1], t3[2])];
         const ts = [t1, t2, t3];
         for (let p = 0; p < 6; p++) {
@@ -826,6 +1139,9 @@
     } else {
       // 兜底：picks 有重复名时保持旧的按名枚举语义
       function considerNames(teams, bench) {
+        let rc = 0;
+        for (let ti = 0; ti < 3; ti++) for (let si = 0; si < 3; si++) if (self.isRover(teams[ti][si])) rc++;
+        if (rc > 1) return; // 主角四形态共享 1 点体力
         for (let p = 0; p < 6; p++) {
           const order = PERMS_ORDER3[p];
           const ordered = [teams[order[0]], teams[order[1]], teams[order[2]]];
@@ -883,8 +1199,78 @@
       }
     }
 
+    if (!best) {
+      // 选集含多个主角形态且没有足够 2 体力奶妈补位时，最多只能上 1 个主角；
+      // 退而求其次：在只上 1 个主角的前提下取最优的 2 队/1 队方案，第三队留空。
+      best = this._partialAssignment(picks);
+    }
     if (this.assignCache.size > 200) this.assignCache.clear();
     this.assignCache.set(assignKey, best);
+    return best;
+  };
+
+  // 退化解：只在无法凑满三队时使用（例如同一方选了两个主角形态但没有 2 体力奶妈补位）
+  ScoreModel.prototype._partialAssignment = function (picks) {
+    const self = this;
+    const n = 9;
+    const names = picks.slice(0, 9);
+    const limit = names.map(function (name) { return self.getWeight(name).is_2vigor ? 2 : 1; });
+    const rover = names.map(function (name) { return self.isRover(name); });
+    const triples = [];
+    for (let i = 0; i < n; i++) for (let j = i + 1; j < n; j++) for (let k = j + 1; k < n; k++) {
+      const rc = (rover[i] ? 1 : 0) + (rover[j] ? 1 : 0) + (rover[k] ? 1 : 0);
+      if (rc > 1) continue;
+      const info = self.teamPower([names[i], names[j], names[k]]);
+      if (!info || !info.valid) continue;
+      triples.push({ idx: [i, j, k], info: info });
+    }
+    let best = null;
+    function consider(teamObjs) {
+      const use = new Array(n).fill(0);
+      for (let ti = 0; ti < teamObjs.length; ti++) {
+        const idx = teamObjs[ti].idx;
+        for (let x = 0; x < 3; x++) use[idx[x]]++;
+      }
+      let roverUse = 0;
+      for (let i = 0; i < n; i++) {
+        if (use[i] > limit[i]) return;
+        if (rover[i]) roverUse += use[i];
+      }
+      if (roverUse > 1) return;
+      const perms = teamObjs.length === 2 ? [[0, 1], [1, 0]] : [[0]];
+      for (let pi = 0; pi < perms.length; pi++) {
+        const order = perms[pi];
+        const infosOrd = order.map(function (o) { return teamObjs[o].info; });
+        const total = self._relayTotalFast(infosOrd);
+        if (!best || total > best.totalScore + EPS) {
+          const sim = self.simulateRelay(infosOrd);
+          const orderedTeams = order.map(function (o) { return teamObjs[o].idx.map(function (i) { return names[i]; }); });
+          const usedSet = {};
+          for (let ti = 0; ti < teamObjs.length; ti++) for (let x = 0; x < 3; x++) usedSet[teamObjs[ti].idx[x]] = 1;
+          const bench = [];
+          for (let i = 0; i < n; i++) if (!usedSet[i]) bench.push(names[i]);
+          while (orderedTeams.length < 3) orderedTeams.push([]);
+          best = {
+            bench: bench,
+            teams: orderedTeams.map(function (t) { return t.slice(); }),
+            order: order.slice(),
+            orderedTeams: orderedTeams.map(function (t) { return t.slice(); }),
+            teamInfo: infosOrd,
+            teamScores: sim.teamScores,
+            totalScore: sim.totalScore,
+            wavesCleared: sim.wavesCleared,
+            finalWavePct: sim.finalWavePct,
+            partial: true
+          };
+        }
+      }
+    }
+    for (let a = 0; a < triples.length; a++) for (let b = a + 1; b < triples.length; b++) consider([triples[a], triples[b]]);
+    if (!best) for (let a = 0; a < triples.length; a++) consider([triples[a]]);
+    if (!best) {
+      const sim = self.simulateRelay([]);
+      return { bench: names.slice(), teams: [[], [], []], order: [], orderedTeams: [[], [], []], teamInfo: [], teamScores: sim.teamScores, totalScore: sim.totalScore, wavesCleared: sim.wavesCleared, finalWavePct: sim.finalWavePct, partial: true };
+    }
     return best;
   };
 
@@ -892,9 +1278,12 @@
   ScoreModel.prototype.evaluateManual = function (teamsOrdered) {
     if (!Array.isArray(teamsOrdered) || teamsOrdered.length !== 3) return null;
     const infos = [];
+    let roverCount = 0;
     for (let i = 0; i < 3; i++) {
       const t = teamsOrdered[i];
       if (!Array.isArray(t) || t.length !== 3) return null;
+      for (let j = 0; j < 3; j++) if (this.isRover(t[j])) roverCount++;
+      if (roverCount > 1) return null; // 同一选手主角仅 1 点体力，最多上场 1 个形态
       const info = this.teamPower(t);
       if (!info) return null;
       infos.push(info);
@@ -925,6 +1314,9 @@
     const wave0Hp = nW ? waves[0].estimated_hp : 0;
     // 每名角色的可使用次数上限（2 体力奶妈为 2，其余为 1）
     const limit = p.map(function (name) { return self.getWeight(name).is_2vigor ? 2 : 1; });
+    // 主角四形态共享 1 点体力：最多只能有一个形态进入三支队伍
+    const roverPick = p.map(function (name) { return self.isRover(name); });
+    const roverInPool = roverPick.filter(Boolean).length;
     const valid = [];
     for (let i = 0; i < 9; i++) for (let j = i + 1; j < 9; j++) for (let k = j + 1; k < 9; k++) {
       const info = this.teamPower([p[i], p[j], p[k]]);
@@ -1021,13 +1413,13 @@
     const allValid = m === 84;
     const usage = [0, 0, 0, 0, 0, 0, 0, 0, 0];
     const chosen = [0, 0, 0];
-    function dfs(start, depth) {
+    function dfs(start, depth, roverUsed) {
       if (depth === 3) {
         const v = best3(chosen[0], chosen[1], chosen[2]);
         if (v > best) best = v;
         return;
       }
-      if (depth > 0 && !allValid) {
+      if (depth > 0 && (!allValid || roverInPool > 1)) {
         const v = depth === 1 ? soloScore[chosen[0]] : best2(chosen[0], chosen[1]);
         if (v > best) best = v;
       }
@@ -1035,13 +1427,15 @@
         const mem = valid[idx].members;
         const a = mem[0], b = mem[1], c = mem[2];
         if (usage[a] + 1 > limit[a] || usage[b] + 1 > limit[b] || usage[c] + 1 > limit[c]) continue;
+        const rc = (roverPick[a] ? 1 : 0) + (roverPick[b] ? 1 : 0) + (roverPick[c] ? 1 : 0);
+        if (rc > 0 && roverUsed + rc > 1) continue;
         usage[a]++; usage[b]++; usage[c]++;
         chosen[depth] = idx;
-        dfs(idx + 1, depth + 1);
+        dfs(idx + 1, depth + 1, roverUsed + rc);
         usage[a]--; usage[b]--; usage[c]--;
       }
     }
-    dfs(0, 0);
+    dfs(0, 0, 0);
     if (this.quickCache.size > 5000) this.quickCache.clear();
     this.quickCache.set(key, best);
     return best;

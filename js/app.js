@@ -8,7 +8,8 @@
   const DEFAULT_CLOUD = (W.Cloud && W.Cloud.DEFAULT_BASE) || '';
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.25';
+  const APP_VERSION = '0.26';
+  const INTERNAL_TEST_BUILD = false; // 正式版：开启更新检查
 
   function $(id) { return document.getElementById(id); }
   function esc(s) {
@@ -45,7 +46,9 @@
     '莫宁': ['mo', 'ning'], '爱弥斯': ['ai', 'mi', 'si'], '达妮娅': ['da', 'ni', 'ya'], '景燃': ['jing', 'ran'],
     '卡卡罗': ['ka', 'ka', 'luo'], '吟霖': ['yin', 'lin'], '渊武': ['yuan', 'wu'], '今汐': ['jin', 'xi'],
     '相里要': ['xiang', 'li', 'yao'], '奥古斯塔': ['ao', 'gu', 'si', 'ta'], '卜灵': ['bu', 'ling'], '丽贝卡': ['li', 'bei', 'ka'],
-    '漂泊者': ['piao', 'bo', 'zhe'], '心': ['xin'], '锁暝': ['suo', 'ming'], '秧秧': ['yang', 'yang'],
+    '漂泊者': ['piao', 'bo', 'zhe'], '漂泊者·导电': ['piao', 'bo', 'zhe', 'dian', 'dao'],
+    '漂泊者·气动': ['piao', 'bo', 'zhe', 'qi', 'dong'], '漂泊者·衍射': ['piao', 'bo', 'zhe', 'yan', 'she'],
+    '漂泊者·湮灭': ['piao', 'bo', 'zhe', 'yan', 'mie'], '心': ['xin'], '锁暝': ['suo', 'ming'], '秧秧': ['yang', 'yang'],
     '秋水': ['qiu', 'shui'], '忌炎': ['ji', 'yan'], '鉴心': ['jian', 'xin'], '夏空': ['xia', 'kong'],
     '卡提希娅': ['ka', 'ti', 'xi', 'ya'], '尤诺': ['you', 'nuo'], '仇远': ['qiu', 'yuan'], '西格莉卡': ['xi', 'ge', 'li', 'ka'],
     '清宵': ['qing', 'xiao'], '维里奈': ['wei', 'li', 'nai'], '灯灯': ['deng', 'deng'], '守岸人': ['shou', 'an', 'ren'],
@@ -168,9 +171,23 @@
       this.storage = StorageNS.create(backend);
       this.model = ModelNS.create();
       this.model.setOverrides(this.storage.loadOverrides());
-      this.model.setTeamOverrides(this.storage.loadTeamScoreOverrides());
+      const localTeamOverrides = this.storage.loadTeamScoreOverrides();
+      const deletedScores = (typeof this.storage.loadDeletedTeamScores === 'function') ? this.storage.loadDeletedTeamScores() : {};
+      const mergedTeamOverrides = Object.assign({}, localTeamOverrides || {});
+      const defaultTeamOverrides = window.WuwaBPDefaultOverrides || {};
+      let addedDefaults = 0;
+      Object.keys(defaultTeamOverrides).forEach(function (k) {
+        if (!mergedTeamOverrides[k] && !(deletedScores && deletedScores[k])) { mergedTeamOverrides[k] = defaultTeamOverrides[k]; addedDefaults++; }
+      });
+      if (addedDefaults > 0) this.storage.saveTeamScoreOverrides(mergedTeamOverrides);
+      this.model.setTeamOverrides(mergedTeamOverrides);
       this.model.setTeamBlacklist(this.storage.loadTeamBlacklist());
       this.bot = AINS.create(this.model);
+      // 从零版 v2 神经网络 + PUCT 求解器（加载成功则优先使用；失败自动回退旧 AI）
+      const V2AI = W.WuwaBPV2AI || window.WuwaBPV2AI;
+      if (V2AI && typeof V2AI.canCreate === 'function' && V2AI.canCreate()) {
+        try { this.bot = V2AI.create(this.model); } catch (e) { this.bot = AINS.create(this.model); }
+      }
       this.cloud = (W.Cloud && typeof W.Cloud.create === 'function') ? W.Cloud.create() : null;
       this._bind();
       this._renderWeightsStatus();
@@ -179,7 +196,7 @@
       this.autoPullCloud();
       this.autoPullRecordsCloud();
       this.autoPullBlacklistCloud();
-      this.checkUpdate();
+      if (!INTERNAL_TEST_BUILD) this.checkUpdate();
       // 自动重连已按用户要求移除（刷新后不再自动回到原对局，避免「正在重连中」卡住）
     },
 
@@ -204,6 +221,7 @@
 
     // 打开时自动检测是否有新版本（从服务器拉取最新 version.json 对比）
     checkUpdate: function () {
+      if (INTERNAL_TEST_BUILD) return; // 内测版不检查更新
       const self = this;
       const base = this.cloud ? this.cloud.baseUrl : DEFAULT_CLOUD;
       const url = base + '/version.json?t=' + Date.now();
@@ -219,6 +237,7 @@
     },
 
     _showUpdateBanner: function (latestVersion) {
+      if (INTERNAL_TEST_BUILD) return; // 内测版不显示更新横幅
       if ($('update-banner')) return;
       const el = document.createElement('div');
       el.id = 'update-banner';
@@ -2629,8 +2648,8 @@
         return pool;
       }
       this.builders = {
-        A: { pool: buildPool(this.draft.picks.A), teams: [[], [], []], bench: [], selected: null, scoreInputs: ['', '', ''] },
-        B: { pool: buildPool(this.draft.picks.B), teams: [[], [], []], bench: [], selected: null, scoreInputs: ['', '', ''] }
+        A: { pool: buildPool(this.draft.picks.A), teams: [[], [], []], bench: [], selected: null, scoreInputs: ['', '', ''], hint: '' },
+        B: { pool: buildPool(this.draft.picks.B), teams: [[], [], []], bench: [], selected: null, scoreInputs: ['', '', ''], hint: '' }
       };
       this.manualResults = { A: null, B: null };
       this.currentWinProbA = null;
@@ -2690,7 +2709,14 @@
 
     _chipHtml: function (side, name) {
       const st = this.builders[side];
-      return '<span class="build-char' + (st.selected === name ? ' selected' : '') + '" draggable="true" data-side="' + side + '" data-name="' + esc(name) + '">' +
+      const self = this;
+      const roverLocked = self.model.isRover(name) && st.teams.some(function (t) {
+        return t.some(function (n) { return n !== name && self.model.isRover(n); });
+      });
+      return '<span class="build-char' + (st.selected === name ? ' selected' : '') + (roverLocked ? ' rover-locked' : '') +
+        '" draggable="true" data-side="' + side + '" data-name="' + esc(name) + '"' +
+        (roverLocked ? ' title="主角四形态共享 1 点体力，每方只能上场 1 个形态"' : '') +
+        (roverLocked ? ' style="opacity:.5"' : '') + '>' +
         avatarImg(name, '') + '<span>' + esc(name) + '</span></span>';
     },
 
@@ -2713,12 +2739,22 @@
       st.pool = pool;
       st.selected = null;
       st.scoreInputs = ['', '', ''];
+      const roverPicks = this.draft.picks[side].filter(function (n) { return self.model.isRover(n); });
+      if (auto.partial) {
+        st.hint = roverPicks.length > 1
+          ? '主角四形态共享 1 点体力：每方最多上场 1 个形态；已选多个形态且缺少 2 体力奶妈补位，无法凑满三队。'
+          : '当前选角无法凑满三队（可能有队伍被拉黑）。';
+      } else {
+        st.hint = '';
+      }
       this.afterBuilderChange(side, silent);
     },
 
     moveChar: function (side, name, destBucket, destTIdx, destSIdx) {
       if (!this.builders || !this.builders[side]) return;
       const st = this.builders[side];
+      const self = this;
+      const snapshot = { teams: st.teams.map(function (t) { return t.slice(); }), pool: st.pool.slice(), bench: st.bench.slice() };
       // find source
       let src = null;
       const pi = st.pool.indexOf(name);
@@ -2758,6 +2794,19 @@
         if (st.bench.length === 0) st.bench.push(name);
         else { const occ = st.bench[0]; st.bench[0] = name; putBack(occ); }
       }
+      // 主角四形态共享 1 点体力：三支队伍里最多只能出现 1 个主角形态
+      let roverCount = 0;
+      st.teams.forEach(function (t) { t.forEach(function (n) { if (self.model.isRover(n)) roverCount++; }); });
+      if (roverCount > 1) {
+        st.teams = snapshot.teams;
+        st.pool = snapshot.pool;
+        st.bench = snapshot.bench;
+        st.hint = '主角四形态共享 1 点体力：每方最多只能上场 1 个主角形态。';
+        st.selected = null;
+        this.afterBuilderChange(side, false);
+        return;
+      }
+      st.hint = '';
       st.selected = null;
       this.afterBuilderChange(side, false);
     },
@@ -2780,6 +2829,7 @@
         '<div><strong>' + side + ' · ' + modeRole + '</strong> <span class="muted">9 名已选角色：把头像拖到下方队伍，或点击头像再点击目标位置</span></div>' +
         '<div><span class="builder-score">' + (mr ? (r1(mr.totalScore) + ' 分') : '未完成组队') + '</span> ' +
         '<button type="button" class="btn btn-autofill" data-side="' + side + '" style="padding:.2rem .5rem;font-size:.78rem;margin-left:.4rem">AI推荐一键填入</button></div></div>';
+      if (st.hint) html += '<div class="builder-hint muted" style="color:#d08a3a;font-size:.8rem;margin:.25rem 0 .35rem">' + esc(st.hint) + '</div>';
       // pool（待分配角色）
       html += '<div class="build-pool" data-side="' + side + '" data-bucket="pool">';
       if (st.pool.length === 0) html += '<span class="muted">已全部放入队伍（可把队伍里的头像拖回这里）</span>';
@@ -2795,7 +2845,7 @@
         let desc = '';
         if (team.length < 3) desc = '还需 ' + (3 - team.length) + ' 人';
         else if (info) {
-          desc = info.valid === false ? '不合法组合（已拉黑）' : (info.source === 'invalid' ? '不合法组合 · 默认2500分' : (info.weak ? '低于3500档 · ' : '') + 'DPS ' + r1(info.dps) + '万');
+          desc = info.valid === false ? '不合法组合（已拉黑）' : (info.source === 'invalid' ? '未收录组合 · 兜底3000分' : (info.weak ? '低于3500档 · ' : '') + 'DPS ' + r1(info.dps) + '万');
         }
         const manualOn = (function () { const v = parseFloat(manualVal); return isFinite(v) && v >= 0; })();
         html += '<div class="team-box tier-row tier-' + (i + 1) + '" data-tidx="' + i + '">' +
@@ -2908,7 +2958,7 @@
             if (!ans.ok) { skipped.push(team.join('/') + '（保留已录入 ' + ans.oldScore + ' 分）'); continue; }
             overwritten++;
           }
-          overrides[key] = { dps: dps, score: score, source: '人工录入', updatedAt: now };
+          overrides[key] = { dps: dps, score: score, source: '人工录入', updatedAt: now, measured: true };
           uploaded++;
         }
       });
@@ -3048,7 +3098,7 @@
           if (!ans.ok) { skipped.push(e.members.join('/') + '（保留已录入 ' + ans.oldScore + ' 分）'); continue; }
           overwritten++;
         }
-        overrides[e.key] = { dps: e.dps, score: e.score, source: source, updatedAt: now };
+        overrides[e.key] = { dps: e.dps, score: e.score, source: source, updatedAt: now, measured: true };
         uploaded++;
       }
       if (uploaded > 0) {
@@ -3422,7 +3472,7 @@
         if (!ans.ok) { if (status) status.textContent = '已取消：保留该队伍已录入的 ' + ans.oldScore + ' 分。'; return null; }
       }
       const now = new Date().toISOString();
-      overrides[key] = { dps: dpsRounded, score: score, source: '人工录入', updatedAt: now };
+      overrides[key] = { dps: dpsRounded, score: score, source: '人工录入', updatedAt: now, measured: true };
       this.storage.saveTeamScoreOverrides(overrides);
       this.model.setTeamOverrides(overrides);
       this.renderScores();
@@ -3816,7 +3866,12 @@
         groups[e.main].teams.push(e);
       });
       const list = Object.keys(groups).map(function (m) { return groups[m]; });
-      list.forEach(function (g) { g.teams.sort(function (a, b) { return b.dps - a.dps; }); g.best = g.teams[0].dps; });
+      const kSort = 10000 * this.model.k * 0.000834 * 120;
+      const scoreOf = function (e) { return (e._predictedScore != null) ? e._predictedScore : e.dps * kSort; };
+      list.forEach(function (g) {
+        g.teams.sort(function (a, b) { return scoreOf(b) - scoreOf(a); });
+        g.best = scoreOf(g.teams[0]);
+      });
       list.sort(function (a, b) { return (b.best - a.best) || a.main.localeCompare(b.main, 'zh'); });
       return list;
     },
@@ -3848,14 +3903,14 @@
           const partners = e.members.filter(function (n) { return n !== e.main; });
           let chips = '';
           partners.forEach(function (n) { chips += memberChip(n); });
-          const score = Math.round(e.dps * k);
+          const score = Math.round((e._predictedScore != null) ? e._predictedScore : e.dps * k);
           const key = e.members.slice().sort().join('|');
           const isManual = e.conf === 'manual';
           html += '<div class="team-row' + (e.weak ? ' weak-row' : '') + (isManual ? ' manual-row' : '') + '" data-key="' + esc(key) + '">' +
             '<input type="checkbox" class="team-select" data-key="' + esc(key) + '" title="勾选以批量标记猎奇" />' +
             '<span class="tr-name">' + chips + '</span>' +
             '<span class="tr-score">' + score + ' 分</span>' +
-            '<span class="tr-meta" title="' + esc(e.source || jsSourceShort(e)) + '">' + r1(e.dps) + '万 · ' + esc(jsSourceShort(e)) +
+            '<span class="tr-meta" title="' + esc(e.source || jsSourceShort(e)) + '">' + r1(e._predictedScore != null ? e._predictedScore / k : e.dps) + '万 · ' + esc(jsSourceShort(e)) +
               (isManual ? ' · 人工录入' : '') + (e.weak ? ' · 低于3500' : '') + '</span>' +
             '<div class="tr-upload">' +
               '<input type="number" class="team-row-score" data-key="' + esc(key) + '" min="0" step="1" inputmode="numeric" placeholder="' + score + '" title="输入新分数后点「上传」转录为人工录入" />' +
@@ -3908,7 +3963,8 @@
         g.teams.forEach(function (e) {
           const partners = e.members.filter(function (n) { return n !== e.main; });
           const srcType = e.conf === 'manual' ? '人工录入' : (e.conf === 'high' ? '拉表' : (e.conf === 'title' ? '视频标题' : (e.conf === 'default' ? '默认4000' : '参考')));
-          lines.push([e.main, partners[0] || '', partners[1] || '', e.members.join('/'), Math.round(e.dps * k), r1(e.dps), e.source || '', srcType, e.weak ? '是' : '否'].map(escCsv).join(','));
+          const sc = (e._predictedScore != null) ? e._predictedScore : e.dps * k;
+          lines.push([e.main, partners[0] || '', partners[1] || '', e.members.join('/'), Math.round(sc), r1(sc / k), e.source || '', srcType, e.weak ? '是' : '否'].map(escCsv).join(','));
         });
       });
       const csvText = lines.join('\n') + '\n';
@@ -3973,7 +4029,7 @@
             const ok = (typeof window !== 'undefined' && typeof window.confirm === 'function') ? !!window.confirm(msg) : true;
             if (!ok) { keptLocal++; declined++; return; }
           }
-          local[k] = { dps: r.dps, score: r.score, source: r.source || '云端', updatedAt: r.updatedAt || '' };
+          local[k] = { dps: r.dps, score: r.score, source: r.source || '人工录入（云端）', updatedAt: r.updatedAt || '' };
           updated++;
         });
         self.storage.saveTeamScoreOverrides(local);
@@ -4001,7 +4057,7 @@
           const r = merged[k];
           if (!r || typeof r.dps !== 'number') return;
           const l = local[k];
-          if (!l || !l.updatedAt || !r.updatedAt || r.updatedAt >= l.updatedAt) local[k] = { dps: r.dps, score: r.score, source: r.source || '云端', updatedAt: r.updatedAt || '' };
+          if (!l || !l.updatedAt || !r.updatedAt || r.updatedAt >= l.updatedAt) local[k] = { dps: r.dps, score: r.score, source: r.source || '人工录入（云端）', updatedAt: r.updatedAt || '' };
         });
         self.storage.saveTeamScoreOverrides(local);
         // 墓碑已由服务端应用，清除本地删除记录

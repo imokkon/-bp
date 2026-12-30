@@ -44,10 +44,15 @@ fs.mkdirSync(STAGE, { recursive: true });
 copy(path.join(ROOT, 'bp模拟.html'), path.join(STAGE, 'bp模拟.html'));
 copy(path.join(ROOT, 'css', 'style.css'), path.join(STAGE, 'css', 'style.css'));
 
-// js 全部（data/rules/model/ai/storage/cloud/app）
-fs.readdirSync(path.join(ROOT, 'js')).forEach(function (f) {
-  if (f.endsWith('.js')) copy(path.join(ROOT, 'js', f), path.join(STAGE, 'js', f));
-});
+// js 全部（含 v2 子目录与新权重/默认覆盖）
+function copyJsDir(srcDir, dstDir) {
+  fs.readdirSync(srcDir, { withFileTypes: true }).forEach(function (e) {
+    const sp = path.join(srcDir, e.name), dp = path.join(dstDir, e.name);
+    if (e.isDirectory()) copyJsDir(sp, dp);
+    else if (e.name.endsWith('.js')) copy(sp, dp);
+  });
+}
+copyJsDir(path.join(ROOT, 'js'), path.join(STAGE, 'js'));
 
 // 主图 + 未删除角色头像
 copy(path.join(ROOT, 'assets', 'catgirl1.png'), path.join(STAGE, 'assets', 'catgirl1.png'));

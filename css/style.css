@@ -608,3 +608,5 @@ input[type="number"] { -moz-appearance: textfield; appearance: textfield; }
 .log-timeout { color: #ffb4ae; font-weight: 700; }
 
 @media (max-width: 720px) { .record-detail-grid, .record-bp-boards { grid-template-columns: 1fr; } }
+
+.internal-test-badge { display:inline-flex; align-items:center; margin-left:.45rem; padding:.08rem .5rem; border-radius:999px; font-size:.72rem; font-weight:800; color:#1b1305; background:linear-gradient(90deg,#ffd166,#ff9f43); vertical-align:middle; letter-spacing:.03em; }

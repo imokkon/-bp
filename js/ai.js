@@ -38,7 +38,12 @@
       if (!act) break;
       const side = act.side;
       const opp = this.opponent(side);
-      const legal = state.legalMoves();
+      let legal = state.legalMoves();
+      // 同一选手主角四形态共享 1 点体力：AI 己方已经选过主角形态后，不再浪费选位选第二个形态（人类仍可自由选）
+      if (act.action === 'pick' && state.picks[side].some(function (n) { return this.model.isRover(n); }, this)) {
+        const nonRover = legal.filter(function (n) { return !this.model.isRover(n); }, this);
+        if (nonRover.length) legal = nonRover;
+      }
       const pool = act.action === 'ban' ? state.picks[opp] : state.picks[side];
       const scores = this.model.pickPriorityBatch(pool, legal);
       let bestName = null, bestScore = -Infinity;
@@ -56,7 +61,11 @@
     if (!act) return [];
     const aiSide = act.side;
     const opp = this.opponent(aiSide);
-    const legal = state.legalMoves();
+    let legal = state.legalMoves();
+    if (act.action === 'pick' && state.picks[aiSide].some(function (n) { return this.model.isRover(n); }, this)) {
+      const nonRover = legal.filter(function (n) { return !this.model.isRover(n); }, this);
+      if (nonRover.length) legal = nonRover;
+    }
     const pool = act.action === 'ban' ? state.picks[opp] : state.picks[aiSide];
     const prios = this.model.pickPriorityBatch(pool, legal);
     const scored = new Array(legal.length);

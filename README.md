@@ -160,3 +160,6 @@ node tests/hot_update.test.js    # 热更新
 ## 给开发者
 
 改代码前先读 `ARCHITECTURE.md`；接手项目或继续开发先读 `HANDOFF.md`；服务器部署见 `server/README.md`。发版时版本号要同时改 `js/app.js` 的 `APP_VERSION` 和 `version.json`，并用 `node scripts/build_zip.js` 重新打包 `猫娘bp.zip`。
+
+
+0.26 更新：漂泊者拆为四形态（共享1体力）；奶妈不能当主C；未收录/不合法队兜底3000分（实测队按最终分直接生效）；252支default占位队由Ridge模型填预测分；最新27支实测同步；新AI为从零神经网络+PUCT求解器（128迭代，失败回退旧AI）；正式版环境对旧AI胜率90.0%。

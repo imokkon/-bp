@@ -58,12 +58,14 @@
   DraftState.prototype.isValidMove = function (name) {
     if (this.finished) return false;
     if (!Object.prototype.hasOwnProperty.call(ROSTER_BY_NAME, name)) return false;
+    // 内测版修复：removed:true 的已下架角色（凌阳等 7 人）不在可选池，AI/贪心补完/末尾兜底也不得选到
+    if (ROSTER_BY_NAME[name].removed) return false;
     return !this.used.has(name);
   };
 
   DraftState.prototype.legalMoves = function () {
     const used = this.used;
-    return ROSTER_NAMES.filter(function (n) { return !used.has(n); });
+    return ROSTER_NAMES.filter(function (n) { return !ROSTER_BY_NAME[n].removed && !used.has(n); });
   };
 
   DraftState.prototype.apply = function (name) {
