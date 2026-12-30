@@ -40,7 +40,7 @@
   const INTERNAL_SCORE_SCALE = 0.75;
   // 分数预测空白填补模型（来自 ai_lab/v2/score_fill 的 Ridge 预测器，2026-12-30，训练数据 117 支有标签队伍 + 当前 25 支实测）
   // 只用于未实测的 default 占位队（原 4000 占位），输出为最终分口径 score = exp(logScore)
-  const DEFAULT_SCORE_PREDICTOR = {"name":"score_fill_ridge_char_role_struct_v1","intercept":8.380281980171207,"char_effect_all_members":{"散华":0.0002625018677625433,"白芷":-0.08254940917422603,"折枝":0,"珂莱塔":0.0004420204347468221,"绯雪":0.05998628617294373,"洛瑟菈":-0.0095538846715546,"穗穗":0.04052482103128884,"安可":0,"莫特斐":0.0021938233793135455,"长离":-0.04684343211218535,"布兰特":-0.008253160644193973,"露帕":0.006988189174858568,"嘉贝莉娜":-0.0238736554847859,"莫宁":0.03333298507736274,"爱弥斯":0.011228066818070682,"达妮娅":0.026910697463718256,"景燃":0.04596919827985949,"卡卡罗":0,"吟霖":0,"今汐":-0.09076332401972965,"相里要":-0.06962556879176691,"奥古斯塔":-0.005054807322975468,"卜灵":0.02762628807955795,"丽贝卡":-0.014741274683909025,"漂泊者·导电":-0.030973967652075305,"漂泊者·气动":-0.003092263981890683,"漂泊者·衍射":-0.000046466999038479594,"漂泊者·湮灭":0,"心":0.004153948739749133,"锁暝":0.11012423972002162,"秧秧":0,"忌炎":0,"夏空":-0.04987764882916393,"卡提希娅":0.011389661159572956,"尤诺":0.02357543686530531,"仇远":0.013455857144480873,"西格莉卡":0.06322532356709568,"清宵":0.0430246879227463,"维里奈":-0.06806610090750578,"灯灯":0.001853902322276397,"守岸人":-0.022077313527193942,"菲比":-0.02289896701541953,"赞妮":-0.02289896701541952,"千咲":0.022870322003182463,"琳奈":0.004141086046723628,"陆·赫斯":0.0008073369829641338,"露西":0.04508822668452208,"莉莉":0.026702520037929715,"桃祈":-0.04900251877018541,"椿":0,"洛可可":-0.028613797001672863,"坎特蕾拉":-0.03550788536733743,"弗洛洛":-0.05298574896444535,"秧秧·玄翎":0.0024932142730432665,"安娜":0.1089295216875795},"main_bonus":{"散华":0,"白芷":0,"折枝":0,"珂莱塔":0.0004420204347468201,"绯雪":0.059986286172943624,"洛瑟菈":0,"穗穗":0,"安可":0,"莫特斐":-0.008057912795457575,"长离":-0.04948756466865276,"布兰特":0,"露帕":-0.00033581282766528337,"嘉贝莉娜":-0.023873655484785903,"莫宁":0,"爱弥斯":0.011228066818070682,"达妮娅":0,"景燃":0.0459691982798595,"卡卡罗":0,"吟霖":0,"今汐":0,"相里要":-0.06962556879176686,"奥古斯塔":-0.005054807322975463,"卜灵":0,"丽贝卡":0,"漂泊者·导电":0,"漂泊者·气动":0,"漂泊者·衍射":0,"漂泊者·湮灭":0,"心":0.004153948739749126,"锁暝":-0.020088799245103237,"秧秧":0,"忌炎":0,"夏空":-0.061267309988736786,"卡提希娅":0.011389661159572977,"尤诺":0,"仇远":0,"西格莉卡":0.06322532356709572,"清宵":0.043024687922746316,"维里奈":0,"灯灯":0,"守岸人":0,"菲比":0,"赞妮":-0.02289896701541953,"千咲":0,"琳奈":-0.009137825946214614,"陆·赫斯":0.0008073369829641337,"露西":0.04508822668452209,"莉莉":0,"桃祈":0,"椿":0,"洛可可":0,"坎特蕾拉":0,"弗洛洛":-0.052985748964445405,"秧秧·玄翎":0.002493214273043259,"安娜":0.03500600201590931},"structural_coefs":{"struct_n_healer":-0.0939162792779066,"struct_n_5star":0.0996154122955023,"struct_n_unique_el":-0.011240216681415538,"struct_n_main_tags":-0.038294408194279365,"struct_main_res_ignore":-0.00033581282766528066}};
+  const DEFAULT_SCORE_PREDICTOR = {"name":"score_fill_ridge_char_role_struct_v1","intercept":8.363885532688789,"char_effect_all_members":{"散华":-0.00464119468260383,"白芷":-0.08221848280699445,"折枝":0,"珂莱塔":-0.0006871639776358318,"绯雪":0.06177714307852508,"洛瑟菈":-0.008747300654127916,"穗穗":0.04018415978757135,"安可":0,"莫特斐":0.005921923213511403,"长离":-0.04456839936443909,"布兰特":-0.005033135067424624,"露帕":0.0036943667954723635,"嘉贝莉娜":-0.022618374210719508,"莫宁":0.0380743631770736,"爱弥斯":0.012264719672463273,"达妮娅":0.027123330729192895,"景燃":0.043440828159707456,"卡卡罗":0,"吟霖":0,"今汐":-0.09294871770614369,"相里要":-0.06819889241937763,"奥古斯塔":-0.006681995790514259,"卜灵":0.02834788805009583,"丽贝卡":-0.017542650638773277,"漂泊者·导电":-0.030542874325360833,"漂泊者·气动":-0.00246083360804183,"漂泊者·衍射":0.0006091295368865146,"漂泊者·湮灭":0,"心":0.005480564075004512,"锁暝":0.10529077519704766,"秧秧":0,"忌炎":0,"夏空":-0.04971584475489535,"卡提希娅":0.012337237050273465,"尤诺":0.0269314027790242,"仇远":0.013140092209508656,"西格莉卡":0.06474113472603853,"清宵":0.043087629345222464,"维里奈":-0.07814432898744147,"灯灯":0.001983593938495529,"守岸人":-0.021308828474537217,"菲比":-0.022198236753056995,"赞妮":-0.02219823675305701,"千咲":0.022591204027675452,"琳奈":-0.004104355746155907,"陆·赫斯":0.0004665070268364407,"露西":0.04555091980554839,"莉莉":0.0267774987976166,"桃祈":-0.049537457941222204,"椿":0,"洛可可":-0.026899826452623808,"坎特蕾拉":-0.03518030348059646,"弗洛洛":-0.05322621931927025,"秧秧·玄翎":0.002956378053179687,"安娜":0.11663086468304208},"main_bonus":{"散华":0,"白芷":0,"折枝":0,"珂莱塔":-0.0006871639776358397,"绯雪":0.061777143078525006,"洛瑟菈":0,"穗穗":0,"安可":0,"莫特斐":-0.00741544983990835,"长离":-0.04821395556831869,"布兰特":0,"露帕":-0.0003870553727079029,"嘉贝莉娜":-0.022618374210719536,"莫宁":0,"爱弥斯":0.012264719672463285,"达妮娅":0,"景燃":0.04344082815970748,"卡卡罗":0,"吟霖":0,"今汐":0,"相里要":-0.06819889241937764,"奥古斯塔":-0.0066819957905142596,"卜灵":0,"丽贝卡":0,"漂泊者·导电":0,"漂泊者·气动":0,"漂泊者·衍射":0,"漂泊者·湮灭":0,"心":0.005480564075004477,"锁暝":0.0049774922113170654,"秧秧":0,"忌炎":0,"夏空":-0.06205308180516876,"卡提希娅":0.012337237050273469,"尤诺":0,"仇远":0,"西格莉卡":0.06474113472603853,"清宵":0.04308762934522247,"维里奈":0,"灯灯":0,"守岸人":0,"菲比":0,"赞妮":-0.022198236753057002,"千咲":0,"琳奈":-0.005400128147437937,"陆·赫斯":0.00046650702683643895,"露西":0.04555091980554835,"莉莉":0,"桃祈":0,"椿":0,"洛可可":0,"坎特蕾拉":0,"弗洛洛":-0.05322621931927018,"秧秧·玄翎":0.002956378053179688,"安娜":0},"structural_coefs":{"struct_n_healer":-0.09097685374720131,"struct_n_5star":0.10014373022871824,"struct_n_unique_el":-0.007962880254944363,"struct_n_main_tags":-0.03554521456744876,"struct_main_res_ignore":-0.00038705537270789414}};
   function isMeasuredOverride(o) {
     if (!o) return false;
     if (o.measured === true) return true;
@@ -301,28 +301,13 @@
       if (entry.conf !== 'default') return;
       const predScore = predictDefaultFinalScore(entry);
       if (predScore == null) return;
-      // default 占位规则下（roleBuff=1, scoreScale=1）的五波平均环境乘数
-      const tmp = {
-        members: entry.members.slice(), dps: 7.012, main: entry.main,
-        source: entry.source || '', conf: 'default', weak: false, valid: true, measured: false,
-        _profile: entry._profile || null, _roleBuff: 1, _scoreScale: 1
-      };
-      let envAvg = 1;
-      try {
-        const effs = self._ensureWaveDps(tmp);
-        const denom = tmp.dps * 10000 * self.k;
-        if (effs && effs.length && denom > 0) {
-          let sum = 0;
-          for (let ei = 0; ei < effs.length; ei++) sum += effs[ei] / denom;
-          envAvg = sum / effs.length || 1;
-        }
-      } catch (e) { envAvg = 1; }
-      // 写回 base dps：dps * K_SCORE * envAvg ≈ predScore（避免被环境乘数二次放大）；UI 显示用 _predictedScore
-      const baseDps = Math.round((predScore / envAvg / K_SCORE) * 1000) / 1000;
+      // 口径铁律：实测/实测分模型预测都直接按最终分（finalOnly），不再乘任何环境系数；
+      // 只有“由拉表 DPS 推导预测分”的 high/normal 队伍才在 _ensureWaveDps 中吃环境。
+      const baseDps = Math.round((predScore / K_SCORE) * 1000) / 1000;
       entry.dps = baseDps;
       entry._predictedDefault = true;
       entry._predictedScore = Math.round(predScore);
-      entry._envAvg = envAvg;
+      entry._envAvg = 1;
       entry.weak = false; // 预测最终分已 clamp 到 [3500, 6500]
       entry._dpsEff = entry.dps;
       entry.source = (entry.source || '') + ' · 模型预测分';
@@ -504,6 +489,8 @@
         source: entry.source,
         conf: entry.conf,
         measured: !!entry.measured,
+        _predictedDefault: !!entry._predictedDefault,
+        _predictedScore: entry._predictedScore,
         _profile: entry._profile || null,
         _roleBuff: entry._roleBuff || 1,
         _scoreScale: entry._scoreScale || 1
@@ -872,12 +859,14 @@
     const cached = teamInfo._waveDps;
     if (cached && teamInfo._waveEpoch === this._cacheEpoch && cached.length === n) return cached;
     const arr = new Array(n);
-    // 未收录兜底队固定按内测版 3000 分基准；人工实测上传队按最终实测分直接使用（不再乘环境）
+    // 口径铁律：实测上传队、由实测分训练的预测队（_predictedDefault）、未收录兜底队都固定为最终分口径，
+    // 不吃 Buff/抗性/特性/角色强化/0.75 等任何系数；只有由拉表 DPS 推导的预测队才乘环境因子。
     const invalidDefault = teamInfo.source === 'invalid';
     const measuredFinal = teamInfo.measured === true;
-    const finalOnly = invalidDefault || measuredFinal;
+    const predictedFinal = teamInfo._predictedDefault === true;
+    const finalOnly = invalidDefault || measuredFinal || predictedFinal;
     const extra = finalOnly ? 1 : (this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo));
-    const base = teamInfo.dps * 10000 * this.k * extra * (teamInfo._scoreScale || 1);
+    const base = teamInfo.dps * 10000 * this.k * (finalOnly ? 1 : extra * (teamInfo._scoreScale || 1));
     for (let i = 0; i < n; i++) {
       const w = waves[i];
       arr[i] = finalOnly ? base : base * this.resMultiplier(teamInfo, w) * this.traitMultiplier(teamInfo, w);
@@ -890,7 +879,7 @@
   ScoreModel.prototype.teamWaveDps = function (teamInfo, wave) {
     const idx = this.waves.indexOf(wave);
     if (idx !== -1) return this._ensureWaveDps(teamInfo)[idx];
-    if (teamInfo.source === 'invalid' || teamInfo.measured === true) return teamInfo.dps * 10000 * this.k;
+    if (teamInfo.source === 'invalid' || teamInfo.measured === true || teamInfo._predictedDefault === true) return teamInfo.dps * 10000 * this.k;
     return teamInfo.dps * 10000 * this.k * (teamInfo._scoreScale || 1) * this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo) * this.resMultiplier(teamInfo, wave) * this.traitMultiplier(teamInfo, wave);
   };
 
