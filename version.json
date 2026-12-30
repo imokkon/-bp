@@ -1,4 +1,4 @@
 {
-  "version": "0.28",
-  "note": "分数口径铁律：实测分与实测分预测固定最终分不吃环境；Ridge 用 27 支实测重训"
+  "version": "0.29",
+  "note": "AI 升级：31万 2-ply 大模型 + 晚局精确 minimax（HybridLateExact）"
 }

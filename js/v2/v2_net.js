@@ -101,7 +101,7 @@
       for (let i = 0; i < legal.length; i++) probs[i] /= denom;
       return { legal: legal, probs: probs, valueA: pred.valueA };
     }
-    return { model: model, predict: function (x) { return forward(model, x); }, predictState: predictState, policyFor: policyFor, clearCache: function () { cache.clear(); } };
+    return { model: model, forward: function (x) { return forward(model, x); }, predict: function (x) { return forward(model, x); }, predictState: predictState, policyFor: policyFor, clearCache: function () { cache.clear(); } };
   }
   root.WuwaBPV2Net = { loadWeights: loadWeights, forward: forward, createNet: createNet };
 })(window);

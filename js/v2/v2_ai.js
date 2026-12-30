@@ -53,6 +53,7 @@
         let list = (res && res.visited ? res.visited : []).filter(function (x) { return x && x.name; }).map(function (x) {
           return { name: x.name, winProb: x.winProb };
         });
+        if (!list.length && res && res.name) list = [{ name: res.name, winProb: res.winProb != null ? res.winProb : 0.5 }];
         if (!list.length) {
           const legal = env.legalMovesForAI(state);
           list = legal.slice(0, Math.max(n, 1)).map(function (name) { return { name: name, winProb: 0.5 }; });

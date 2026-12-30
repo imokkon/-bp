@@ -84,13 +84,9 @@
       }
       return penaltyModel;
     }
-    function aiTerminalPWinA(a, b) { return getPenaltyModel().quickWinProb(a, b); }
-    function aiLeafWinProbA(state) {
-      if (state.finished) return aiTerminalPWinA(state.picks.A, state.picks.B);
-      const sim = state.clone();
-      greedyComplete(sim);
-      return aiTerminalPWinA(sim.picks.A, sim.picks.B);
-    }
+    // 推荐配置：搜索/终局使用标准模型（与 HybridLateExact 标准终局一致）
+    function aiTerminalPWinA(a, b) { return terminalPWinA(a, b); }
+    function aiLeafWinProbA(state) { return leafWinProbA(state); }
     function encodeState(state) {
       const x = new Float64Array(FEAT_DIM);
       const pickA = new Set(state.picks.A), pickB = new Set(state.picks.B);
@@ -148,6 +144,7 @@
     }
     return {
       model: model, ACTIVE: ACTIVE, N: N, NAME_IDX: NAME_IDX, ELEMENTS: ELEMENTS, ACTIONS: ACTIONS,
+      STATIC: STATIC, STATUS_OFF: STATUS_OFF, GLOBAL_OFF: GLOBAL_OFF, penaltyModel: getPenaltyModel(),
       FEAT_DIM: FEAT_DIM, STATE_KEY: 'v2', newDraft: newDraft, stateKey: stateKey,
       terminalPWinA: terminalPWinA, legalMovesForAI: legalMovesForAI, greedyComplete: greedyComplete,
       leafWinProbA: leafWinProbA, aiTerminalPWinA: aiTerminalPWinA, aiLeafWinProbA: aiLeafWinProbA,

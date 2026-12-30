@@ -13,6 +13,22 @@
     const netCache = new Map();
     function termVal(a, b) { return E.aiTerminalPWinA ? E.aiTerminalPWinA(a, b) : E.terminalPWinA(a, b); }
     function leafVal(st) { return E.aiLeafWinProbA ? E.aiLeafWinProbA(st) : E.leafWinProbA(st); }
+    // HybridLateExact：剩余 <=4 步切精确 alpha-beta minimax（标准终局、NN 排序、置换表）
+    let exactLib = null, abSolver = null;
+    function getExactAB() {
+      if (!root.WuwaBPV3Exact) return null;
+      if (!exactLib) {
+        exactLib = root.WuwaBPV3Exact.create(E);
+        if (typeof exactLib.setTerminalModel === 'function') exactLib.setTerminalModel('std');
+      }
+      if (!abSolver && exactLib.AlphaBetaSolver) {
+        abSolver = new exactLib.AlphaBetaSolver({
+          net: net, maxDepth: 26, leafBudget: 500000, maxNodes: 2000000,
+          leafMode: 'nn', nnBlend: nnBlend, rootOrder: 'exact1ply', maxTimeMs: 0
+        });
+      }
+      return (exactLib && abSolver) ? { lib: exactLib, ab: abSolver } : null;
+    }
 
     function Node(parent, actionName, prior, actionIndex, rootState) {
       this.parent = parent;
@@ -156,6 +172,28 @@
       if (!act || act.side !== side) throw new Error('v2 solver wrong side');
       const iters = oo.iterations != null ? oo.iterations : defaultIterations;
       const t0 = Date.now();
+      const remaining = 26 - state.actionIndex;
+      if (remaining <= 4 && remaining > 0) {
+        const x = getExactAB();
+        if (x) {
+          try {
+            x.ab.maxDepth = remaining;
+            const fstate = x.lib.fromDraft(state);
+            const r = x.ab.search(fstate, side);
+            if (r && (r.depthCompleted >= remaining || r.depthCompleted >= 2)) {
+              const exact = r.depthCompleted >= remaining;
+              return {
+                name: r.name, winProb: r.winProb, aiSide: side, action: act.action,
+                iterations: 0, ms: Date.now() - t0, mode: exact ? 'exact' : 'ab',
+                depthCompleted: r.depthCompleted, leaves: r.stats ? r.stats.leaves : 0,
+                nodes: r.stats ? r.stats.nodes : 0, rootValueA: r.valueA,
+                rootWinProb: r.winProb, rootVisits: 0,
+                visited: [{ name: r.name, winProb: r.winProb, N: 1 }]
+              };
+            }
+          } catch (e) { /* fall through to PUCT */ }
+        }
+      }
       const maxTimeMs = oo.maxTimeMs != null ? oo.maxTimeMs : (o.maxTimeMs || 0);
       const rootNode = new Node(null, null, 1, state.actionIndex, state.clone());
       if (!rootNode.terminal) {
