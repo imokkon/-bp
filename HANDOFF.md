@@ -57,6 +57,7 @@
   - 0.21 全套共 113 项通过；0.22 全套共 114 项通过；0.23 全套共 115 项通过；0.24 全套共 115 项通过；0.25 全套共 117 项通过。0.26 新增 v2 test.js 6/6；旧测试中依赖旧 59 人名单/旧漂泊者/2500 规则的断言待同步更新（engine/train_weights/ui 部分 FAIL，online/timed/backup/hot_update 通过）。
 
 - **0.26 已部署线上（2026-12-30）**：生产服务器已更新 bp.zip/version.json/team_scores_server.py，wuwa-bp active，/health ok，/version.json=0.26，/bp.zip 200喵。
+- **0.30 已部署线上（2027-01-01）**：生产服务器已更新 bp.zip/version.json，wuwa-bp active，/health ok，/version.json=0.30，/update/manifest.json version=0.30（70 个文件，含 js/app.js/bp模拟.html/css/style.css），/bp.zip 200喵。
 - **0.26 AI 验证**：正式版环境（59人/旧规则+最新27实测）从零重训 v2 模型，对正式版 BPBot 200 局 180 胜 19 负 1 平（90.0%）；本地内测版环境（55人/四形态+3000+Ridge）200 局 179 胜 21 负（89.5%）。3 个智能体报告在 ai_lab/v2 与 ai_lab/v2_prod 本地实验目录（不提交）喵。
 
 - **分数口径铁律（0.28，必须遵守）**：① 实测分数=最终分，禁止再给实测队乘任何系数/环境/校准；② 从实测分直接预测的分数（Ridge 等）也是最终分，禁止再乘环境；③ 环境/Buff/抗性/角色强化只允许用于“由 DPS 推导分数”的预测路径，目的仅是让 DPS 预测更接近实测；④ 未收录兜底仍是固定 3000 最终分；新增预测模型优先用实测分数作为标签/锚点，而不是只用 DPS 推导。
