@@ -6,7 +6,7 @@
   <title>猫娘BP 模拟器</title>
   <link rel="icon" type="image/png" href="assets/catgirl1.png" />
   <link rel="apple-touch-icon" href="assets/catgirl1.png" />
-  <link rel="stylesheet" href="css/style.css?v=0.29" />
+  <link rel="stylesheet" href="css/style.css?v=0.30" />
 </head>
 <body>
   <header class="app-header">
@@ -314,10 +314,16 @@
         </div>
         <div class="manual-pool-head">
           <span class="muted">点头像选队员（按强度排序）</span>
-          <button type="button" id="btn-manual-pool-toggle" class="btn btn-sm">展开全部</button>
+          <button type="button" id="btn-manual-pool-toggle" class="btn btn-sm" aria-label="展开全部角色头像">展开全部</button>
         </div>
         <div class="manual-pool" id="manual-team-pool"></div>
         <p class="muted" id="manual-add-status">任意 3 名不同角色都可上传。分数 ≥100 按结算分、&lt;100 按 0+1 万 DPS（如填 9.1 表示 9.1 万 DPS）。</p>
+        <div class="manual-team-tools">
+          <input type="search" id="manual-team-search" class="pool-search" placeholder="搜索主C/角色名 / 首字母…" autocomplete="off" aria-label="搜索人工队伍" />
+          <button type="button" id="btn-manual-expand-all" class="btn btn-sm" aria-label="展开全部人工队伍">展开全部</button>
+          <button type="button" id="btn-manual-collapse-all" class="btn btn-sm" aria-label="收起全部人工队伍">全部收起</button>
+          <span class="muted" id="manual-team-summary" aria-live="polite"></span>
+        </div>
         <div id="team-manual-list"></div>
       </div>
       <div class="card">
@@ -453,19 +459,19 @@
     <span>猫娘BP 模拟器 · 数据保存在本机浏览器，支持联网同步分数与线上对战</span>
   </footer>
 
-  <script src="js/data.js?v=0.29"></script>
-  <script src="js/rules.js?v=0.29"></script>
-  <script src="js/model.js?v=0.29"></script>
-  <script src="js/ai.js?v=0.29"></script>
-  <script src="js/storage.js?v=0.29"></script>
-  <script src="js/cloud.js?v=0.29"></script>
-  <script src="js/default_team_overrides.js?v=0.29"></script>
-  <script src="js/v2_weights.js?v=0.29"></script>
-  <script src="js/v2/v2_env.js?v=0.29"></script>
-  <script src="js/v2/v2_net.js?v=0.29"></script>
-  <script src="js/v2/v3_exact_lib.js?v=0.29"></script>
-  <script src="js/v2/v2_solver.js?v=0.29"></script>
-  <script src="js/v2/v2_ai.js?v=0.29"></script>
-  <script src="js/app.js?v=0.29"></script>
+  <script src="js/data.js?v=0.30"></script>
+  <script src="js/rules.js?v=0.30"></script>
+  <script src="js/model.js?v=0.30"></script>
+  <script src="js/ai.js?v=0.30"></script>
+  <script src="js/storage.js?v=0.30"></script>
+  <script src="js/cloud.js?v=0.30"></script>
+  <script src="js/default_team_overrides.js?v=0.30"></script>
+  <script src="js/v2_weights.js?v=0.30"></script>
+  <script src="js/v2/v2_env.js?v=0.30"></script>
+  <script src="js/v2/v2_net.js?v=0.30"></script>
+  <script src="js/v2/v3_exact_lib.js?v=0.30"></script>
+  <script src="js/v2/v2_solver.js?v=0.30"></script>
+  <script src="js/v2/v2_ai.js?v=0.30"></script>
+  <script src="js/app.js?v=0.30"></script>
 </body>
 </html>

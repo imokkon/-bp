@@ -8,7 +8,7 @@
   const DEFAULT_CLOUD = (W.Cloud && W.Cloud.DEFAULT_BASE) || '';
   const ELEMENT_ORDER = ['冷凝', '热熔', '导电', '气动', '衍射', '湮灭', '多属性'];
   // 当前版本号（版本检测用，发布新版本时同步更新 version.json）
-  const APP_VERSION = '0.29';
+  const APP_VERSION = '0.30';
   const INTERNAL_TEST_BUILD = false; // 正式版：开启更新检查
 
   function $(id) { return document.getElementById(id); }
@@ -55,7 +55,7 @@
     '菲比': ['fei', 'bi'], '赞妮': ['zan', 'ni'], '千咲': ['qian', 'xiao'], '琳奈': ['lin', 'nai'],
     '陆·赫斯': ['lu', 'he', 'si'], '露西': ['lu', 'xi'], '莉莉': ['li', 'li'], '桃祈': ['tao', 'qi'],
     '丹瑾': ['dan', 'jin'], '椿': ['chun'], '洛可可': ['luo', 'ke', 'ke'], '坎特蕾拉': ['kan', 'te', 'lei', 'la'],
-    '弗洛洛': ['fu', 'luo', 'luo'], '秧秧·玄翎': ['yang', 'yang', 'xuan', 'ling']
+    '弗洛洛': ['fu', 'luo', 'luo'], '秧秧·玄翎': ['yang', 'yang', 'xuan', 'ling'], '安娜': ['an', 'na']
   };
   const SEARCH_INDEX = {};
   function searchIndexFor(name) {
@@ -129,6 +129,8 @@
     manualResults: { A: null, B: null },
     manualPicks: [],
     manualPoolExpanded: false,
+    manualTeamSearch: '',
+    manualTeamExpanded: Object.create(null),
     _avatarData: '',
     onlineMatch: null,
     onlineSeat: null,
@@ -499,7 +501,31 @@
       $('team-table-groups').addEventListener('change', function (ev) {
         if (ev.target && ev.target.classList && ev.target.classList.contains('team-select')) self._updateWeirdCount();
       });
-      $('team-manual-list').addEventListener('click', function (ev) {
+      if ($('manual-team-search')) $('manual-team-search').addEventListener('input', function (ev) {
+        self.manualTeamSearch = (ev.target.value || '').trim();
+        self.renderManualTeamList();
+      });
+      if ($('btn-manual-expand-all')) $('btn-manual-expand-all').addEventListener('click', function () {
+        const mains = self._manualGroupMains || [];
+        mains.forEach(function (main) { self.manualTeamExpanded[main] = true; });
+        self.renderManualTeamList();
+      });
+      if ($('btn-manual-collapse-all')) $('btn-manual-collapse-all').addEventListener('click', function () {
+        const mains = self._manualGroupMains || [];
+        mains.forEach(function (main) { self.manualTeamExpanded[main] = false; });
+        self.renderManualTeamList();
+      });
+      if ($('team-manual-list')) $('team-manual-list').addEventListener('click', function (ev) {
+        const head = ev.target.closest ? ev.target.closest('.manual-main-head') : null;
+        if (head) {
+          const main = head.dataset ? head.dataset.main : '';
+          if (main) {
+            const hasQ = !!normalizeSearchQuery(self.manualTeamSearch || '');
+            const cur = self.manualTeamExpanded[main] !== undefined ? !!self.manualTeamExpanded[main] : hasQ;
+            self._applyManualGroupExpanded(main, head, !cur);
+          }
+          return;
+        }
         const upBtn = ev.target.closest ? ev.target.closest('.btn-upload-single') : null;
         if (upBtn) {
           const input = upBtn.parentElement ? upBtn.parentElement.querySelector('.team-row-score') : null;
@@ -509,7 +535,18 @@
         const delBtn = ev.target.closest ? ev.target.closest('.btn-delete-manual') : null;
         if (delBtn) self.deleteTeamScore(delBtn.getAttribute('data-key'));
       });
-      $('team-manual-list').addEventListener('keydown', function (ev) {
+      if ($('team-manual-list')) $('team-manual-list').addEventListener('keydown', function (ev) {
+        if (ev.key === 'Enter' || ev.key === ' ') {
+          const head = ev.target.closest ? ev.target.closest('.manual-main-head') : null;
+          if (head && head.dataset && head.dataset.main) {
+            ev.preventDefault();
+            const main = head.dataset.main;
+            const hasQ = !!normalizeSearchQuery(self.manualTeamSearch || '');
+            const cur = self.manualTeamExpanded[main] !== undefined ? !!self.manualTeamExpanded[main] : hasQ;
+            self._applyManualGroupExpanded(main, head, !cur);
+            return;
+          }
+        }
         if (ev.key !== 'Enter') return;
         const inp = ev.target.closest ? ev.target.closest('.team-row-score') : null;
         if (!inp) return;
@@ -3602,6 +3639,9 @@
       overrides[key] = { dps: dpsRounded, score: score, source: '人工录入', updatedAt: now, measured: true };
       this.storage.saveTeamScoreOverrides(overrides);
       this.model.setTeamOverrides(overrides);
+      const entryForExpand = this.model.validTeams.get(key);
+      const mainForExpand = entryForExpand && entryForExpand.main ? entryForExpand.main : members[0];
+      if (mainForExpand && this.manualTeamExpanded[mainForExpand] === undefined) this.manualTeamExpanded[mainForExpand] = true;
       this.renderScores();
       this.pushCloud();
       if (status) status.textContent = '已上传 ' + members.join(' / ') + ' → ' + score + ' 分（' + dpsRounded + '万 DPS），已同步云端。';
@@ -3844,40 +3884,83 @@
       return key.split('|').map(function (s) { return s.trim(); }).filter(Boolean);
     },
 
+    _applyManualGroupExpanded: function (main, head, expanded) {
+      const val = !!expanded;
+      this.manualTeamExpanded[main] = val;
+      if (!head) return;
+      const group = head.parentElement;
+      const rows = group ? group.querySelector('.manual-main-rows') : null;
+      if (rows) rows.hidden = !val;
+      head.setAttribute('aria-expanded', val ? 'true' : 'false');
+      const caret = head.querySelector('.manual-caret');
+      if (caret) caret.textContent = val ? '▾' : '▸';
+    },
+
     renderScores: function () {
+      this.renderManualTeamList();
+      this.renderTeamTable();
+    },
+
+    renderManualTeamList: function () {
       const el = $('team-manual-list');
       if (!el) return;
+      const sumEl = $('manual-team-summary');
       const self = this;
       const ov = this.storage.loadTeamScoreOverrides();
-      const keys = Object.keys(ov);
+      const keys = Object.keys(ov || {}).filter(function (key) {
+        const o = ov[key];
+        return !!key && !!o && typeof o === 'object' && !Array.isArray(o);
+      });
       if (!keys.length) {
         el.innerHTML = '<div class="empty-tip">还没有人工录入的队伍。在下方「预测分数表」里找到队伍填分点「上传」，或点「上传 team_scores.csv」导入。</div>';
-        this.renderTeamTable();
+        if (sumEl) sumEl.textContent = '共 0 支人工队伍';
+        this._manualGroupMains = [];
         return;
       }
       const k = 10000 * this.model.k * 0.000834 * 120;
+      const qRaw = (this.manualTeamSearch || '').trim();
+      const hasQ = !!normalizeSearchQuery(qRaw);
       // 按主C分组
-      const groups = {};
+      const groups = Object.create(null);
+      const blacklistNow = (this.storage.loadTeamBlacklist && this.storage.loadTeamBlacklist()) || {};
       keys.forEach(function (key) {
         const o = ov[key];
-        const entry = self.model.validTeams.get(key);
+        const sorted = key.split('|').map(function (s) { return s.trim(); }).filter(Boolean).sort().join('|');
+        const entry = self.model.validTeams.get(key) || self.model.validTeams.get(sorted);
         let main = entry ? entry.main : null;
-        const members = self._teamMembersForKey(key);
-        if (!main) main = members[0];
+        const members = (entry && Array.isArray(entry.members)) ? entry.members.slice() : self._teamMembersForKey(key);
+        if (!main) main = members[0] || '';
+        if (!main) return;
         if (!groups[main]) groups[main] = [];
-        groups[main].push({ key: key, o: o, members: members, main: main, invalid: !entry });
+        groups[main].push({ key: key, sortedKey: sorted, o: o, members: members, main: main, invalid: !entry });
       });
       const mainList = Object.keys(groups).sort(function (a, b) { return a.localeCompare(b, 'zh'); });
+      self._manualGroupMains = mainList;
       let html = '<div class="manual-team-list">';
+      let totalShown = 0, shownGroups = 0;
       mainList.forEach(function (main) {
-        html += '<div class="manual-main-head">' + avatarImg(main, '') + '<span>' + esc(main) + '</span><span class="muted">' + groups[main].length + ' 支</span></div>';
-        groups[main].forEach(function (it) {
+        const allItems = groups[main];
+        const items = hasQ ? allItems.filter(function (it) {
+          return it.main === main && it.members.some(function (n) { return matchNameQuery(n, qRaw); });
+        }) : allItems;
+        if (!items.length) return;
+        totalShown += items.length;
+        shownGroups++;
+        const expanded = self.manualTeamExpanded[main] !== undefined ? !!self.manualTeamExpanded[main] : hasQ;
+        html += '<div class="manual-team-group">' +
+          '<div class="manual-main-head" data-main="' + esc(main) + '" role="button" tabindex="0" aria-expanded="' + (expanded ? 'true' : 'false') + '">' +
+            '<span class="manual-caret" aria-hidden="true">' + (expanded ? '▾' : '▸') + '</span>' +
+            avatarImg(main, '') + '<span>' + esc(main) + '</span>' +
+            '<span class="muted">' + items.length + ' 支' + (hasQ ? (' / 共 ' + allItems.length + ' 支') : '') + '</span>' +
+          '</div>' +
+          '<div class="manual-main-rows"' + (expanded ? '' : ' hidden') + '>';
+        items.forEach(function (it) {
           const key = it.key, o = it.o, members = it.members;
           const partners = members.filter(function (n) { return n !== main; });
           let chips = '';
           partners.forEach(function (n) { chips += memberChip(n); });
-          const score = (typeof o.score === 'number' && isFinite(o.score)) ? o.score : Math.round(o.dps * k);
-          const isBlacklisted = !!(self.storage.loadTeamBlacklist && self.storage.loadTeamBlacklist()[key]);
+          const score = (typeof o.score === 'number' && isFinite(o.score)) ? o.score : Math.round((Number(o.dps) || 0) * k);
+          const isBlacklisted = !!(blacklistNow[key] || (it.sortedKey && blacklistNow[it.sortedKey]));
           const metaTxt = it.invalid ? (isBlacklisted ? ('已被拉黑 · 不参与模型（' + r1(o.dps) + '万）') : ('成员信息异常 · 无法应用（' + r1(o.dps) + '万）')) : (r1(o.dps) + '万 · ' + (o.source || '人工录入'));
           html += '<div class="team-row manual-row" data-key="' + esc(key) + '">' +
             '<span class="tr-name">' + chips + '</span>' +
@@ -3890,10 +3973,16 @@
             '</div>' +
           '</div>';
         });
+        html += '</div></div>';
       });
       html += '</div>';
-      el.innerHTML = html;
-      this.renderTeamTable();
+      el.innerHTML = totalShown ? html : '<div class="empty-tip">没有匹配的人工队伍</div>';
+      if (sumEl) {
+        let txt = '共 ' + keys.length + ' 支人工队伍';
+        if (hasQ) txt += ' · 显示 ' + totalShown + ' 支（' + shownGroups + ' 个角色）· 匹配「' + qRaw + '」';
+        txt += ' · 点击角色标题展开/折叠';
+        sumEl.textContent = txt;
+      }
     },
 
     deleteTeamScore: function (key) {

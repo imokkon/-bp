@@ -339,12 +339,13 @@ test('Model：任意 3 人队伍上传覆盖后按实测分生效（未收录队
   assert.strictEqual(model.teamPower(freeTeam).source, '手动上传分数 · 人工录入');
   assert.strictEqual(model.teamPower(['安可', '锁暝', '守岸人']).source, 'invalid');
 
-  // 被举报「队伍不可能」拉黑的队伍始终排除（黑名单优先于上传分数）
+  // 已上传实测分的队伍无视黑名单；只有未上传分数的黑名单队伍才排除
   model.setTeamBlacklist({ [freeKey]: { reason: 'impossible' } });
-  assert.strictEqual(model.teamPower(freeTeam).valid, false);
-  assert.strictEqual(model.teamPower(freeTeam).source, 'blacklisted');
+  assert.strictEqual(model.teamPower(freeTeam).valid, true);
+  assert.strictEqual(model.teamPower(freeTeam).source, '手动上传分数 · 人工录入');
   model.setTeamOverrides({});
   assert.strictEqual(model.teamPower(freeTeam).valid, false);
+  assert.strictEqual(model.teamPower(freeTeam).source, 'blacklisted');
   model.setTeamBlacklist({});
   model.setTeamOverrides({ [freeKey]: { dps: 9.1, score: 5191, source: '人工录入' } });
   assert.strictEqual(model.teamPower(freeTeam).valid, true);

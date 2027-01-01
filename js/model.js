@@ -46,8 +46,8 @@
     if (o.measured === true) return true;
     if (o.measured === false) return false;
     const s = String(o.source || '');
-    if (s.indexOf('举报矫正') !== -1) return false;
-    return s.indexOf('人工录入') !== -1 || s.indexOf('BP实测记录') !== -1 || s.indexOf('实测') !== -1;
+    // 用户确认：举报矫正后上传的分数也算实测（finalOnly、无视黑名单）
+    return s.indexOf('人工录入') !== -1 || s.indexOf('举报矫正') !== -1 || s.indexOf('BP实测记录') !== -1 || s.indexOf('实测') !== -1;
   }
   // 三角色顺序：1/2/3 队的所有排列（避免每次调用重新分配）
   const ORDER_PERMS = [
@@ -152,8 +152,9 @@
       const key = sortedKey(t.members);
       const o = Object.prototype.hasOwnProperty.call(teamOverrides, key) ? teamOverrides[key] : null;
       const hasOverride = hasValidDps(o);
-      // 被举报「队伍不可能」拉黑的队伍始终不参与模型（黑名单优先于上传分数）
-      if (this.teamBlacklist && this.teamBlacklist.has(key)) continue;
+      const uploadedOverride = hasOverride && isMeasuredOverride(o);
+      // 已上传实测分的队伍无视黑名单；黑名单只屏蔽没有上传分数的内置/推演队伍
+      if (this.teamBlacklist && this.teamBlacklist.has(key) && !uploadedOverride) continue;
       const entryMain = (t.main && self._canMainName(t.main)) ? t.main : self.chooseMain(t.members);
       if (!entryMain) continue; // 全奶妈队伍没有主C，不进入有效队伍表
       const entry = {
@@ -197,6 +198,7 @@
         entry.source = '手动上传分数' + (o.source ? (' · ' + o.source) : '');
         entry.conf = 'manual';
         entry.weak = dpsToScore(entry.dps) < minScore - 1e-6;
+        entry._exact = true;
       }
       entry._dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
       entry._profile = this.teamEnvProfiles.get(key) || null;
@@ -211,9 +213,10 @@
     // 未收录/任意 3 人组合的人工上传覆盖：动态创建有效队伍（只接受 3 名已知且互不重复的角色）
     Object.keys(teamOverrides).forEach(function (key) {
       if (self.validTeams.has(key)) return;
-      if (self.teamBlacklist && self.teamBlacklist.has(key)) return;
       const o = teamOverrides[key];
       if (!hasValidDps(o)) return;
+      // 已上传实测分的队伍无视黑名单
+      if (!isMeasuredOverride(o) && self.teamBlacklist && self.teamBlacklist.has(key)) return;
       const members = String(key).split('|').map(function (s) { return s.trim(); }).filter(Boolean);
       if (members.length !== 3 || new Set(members).size !== 3) return;
       if (members.some(function (n) { return !self._nameIdx.has(n) || !self.weights[n]; })) return;
@@ -230,7 +233,8 @@
         weak: dpsToScore(dps) < minScore - 1e-6,
         valid: true,
         _rawBuiltin: false,
-        _hasOverride: true
+        _hasOverride: true,
+        _exact: true
       };
       entry._dpsEff = entry.weak ? entry.dps * 0.6 : entry.dps;
       entry._profile = self.teamEnvProfiles.get(key) || null;
@@ -489,6 +493,8 @@
         source: entry.source,
         conf: entry.conf,
         measured: !!entry.measured,
+        uploaded: entry.measured === true,
+        _exact: !!entry._exact,
         _predictedDefault: !!entry._predictedDefault,
         _predictedScore: entry._predictedScore,
         _profile: entry._profile || null,
@@ -517,8 +523,10 @@
       this.teamCache.set(key, info);
       return info;
     }
-    // 被举报拉黑（队伍不可能）的队伍：仍然排除，不算可用队伍
-    if (this.teamBlacklist && this.teamBlacklist.has(key)) {
+    // 被举报拉黑（队伍不可能）的队伍：排除；但已上传实测分的队伍无视黑名单
+    const ovHere = this.currentTeamOverrides && this.currentTeamOverrides[key];
+    const uploadedHere = !!(ovHere && typeof ovHere.dps === 'number' && isFinite(ovHere.dps) && ovHere.dps > 0 && isMeasuredOverride(ovHere));
+    if (this.teamBlacklist && this.teamBlacklist.has(key) && !uploadedHere) {
       const info = {
         dps: 0,
         main: main,
@@ -862,9 +870,10 @@
     // 口径铁律：实测上传队、由实测分训练的预测队（_predictedDefault）、未收录兜底队都固定为最终分口径，
     // 不吃 Buff/抗性/特性/角色强化/0.75 等任何系数；只有由拉表 DPS 推导的预测队才乘环境因子。
     const invalidDefault = teamInfo.source === 'invalid';
+    const exactFinal = teamInfo._exact === true;
     const measuredFinal = teamInfo.measured === true;
     const predictedFinal = teamInfo._predictedDefault === true;
-    const finalOnly = invalidDefault || measuredFinal || predictedFinal;
+    const finalOnly = invalidDefault || exactFinal || measuredFinal || predictedFinal;
     const extra = finalOnly ? 1 : (this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo));
     const base = teamInfo.dps * 10000 * this.k * (finalOnly ? 1 : extra * (teamInfo._scoreScale || 1));
     for (let i = 0; i < n; i++) {
@@ -879,7 +888,7 @@
   ScoreModel.prototype.teamWaveDps = function (teamInfo, wave) {
     const idx = this.waves.indexOf(wave);
     if (idx !== -1) return this._ensureWaveDps(teamInfo)[idx];
-    if (teamInfo.source === 'invalid' || teamInfo.measured === true || teamInfo._predictedDefault === true) return teamInfo.dps * 10000 * this.k;
+    if (teamInfo.source === 'invalid' || teamInfo._exact === true || teamInfo.measured === true || teamInfo._predictedDefault === true) return teamInfo.dps * 10000 * this.k;
     return teamInfo.dps * 10000 * this.k * (teamInfo._scoreScale || 1) * this.genericBuffMultiplier(teamInfo) * (teamInfo._roleBuff || 1) * this.synergyMultiplier(teamInfo) * this.resMultiplier(teamInfo, wave) * this.traitMultiplier(teamInfo, wave);
   };
 

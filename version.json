@@ -1,4 +1,4 @@
 {
-  "version": "0.29",
-  "note": "AI 升级：31万 2-ply 大模型 + 晚局精确 minimax（HybridLateExact）"
+  "version": "0.30",
+  "note": "人工队分数列表支持按主C折叠/展开、角色名/拼音搜索与全部展开/收起；预测分精确口径修复"
 }
